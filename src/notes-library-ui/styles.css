@@ -658,12 +658,14 @@ kbd {
 }
 .notes-tab-close {
   position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   flex: none;
-  border-radius: 4px;
+  border-radius: 5px;
   color: var(--faint);
   opacity: 0;
   transition: opacity 100ms ease, background-color 100ms ease, color 100ms ease;
@@ -672,7 +674,10 @@ kbd {
 .notes-tab[data-active] .notes-tab-close,
 .notes-tab-close.is-dirty,
 .notes-tab-close.is-pin { opacity: 1; }
-.notes-tab-close:hover { background: var(--surface-hover); color: var(--text); }
+.notes-tab-close:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
 .notes-tab-close.is-dirty .notes-tab-x { display: none; }
 .notes-tab-close.is-dirty:hover .notes-tab-x { display: block; }
 .notes-tab-close.is-dirty:hover .notes-tab-dirty-dot { display: none; }
@@ -689,10 +694,12 @@ kbd {
   padding-inline-start: 2px;
 }
 .notes-tab-add {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 26px;
+  padding: 0;
   border-radius: 6px;
   color: var(--muted);
   transition: background-color 100ms ease, color 100ms ease;
@@ -1702,6 +1709,7 @@ kbd {
   justify-content: center;
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: var(--radius-control);
   color: var(--text);
 }
@@ -3043,6 +3051,7 @@ kbd {
   justify-content: center;
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: 5px;
   color: #f3f4f6;
 }
@@ -3281,6 +3290,7 @@ kbd {
   justify-content: center;
   width: 28px;
   height: 26px;
+  padding: 0;
   border-radius: 6px;
   color: var(--muted);
   transition: background-color 90ms ease, color 90ms ease;
