@@ -16,13 +16,13 @@ const OUT_DIR = path.join(ROOT, 'packages/ppt-studio/extension/ui');
 const VENDOR_OUT = path.join(ROOT, 'packages/ppt-studio/extension/vendor/pptxgen.cjs');
 
 const localNodeModules = path.join(ROOT, 'node_modules');
-const siblingNodeModules = path.resolve(ROOT, '../pi-studio/node_modules');
+const siblingNodeModules = path.resolve(ROOT, '../weave/node_modules');
 const depRoot = fs.existsSync(path.join(localNodeModules, 'vite'))
   ? localNodeModules
   : siblingNodeModules;
 
 if (!fs.existsSync(path.join(depRoot, 'vite'))) {
-  throw new Error('未找到 vite 依赖，请在 pi-studio-plugins 或相邻 pi-studio 目录执行 pnpm install');
+  throw new Error('未找到 vite 依赖，请在 weave-plugins 或相邻 weave 目录执行 pnpm install');
 }
 
 const depRequire = createRequire(path.join(depRoot, '_resolve.cjs'));

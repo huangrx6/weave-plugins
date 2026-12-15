@@ -1,6 +1,6 @@
 {
-  "name": "Pi Studio 官方插件",
-  "repository": "https://github.com/huangrx6/pi-studio-plugins",
+  "name": "Weave 官方插件",
+  "repository": "https://github.com/huangrx6/weave-plugins",
   "plugins": {
     "studio.excalidraw": {
       "packageDir": "packages/excalidraw",

@@ -1,12 +1,12 @@
 {
-  "name": "pi-studio-plugins",
+  "name": "weave-plugins",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Official plugin marketplace repository and GitHub Pages registry for Pi Studio.",
+  "description": "Official plugin marketplace repository and GitHub Pages registry for Weave.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/huangrx6/pi-studio-plugins.git"
+    "url": "git+https://github.com/huangrx6/weave-plugins.git"
   },
   "license": "MIT",
   "engines": {

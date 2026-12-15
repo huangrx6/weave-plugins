@@ -25,7 +25,7 @@
   const root = document.documentElement;
   const themeToggle = document.getElementById('themeToggle');
   const THEME_KEY = 'pi-plugins-spark-theme';
-  const REGISTRY_URL = 'https://huangrx6.github.io/pi-studio-plugins/registry.json';
+  const REGISTRY_URL = 'https://huangrx6.github.io/weave-plugins/registry.json';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Smart asset resolver: works identically whether opened from `site/index.html`, `website/index.html`, or GitHub Pages!
@@ -186,7 +186,7 @@
   const AI_DEMOS = [
     `> workflow_start_run({ templateRef: "new-project-0-1", title: "支付网关重构" })\n✓ 已创建 WF-001（冻结模板 v1 快照）并挂载至当前对话\n> workflow_advance_node({ runRef: "WF-001", nodeKey: "ui_proto" })\n[GATE] AWAITING_HUMAN_APPROVAL · 机器校验全绿，等待用户在面板人工拍板`,
     `> task_board_summary({ from: "2026-11-30", to: "today" })\n✓ 已汇总 14 项已完成、3 项跨天推进、1 项阻塞风险\n✓ 输出结构化周报（含项目归属与下周排期建议）`,
-    `> notes_library_search({ query: "沙箱权限与隔离架构", section: "01 Projects" })\n✓ 命中 4 篇本地 PARA 笔记（零云端上传）\n> notes_library_read({ path: "01 Projects/05 Pi Studio/20-规范化开发流.md" })`,
+    `> notes_library_search({ query: "沙箱权限与隔离架构", section: "01 Projects" })\n✓ 命中 4 篇本地 PARA 笔记（零云端上传）\n> notes_library_read({ path: "01 Projects/05 Weave/20-规范化开发流.md" })`,
     `> excalidraw_draw({ title: "库存校验架构拓扑", elements: 18 })\n✓ 已自动打开当前会话画布并逐笔绘制节点与分支连线\n✓ 画板已保存至本机 sessions 目录`,
   ];
   const aiTerminal = document.getElementById('aiTerminal');
@@ -381,7 +381,7 @@
         <article class="mq-card ${c.cls}">
           <div class="mq-stars">★★★★★</div>
           <p class="mq-quote">${c.quote}</p>
-          <div class="mq-foot"><span>${c.who}</span><span>Pi Studio Official</span></div>
+          <div class="mq-foot"><span>${c.who}</span><span>Weave Official</span></div>
         </article>
       `).join('');
       marqueeTrack.innerHTML = markup + markup;

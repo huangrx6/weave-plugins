@@ -11,13 +11,13 @@
     "esModuleInterop": true,
     "baseUrl": ".",
     "paths": {
-      "react": ["../../../pi-studio/node_modules/@types/react"],
-      "react/*": ["../../../pi-studio/node_modules/@types/react/*"],
-      "react-dom": ["../../../pi-studio/node_modules/@types/react-dom"],
-      "react-dom/*": ["../../../pi-studio/node_modules/@types/react-dom/*"],
-      "*": ["../../node_modules/*", "../../../pi-studio/node_modules/*"]
+      "react": ["../../../weave/node_modules/@types/react"],
+      "react/*": ["../../../weave/node_modules/@types/react/*"],
+      "react-dom": ["../../../weave/node_modules/@types/react-dom"],
+      "react-dom/*": ["../../../weave/node_modules/@types/react-dom/*"],
+      "*": ["../../node_modules/*", "../../../weave/node_modules/*"]
     },
-    "typeRoots": ["../../node_modules/@types", "../../../pi-studio/node_modules/@types"],
+    "typeRoots": ["../../node_modules/@types", "../../../weave/node_modules/@types"],
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["./*.ts", "./*.tsx", "../shared/view-theme.mjs"]

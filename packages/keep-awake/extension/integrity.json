@@ -14,8 +14,8 @@
     },
     {
       "path": "core/mac-lid.mjs",
-      "sha256": "09680ade133bd34368e3894b6308671cc2d738914f1e9d506b1dded634430f32",
-      "size": 8643
+      "sha256": "2aea54dac452ce65b4f02bc3a8529297f064c200e2d768ff6145d6f1c1a646a1",
+      "size": 8635
     },
     {
       "path": "core/power-guard.mjs",
@@ -34,13 +34,13 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "18debf5d8077d714ba9d907b3e16d7bafe3db39211ffb22359e0fe4425d3d462",
-      "size": 2114
+      "sha256": "590c47cd3c6b0d32b81eba14c03a645a9b17da0858550658e1365c14002e087c",
+      "size": 2110
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "1944c44bb12ddec38b4b6622127d860dd57fa5b7faa6ee642ce0570996e7ddbb",
-      "size": 1892
+      "sha256": "78137be986743a7e8d61ac451b7081a3015310de247f0832d6a4b7a82ce29908",
+      "size": 1884
     },
     {
       "path": "ui/app.js",
@@ -59,8 +59,8 @@
     },
     {
       "path": "ui/transport.js",
-      "sha256": "a6a0a625c9c4dac2a407770657d9ea886680e35cb32763d609a5fb60a3a09395",
-      "size": 2517
+      "sha256": "647e82795608f3237b780981644a46d456efca88f12444866f0584f65221aa88",
+      "size": 2513
     }
   ]
 }

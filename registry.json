@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "name": "Pi Studio 官方插件",
-  "updatedAt": "2026-12-14T06:49:42.183Z",
+  "name": "Weave 官方插件",
+  "updatedAt": "2026-12-15T18:35:59.787Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
       "name": "Excalidraw",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "在聊天旁画出 7 类技术图（含时序图与多阶段流程），接着编辑和导出。",
       "description": "完全独立的实时画布插件：聊天绘图、手动画布和本地导出。支持架构图、依赖图、流程图、状态图、时序图、拓扑图及思维导图，内置紧凑零交叉布局、多阶段自动折栏与防拖动回弹正交路由。",
       "category": "productivity",
       "homepage": "https://excalidraw.com/",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "画布",
         "绘图",
@@ -86,9 +86,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.2.0",
+          "version": "2.2.1",
           "packagePath": "packages/excalidraw",
-          "sha256": "0fe57ee04ca54a3b69b148b1d651b31726c726b28044da7c2795cb599afa8dd4",
+          "sha256": "df44d141dc63ed410047e74b18c302b1d8254e62a609ea6bfa849fe966abaa64",
           "publishedAt": "2026-12-03T00:00:00.000Z"
         }
       ]
@@ -96,11 +96,11 @@
     {
       "id": "studio.task-board",
       "name": "任务看板",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "跨项目跟踪任务，把本周进展整理成周报。",
       "description": "按需求、Bug、优化与常规任务分类管理，支持关联单个或多个项目、分列独立滚动与按需加载、进展时间线与归档恢复，并通过工具和技能在临时会话或任意会话中梳理日报与周报。",
       "category": "productivity",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "任务",
         "看板",
@@ -130,7 +130,7 @@
           {
             "path": "skills/task-board-reporting",
             "name": "task-board-reporting",
-            "description": "Query Pi Studio Task Board records and synthesize daily reports, weekly reports, or project-specific progress summaries in any conversation or temporary chat."
+            "description": "Query Weave Task Board records and synthesize daily reports, weekly reports, or project-specific progress summaries in any conversation or temporary chat."
           }
         ],
         "extension": true,
@@ -200,9 +200,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.2.0",
+          "version": "2.2.1",
           "packagePath": "packages/task-board",
-          "sha256": "f616832f2c4f30c84c397933400c1522aacc0e481d4c0fc2e1a9b702ec59d1be",
+          "sha256": "d5052100a08a198cd8c4d251428dab68101a1ccc4100136aea524c3e54eebe26",
           "publishedAt": "2026-12-09T08:30:00.000Z"
         }
       ]
@@ -210,11 +210,11 @@
     {
       "id": "studio.notes-library",
       "name": "知识库",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "边写边渲染的本地 PARA 知识库，同一处阅读、实时编辑与 AI 检索。",
       "description": "连接已有笔记目录，内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
       "category": "productivity",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "知识库",
         "笔记库",
@@ -248,7 +248,7 @@
           {
             "path": "skills/para-notes",
             "name": "para-notes",
-            "description": "使用 Pi Studio 全局知识库搜索、阅读、整理学习笔记，或将项目结论沉淀到既有 PARA 目录。"
+            "description": "使用 Weave 全局知识库搜索、阅读、整理学习笔记，或将项目结论沉淀到既有 PARA 目录。"
           }
         ],
         "extension": true,
@@ -303,9 +303,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.18",
+          "version": "1.7.19",
           "packagePath": "packages/notes-library",
-          "sha256": "7aa4f7b3a344a99bf795897b1c1f3fa9387b234158932b6f63a700f285051b80",
+          "sha256": "6887e786dff179db65a6b28130fe84ddfa2b83317d2c69a6560bed4ae7579d14",
           "publishedAt": "2026-12-14T06:55:00.000Z"
         }
       ]
@@ -313,11 +313,11 @@
     {
       "id": "studio.workflow",
       "name": "规范化开发流",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "拖拽编排规范化开发流，门禁把关与一键 1-2-3 汇报。",
       "description": "独立的可视化规范化开发流程引擎：支持 Dify 风格拖拽式流程编排、节点输入输出校验、人类拍板门禁隔离、任意常规/临时会话轻量挂载（≤180 Tokens）以及自动聚合的 1-2-3 领导汇报视图与离线 HTML 导出。",
       "category": "productivity",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "流程",
         "工作流",
@@ -431,9 +431,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.0.1",
+          "version": "1.0.2",
           "packagePath": "packages/workflow-studio",
-          "sha256": "c6af85c46413af367c8b0d0c2898edb2773a5f8688447f74077c5680b2433a8b",
+          "sha256": "e0bdc2592fb58782673abd5a8e3f83167127d7941fd4b839651cd7baf53ab334",
           "publishedAt": "2026-12-03T00:00:00.000Z"
         }
       ]
@@ -441,11 +441,11 @@
     {
       "id": "studio.ppt-studio",
       "name": "PPT 工坊",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "在对话旁协作做 PPT：大纲规划、风格锁定、12 原型实时预览与三层质检导出。",
       "description": "依托 ppt-authoring 规范的演示文稿工作台：全面打通日常对话与临时对话（不内置模型），内置大纲 / 风格 / 幻灯片 / 质检四大视图、7 大官方风格 × 21 套无渐变合规配色、12 列网格与 12 原型毫秒级同构预览、结构化槽位直改、离线 .pptx 构建与三层质检（测量层定量检查、LibreOffice 整页与 2× 四象限渲染、OOXML 校验）。",
       "category": "productivity",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "PPT",
         "幻灯片",
@@ -558,9 +558,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.1.1",
+          "version": "1.1.2",
           "packagePath": "packages/ppt-studio",
-          "sha256": "9cd07e05e44b9f007e9a17e39b1f5a644d0bc17430311f28c96f810826c8d296",
+          "sha256": "06117325896c25bc32880907f67182fa37ecb61e640d72d66532d18b88b28463",
           "publishedAt": "2026-12-05T00:00:00.000Z"
         }
       ]
@@ -568,11 +568,11 @@
     {
       "id": "studio.keep-awake",
       "name": "防止电脑休眠",
-      "publisher": "Pi Studio",
+      "publisher": "Weave",
       "summary": "按时长或指定时刻保持电脑唤醒，拔电、低电量与合盖运行都有安全收尾。",
       "description": "独立的桌面防休眠插件：支持无限期、快捷时长、自定义时长与直到指定时刻，可让显示器照常熄灭或在闲置后拉起屏幕保护；拔掉充电器、断开扩展坞、电池低电量或锁屏时自动结束或暂停，MacBook 合盖运行带一次性授权与崩溃自恢复。",
       "category": "utilities",
-      "repository": "https://github.com/huangrx6/pi-studio-plugins",
+      "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "防休眠",
         "保持唤醒",
@@ -634,9 +634,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.0.0",
+          "version": "1.0.1",
           "packagePath": "packages/keep-awake",
-          "sha256": "b95ec8d6e1b5f148c092e93c43552b4bae5f4e87078268eb9795f665ad46185a",
+          "sha256": "647688fb4c3b1229e74cf736ebc0b8288f073e34ae6b8b1f9e7b59f2bba476d3",
           "publishedAt": "2026-12-10T00:00:00.000Z"
         }
       ]

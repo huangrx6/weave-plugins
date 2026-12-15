@@ -1,6 +1,6 @@
 # 规范化开发流（`studio.workflow`）
 
-面向 Pi Studio 的独立可视化规范化开发流程引擎插件，通过 **全局拖拽模板 → 独立流程实例（`WF-xxx`）→ 会话轻量挂载（Attach）** 三层解耦架构，解决 AI 辅助研发中“不知何时截止、UI 反复返工、缺架构图、向领导汇报说不出 1-2-3”的痛点。
+面向 Weave 的独立可视化规范化开发流程引擎插件，通过 **全局拖拽模板 → 独立流程实例（`WF-xxx`）→ 会话轻量挂载（Attach）** 三层解耦架构，解决 AI 辅助研发中“不知何时截止、UI 反复返工、缺架构图、向领导汇报说不出 1-2-3”的痛点。
 
 ## 核心能力
 
@@ -18,4 +18,4 @@
 
 ## 数据隔离
 
-所有模板、实例、产物与附件均保存在 Pi Studio 为插件分配的私有数据目录（`~/.pi-studio/data/plugin-data/studio.workflow/studio.workflow/workflow.sqlite` 与 `blobs/`），不触碰任何代码仓库或 `.git` 目录。
+所有模板、实例、产物与附件均保存在 Weave 为插件分配的私有数据目录（`~/.weave/data/plugin-data/studio.workflow/studio.workflow/workflow.sqlite` 与 `blobs/`），不触碰任何代码仓库或 `.git` 目录。

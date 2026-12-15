@@ -45,7 +45,7 @@ function excalidrawBundlePlugin() {
     }
   }
   return {
-    name: 'pi-studio-excalidraw-plugin-bundle',
+    name: 'weave-excalidraw-plugin-bundle',
     enforce: 'pre',
     transform(code, id) {
       if (!excalidrawModule.test(id)) return;

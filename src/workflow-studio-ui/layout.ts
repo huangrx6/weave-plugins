@@ -130,7 +130,7 @@ export function buildShowcaseExportHtml(run: WorkflowRunDetail): string {
   <div class="hero">
     <p class="muted">${escapeHtml(run.runCode)} · ${escapeHtml(run.templateName)} v${run.templateVersion} · 离线导出于 ${escapeHtml(new Date().toLocaleString())}</p>
     <h1>${escapeHtml(run.title)}</h1>
-    <p class="muted">${escapeHtml(run.summary || '由 Pi Studio 规范化开发流插件基于已验收节点产物自动聚合生成。')}</p>
+    <p class="muted">${escapeHtml(run.summary || '由 Weave 规范化开发流插件基于已验收节点产物自动聚合生成。')}</p>
     <div class="kpis">
       <div class="kpi"><span class="muted">整体达成率</span><b>${run.progress.percent}% (${run.progress.passed}/${run.progress.total})</b></div>
       <div class="kpi"><span class="muted">已沉淀产物</span><b>${artifactCount} 份</b></div>

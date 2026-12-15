@@ -2,14 +2,14 @@
 name: ppt-authoring
 license: MIT
 description: >-
-  在 Pi Studio「PPT 工坊」插件中制作与迭代 PowerPoint（.pptx）演示文稿的完整规范流程（pptx-studio）：
+  在 Weave「PPT 工坊」插件中制作与迭代 PowerPoint（.pptx）演示文稿的完整规范流程（pptx-studio）：
   前置环境探测、需求澄清、逐页大纲门禁、风格样例对比与人工锁定 style.json、试做 4–6 页门禁、SVG 矢量配图与生图提示词管线、全量制作与三层质检。
   常规项目对话与临时对话均可直接使用，严禁跳过三道人工确认门禁。
 ---
 
 # PPT 工坊制作规范（pptx-studio · v1.1 门禁协作版）
 
-本技能与 Pi Studio 内置插件 **`studio.ppt-studio`（PPT 工坊）** 配套使用。
+本技能与 Weave 内置插件 **`studio.ppt-studio`（PPT 工坊）** 配套使用。
 
 ## 0. 三道物理人工门禁（严禁擅自越级！）
 

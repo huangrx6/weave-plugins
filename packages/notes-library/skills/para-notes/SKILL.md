@@ -1,6 +1,6 @@
 ---
 name: para-notes
-description: 使用 Pi Studio 全局知识库搜索、阅读、整理学习笔记，或将项目结论沉淀到既有 PARA 目录。
+description: 使用 Weave 全局知识库搜索、阅读、整理学习笔记，或将项目结论沉淀到既有 PARA 目录。
 ---
 
 # PARA 笔记整理

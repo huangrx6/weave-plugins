@@ -24,7 +24,7 @@ fi`;
 
 const authorization = `on run argv
   set cmd to "/bin/sh -c " & quoted form of (item 1 of argv) & " guard " & quoted form of (item 2 of argv) & " " & quoted form of (item 3 of argv)
-  do shell script cmd with administrator privileges with prompt "Pi Studio 请求在本次使用期间管理 MacBook 合盖休眠。"
+  do shell script cmd with administrator privileges with prompt "Weave 请求在本次使用期间管理 MacBook 合盖休眠。"
 end run`;
 
 export function guardPlist(label, id, secret, program) {
@@ -56,7 +56,7 @@ const reasons = {
   low: '电量已降至 20% 或以下，已结束合盖运行。',
   battery: '无法确认电池电量，已结束合盖运行。',
   thermal: 'Mac 温度过高，已结束合盖运行。',
-  busy: '另一份 Pi Studio 正在管理合盖休眠。',
+  busy: '另一份 Weave 正在管理合盖休眠。',
   cancelled: '已取消管理员授权。',
   denied: '未能获得合盖运行授权，可重新开启。',
   unavailable: '当前系统无法启动合盖运行组件。',

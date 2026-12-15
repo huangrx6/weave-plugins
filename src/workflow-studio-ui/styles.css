@@ -1,4 +1,4 @@
-/* 100% aligned with Pi Studio view-theme.mjs tokens & 4/6/8/12/16/999px geometry ladder */
+/* 100% aligned with Weave view-theme.mjs tokens & 4/6/8/12/16/999px geometry ladder */
 :root {
   color-scheme: light;
   --surface-canvas: #ffffff;
@@ -511,7 +511,7 @@ textarea.wf-field { resize: vertical; min-height: 70px; line-height: 1.5; }
 }
 .wf-mermaid-box svg { max-width: 100%; height: auto; }
 
-/* Pi Studio Native Select Control (1:1 aligned with task-board & shared/ui/Select) */
+/* Weave Native Select Control (1:1 aligned with task-board & shared/ui/Select) */
 .wf-select-trigger {
   display: inline-flex;
   align-items: center;
@@ -626,7 +626,7 @@ textarea.wf-field { resize: vertical; min-height: 70px; line-height: 1.5; }
   color: var(--accent);
 }
 
-/* Pi Studio Toggle Switch */
+/* Weave Toggle Switch */
 .wf-switch {
   position: relative;
   width: 34px;
@@ -767,7 +767,7 @@ textarea.wf-field { resize: vertical; min-height: 70px; line-height: 1.5; }
   color: var(--text-2);
 }
 
-/* Modal (Pi Studio settings-dialog.css aligned) */
+/* Modal (Weave settings-dialog.css aligned) */
 .wf-modal-scrim {
   position: fixed;
   inset: 0;

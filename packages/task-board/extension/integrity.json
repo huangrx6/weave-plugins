@@ -9,8 +9,8 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "6f423120cf7285fb58f96751e0d68ea973a79dd30c261208d08a0b692cf9ade4",
-      "size": 2515
+      "sha256": "1b292fdfdbcf3617fb84a47325cbd07277e1d902f2282040f33ce5d5ff5ecff7",
+      "size": 2507
     },
     {
       "path": "store.mjs",

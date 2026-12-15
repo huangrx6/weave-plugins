@@ -2,9 +2,9 @@
   "format": 1,
   "id": "studio.keep-awake",
   "name": "防止电脑休眠",
-  "version": "1.0.0",
-  "author": "Pi Studio",
-  "publisher": "Pi Studio",
+  "version": "1.0.1",
+  "author": "Weave",
+  "publisher": "Weave",
   "license": "MIT",
   "engines": {
     "piStudio": ">=0.0.20"

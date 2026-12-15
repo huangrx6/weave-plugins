@@ -1224,7 +1224,7 @@ function WorkflowWorkspaceInner() {
         onValidateDag={() => handleValidateDag()}
       />
 
-      {/* Start New Run Dialog (Pi Studio settings-dialog aligned, sandbox-safe without <form>) */}
+      {/* Start New Run Dialog (Weave settings-dialog aligned, sandbox-safe without <form>) */}
       {startModalOpen && (
         <div className="wf-modal-scrim" onClick={() => !startingRun && setStartModalOpen(false)}>
           <div

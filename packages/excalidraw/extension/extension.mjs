@@ -356,7 +356,7 @@ function openBoards(directory) {
 function drawTool(boards, { revealPanel }) {
   return {
     name: 'excalidraw_draw',
-    description: 'Preferred tool whenever creating or updating any Excalidraw diagram in Pi Studio (architecture, flow, dependency, state, network topology, mind map). Automatically opens the Excalidraw tab in the floating tools panel and animates drawing shapes, labels, and connections stroke-by-stroke in front of the user. Pass boardId or mode="new" to draw a separate diagram without overwriting an existing board. Do not use bash scripts to write standalone .excalidraw files instead of calling this tool unless the user explicitly asks only for an exported file on disk.',
+    description: 'Preferred tool whenever creating or updating any Excalidraw diagram in Weave (architecture, flow, dependency, state, network topology, mind map). Automatically opens the Excalidraw tab in the floating tools panel and animates drawing shapes, labels, and connections stroke-by-stroke in front of the user. Pass boardId or mode="new" to draw a separate diagram without overwriting an existing board. Do not use bash scripts to write standalone .excalidraw files instead of calling this tool unless the user explicitly asks only for an exported file on disk.',
     executionMode: 'sequential',
     parameters: {
       type: 'object',

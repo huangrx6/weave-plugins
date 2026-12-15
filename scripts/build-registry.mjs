@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Seals extension integrity manifests, builds deterministic .zip archives for every
- * official Pi Studio plugin, and outputs:
+ * official Weave plugin, and outputs:
  * - site/registry.json + site/dist/*.zip + site/icons/*.png + site/index.html (for GitHub Pages)
  * - registry.json (root local-directory registry for local development)
  */
@@ -301,9 +301,9 @@ function renderIndexHtml(registry) {
 <body>
   <main>
     <h1>${registry.name}</h1>
-    <p class="lead">Pi Studio 官方插件源。在 Pi Studio 插件设置中已默认内置，也可通过下方 Registry 地址添加。</p>
+    <p class="lead">Weave 官方插件源。在 Weave 插件设置中已默认内置，也可通过下方 Registry 地址添加。</p>
     <div class="url-box">
-      <code>https://huangrx6.github.io/pi-studio-plugins/registry.json</code>
+      <code>https://huangrx6.github.io/weave-plugins/registry.json</code>
       <a href="./registry.json">查看 JSON</a>
     </div>
     <section class="grid">${rows}

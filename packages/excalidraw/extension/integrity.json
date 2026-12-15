@@ -14,13 +14,13 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "88e946da3dfc3ff36d5111b932b21b23c91ed7e00af2566b5b0480250a7c9a58",
-      "size": 24610
+      "sha256": "f4fd8e012ac49f85318ebefd164b97b7f6325b54eda780830b1fa851670ce4ae",
+      "size": 24606
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "9d5c887455faf1896cbcc8f33ad290267ffd0c3257779e89c62853c9a1cf361f",
-      "size": 1464
+      "sha256": "da9719d9dc1a7e3b9d82efcc6fd4fc7876e71d13e7884540a8dbb46455afcdf3",
+      "size": 1456
     },
     {
       "path": "scene.mjs",

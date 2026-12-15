@@ -9,7 +9,7 @@ import { createJsonFileStore } from './core/store.mjs';
 const require = createRequire(import.meta.url);
 
 /**
- * Pi Studio adapter.
+ * Weave adapter.
  *
  * The host only provides a private data directory; every power decision lives in
  * `core/`, which knows nothing about conversations, agents or the harness.

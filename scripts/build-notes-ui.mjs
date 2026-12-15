@@ -4,7 +4,7 @@
  * `packages/notes-library/extension/ui/`.
  *
  * Resolves packages from local `node_modules` first, falling back to
- * sibling `../pi-studio/node_modules` (including pnpm store entries for
+ * sibling `../weave/node_modules` (including pnpm store entries for
  * `katex` and `remark-math`) while preserving Vite's ESM browser resolution.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -17,13 +17,13 @@ const UI_SRC = path.join(ROOT, 'src/notes-library-ui');
 const OUT_DIR = path.join(ROOT, 'packages/notes-library/extension/ui');
 
 const localNodeModules = path.join(ROOT, 'node_modules');
-const siblingNodeModules = path.resolve(ROOT, '../pi-studio/node_modules');
+const siblingNodeModules = path.resolve(ROOT, '../weave/node_modules');
 const depRoot = existsSync(path.join(localNodeModules, 'vite'))
   ? localNodeModules
   : siblingNodeModules;
 
 if (!existsSync(path.join(depRoot, 'vite'))) {
-  throw new Error('未找到 vite 依赖，请在 pi-studio-plugins 或相邻 pi-studio 目录执行 pnpm install');
+  throw new Error('未找到 vite 依赖，请在 weave-plugins 或相邻 weave 目录执行 pnpm install');
 }
 
 const packageRoots = [depRoot];

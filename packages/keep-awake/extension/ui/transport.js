@@ -3,7 +3,7 @@ const PI_EXT_PROTOCOL = 'pi-studio:ext-view:v1';
 /**
  * Host bridge.
  *
- * Inside Pi Studio the panel talks to the sandboxed view protocol; the same file
+ * Inside Weave the panel talks to the sandboxed view protocol; the same file
  * also understands the preload bridge of a standalone tray shell, so `ui/` never
  * needs a host-specific branch of its own.
  */

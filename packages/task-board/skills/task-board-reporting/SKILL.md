@@ -1,6 +1,6 @@
 ---
 name: task-board-reporting
-description: Query Pi Studio Task Board records and synthesize daily reports, weekly reports, or project-specific progress summaries in any conversation or temporary chat.
+description: Query Weave Task Board records and synthesize daily reports, weekly reports, or project-specific progress summaries in any conversation or temporary chat.
 ---
 
 # 任务看板梳理与汇报（日报 / 周报 / 项目复盘）

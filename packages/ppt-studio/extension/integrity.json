@@ -14,8 +14,8 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "1690963b19dab8a7d1f8a8777a0516e8f8bdc74b2506d84c44049f4a1bf5254e",
-      "size": 4047
+      "sha256": "93cbaa504fb03ecdb55dceee7bb326e3d330cafe7e38fbbac1e2523e4b1a5d9f",
+      "size": 4039
     },
     {
       "path": "presets.mjs",
@@ -79,8 +79,8 @@
     },
     {
       "path": "skills/ppt-authoring/SKILL.md",
-      "sha256": "a11c5c8a1017894818d250fbf2cb312c2c110cabfbc789ba418a3280465bd6db",
-      "size": 4683
+      "sha256": "d67db89790fbf4cc048c5e368d45c771fd864d4ab313f4c15c40bb24f7ecedf0",
+      "size": 4675
     },
     {
       "path": "store.mjs",

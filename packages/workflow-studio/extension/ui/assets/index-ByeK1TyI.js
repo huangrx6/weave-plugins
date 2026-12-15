@@ -88,7 +88,7 @@ Error generating stack: `+y.message+`
   <div class="hero">
     <p class="muted">${Mr(_.runCode)} · ${Mr(_.templateName)} v${_.templateVersion} · 离线导出于 ${Mr(new Date().toLocaleString())}</p>
     <h1>${Mr(_.title)}</h1>
-    <p class="muted">${Mr(_.summary||"由 Pi Studio 规范化开发流插件基于已验收节点产物自动聚合生成。")}</p>
+    <p class="muted">${Mr(_.summary||"由 Weave 规范化开发流插件基于已验收节点产物自动聚合生成。")}</p>
     <div class="kpis">
       <div class="kpi"><span class="muted">整体达成率</span><b>${_.progress.percent}% (${_.progress.passed}/${_.progress.total})</b></div>
       <div class="kpi"><span class="muted">已沉淀产物</span><b>${R} 份</b></div>
