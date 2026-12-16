@@ -9,6 +9,7 @@ import {
   normalizeRelsXml,
   normalizeXlsxEntries,
   loadWorkbookResilient,
+  parseXlsxDirectToUniver,
 } from '../src/notes-library-ui/viewers/xlsxCompat.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -157,4 +158,80 @@ test('loadWorkbookResilient opens prefixed/strict/non-standard .xlsx files that 
   assert.equal(wb2.worksheets.length, 1);
   assert.equal(wb2.worksheets[0].name, 'Strict清单');
   assert.equal(wb2.worksheets[0].getCell('A1').value, '兼容测试通过');
+
+  // Case 3: Prefixed `<x:table>` + absolute `/xl/tables/table1.xml` rel Target
+  // Raw ExcelJS 4.4.0 throws `Cannot read properties of undefined (reading 'columns')`!
+  const prefixedTableZip = zipSync({
+    '[Content_Types].xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>`,
+    ),
+    '_rels/.rels': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    ),
+    'xl/workbook.xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="含表格清单" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ),
+    'xl/_rels/workbook.xml.rels': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    ),
+    'xl/worksheets/sheet1.xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>模块</t></is></c><c r="B1" t="inlineStr"><is><t>状态</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>语音网关</t></is></c><c r="B2" t="inlineStr"><is><t>已上线</t></is></c></row></sheetData><tableParts count="1"><tablePart r:id="rId1"/></tableParts></worksheet>`,
+    ),
+    'xl/worksheets/_rels/sheet1.xml.rels': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="/xl/tables/table1.xml"/></Relationships>`,
+    ),
+    'xl/tables/table1.xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><x:table xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" id="1" name="Table1" displayName="Table1" ref="A1:B2"><x:autoFilter ref="A1:B2"/><x:tableColumns count="2"><x:tableColumn id="1" name="模块"/><x:tableColumn id="2" name="状态"/></x:tableColumns></x:table>`,
+    ),
+  });
+
+  const rawTableWb = new ExcelJS.Workbook();
+  await assert.rejects(
+    () =>
+      rawTableWb.xlsx.load(
+        prefixedTableZip.buffer.slice(
+          prefixedTableZip.byteOffset,
+          prefixedTableZip.byteOffset + prefixedTableZip.byteLength,
+        ),
+      ),
+    /reading 'columns'/,
+  );
+
+  const wb3 = await loadWorkbookResilient(ExcelJS, prefixedTableZip);
+  assert.equal(wb3.worksheets.length, 1);
+  assert.equal(wb3.worksheets[0].name, '含表格清单');
+  assert.equal(wb3.worksheets[0].getCell('A2').value, '语音网关');
+  assert.equal(wb3.worksheets[0].getCell('B2').value, '已上线');
+
+  // Case 4: Corrupted styles.xml triggers Layer 3 rescue with valid minimal stylesheet
+  const brokenStylesZip = zipSync({
+    '[Content_Types].xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>`,
+    ),
+    '_rels/.rels': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    ),
+    'xl/workbook.xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="兜底测试" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ),
+    'xl/_rels/workbook.xml.rels': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    ),
+    'xl/styles.xml': enc.encode(`<<<BROKEN_STYLES_XML`),
+    'xl/worksheets/sheet1.xml': enc.encode(
+      `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" s="99" t="inlineStr"><is><t>仍然可读</t></is></c><c r="B1"><f>1+2</f><v>3</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:A2"/></mergeCells></worksheet>`,
+    ),
+  });
+
+  const wb4 = await loadWorkbookResilient(ExcelJS, brokenStylesZip);
+  assert.equal(wb4.worksheets[0].name, '兜底测试');
+  assert.equal(wb4.worksheets[0].getCell('A1').value, '仍然可读');
+
+  // Case 5: Layer 4 direct pure-JS fallback parser
+  const direct = await parseXlsxDirectToUniver(prefixedTableZip, { id: 'wb-test', name: 'test.xlsx', locale: 'zhCN' });
+  assert.equal(direct.sheetOrder.length, 1);
+  const sh = direct.sheets[direct.sheetOrder[0]];
+  assert.equal(sh.name, '含表格清单');
+  assert.equal(sh.cellData[1][0].v, '语音网关');
+  assert.equal(sh.cellData[1][1].v, '已上线');
 });

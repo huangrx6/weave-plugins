@@ -7,7 +7,7 @@ import { AlertTriangle } from 'lucide-react';
 import { message, type AttachmentData } from '../bridge';
 import type { PaperTone } from '../viewState';
 import { dataUrlToUint8Array, saveAttachmentBytes, saveAttachmentText, type EditorWorkspaceProps } from './doc-utils';
-import { loadWorkbookResilient } from './xlsxCompat';
+import { loadWorkbookResilient, parseXlsxDirectToUniver } from './xlsxCompat';
 
 function buildUniverTheme(paper: PaperTone, isDark: boolean) {
   if (isDark) {
@@ -182,7 +182,16 @@ async function attachmentToWorkbookData(attachment: AttachmentData): Promise<Rec
   const ExcelMod = await import('exceljs');
   const ExcelJS = ExcelMod.default ?? ExcelMod;
   const bytes = dataUrlToUint8Array(attachment.dataUrl || '');
-  const wb = await loadWorkbookResilient(ExcelJS, bytes);
+  let wb: any;
+  try {
+    wb = await loadWorkbookResilient(ExcelJS, bytes);
+  } catch {
+    return parseXlsxDirectToUniver(bytes, {
+      id: `wb-${attachment.path}`,
+      name: attachment.name,
+      locale: LocaleType.ZH_CN,
+    });
+  }
 
   const sheets: Record<string, any> = {};
   const sheetOrder: string[] = [];
