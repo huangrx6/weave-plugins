@@ -9,8 +9,8 @@
     },
     {
       "path": "design.mjs",
-      "sha256": "cb8c88d222b7026530cd26f4eedc32ab396b62c9028997451e47285d6ed2ccdb",
-      "size": 11256
+      "sha256": "fadcc32f330ff216f8160e2619088ffeeff3f7024d6e5f2a24bd2465ed450a88",
+      "size": 12080
     },
     {
       "path": "examples/cold-brew.png",
@@ -24,12 +24,12 @@
     },
     {
       "path": "layout.mjs",
-      "sha256": "bd15e2287e220ff40c7ee22279d81b67b64b815b971fdee7c1b44c0f11b5d7f9",
-      "size": 43037
+      "sha256": "80322d61286ce2900647f4087523aa34486da4e16f1502a75686666944aabfe4",
+      "size": 68395
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "7687248f8533bef73ce5a8ca24bef13408acc0876ee3edb7c19e96c8556712c4",
+      "sha256": "7b3ce6571ce2c00f73c6614a65e0570be40e7d155e8c89209e6321cd5069c6e9",
       "size": 3921
     },
     {
@@ -89,22 +89,22 @@
     },
     {
       "path": "store.mjs",
-      "sha256": "917021096ca673737653fc740e0da21dca9952299598dbc5659e996959ccd5e5",
-      "size": 34277
+      "sha256": "3db4eb5e6b246678941ec0c412671135a5cf94a2e81e43234098638b0acba09e",
+      "size": 34795
     },
     {
-      "path": "ui/assets/index-B6e4ShMO.js",
-      "sha256": "1e3f306c989e7b7aa312f7449d71b762aa972f2518f2aed1016d636043629350",
-      "size": 280635
+      "path": "ui/assets/index-BichC2Lg.css",
+      "sha256": "81204ff2ddb715bc6dfc607777e352547399d536e237d872df127353c6b1142c",
+      "size": 37341
     },
     {
-      "path": "ui/assets/index-BfcqvFL0.css",
-      "sha256": "bfa0a55296923860a9c3704fb83523ed7001ea708872723b325e5e6d3c1cf5fb",
-      "size": 37265
+      "path": "ui/assets/index-DmI2mDIZ.js",
+      "sha256": "eaf80fe106860f593bb0fe1d90bda1ffb7fd1be83bbdac0f355620719ade97db",
+      "size": 293791
     },
     {
       "path": "ui/index.html",
-      "sha256": "62ce5d8ad490449ac15d7aa3035878fcad4ceccb9f166637fda7bccedc5afb87",
+      "sha256": "45ea861d0b9441f16ff86e29714a04fbcfcbe920426504763dc76d5103906205",
       "size": 400
     },
     {

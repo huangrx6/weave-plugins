@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.ppt-studio",
   "name": "PPT 工坊",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "publisher": "Weave",
   "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
   "category": "productivity",

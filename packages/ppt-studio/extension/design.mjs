@@ -36,7 +36,7 @@ export function variants(slide) {
   if (canIllustrate(slide))
     return { auto: '跟随主题', left: '图左文右', right: '图右文左', square: '方形插图', plain: '无图排版' };
   if (['points', 'stats'].includes(slide.prototype))
-    return { auto: '跟随主题', columns: '横向分栏', rows: '纵向对照', focus: '突出首项' };
+    return { auto: '跟随主题', grid: '四宫网格', columns: '横向分栏', rows: '纵向对照', focus: '突出首项' };
   return { auto: '跟随主题', left: '左对齐', center: '居中标题' };
 }
 // Layout coordinates are inches, fonts are points. The design grid is 96 px/in.
@@ -44,21 +44,50 @@ export function visualPlan(slide, style, index = 0) {
   if (!canIllustrate(slide)) return [];
   const s = slide.slots || {},
     mode = s.variant || 'auto',
-    theme = direction(style);
+    theme = direction(style),
+    family = style?.familyId || '';
+  const isCover = slide.prototype === 'cover';
   const left =
     mode === 'left' ||
     (mode === 'auto'
       ? s.imageSide
         ? s.imageSide === 'left'
-        : theme === 'editorial' && slide.prototype === 'split'
+        : (isCover && family === 'warm-editorial') || (theme === 'editorial' && slide.prototype === 'split')
       : false);
   const side = left ? '左' : '右';
   /** @type {Record<string,any>[]} */
   const visuals = Array.isArray(s.visuals) && s.visuals.length ? s.visuals : [{}];
   const inset = theme === 'report' || mode === 'square' || visuals.length > 1;
-  const frameW = mode === 'square' ? 480 : inset ? 512 : theme === 'stage' ? 640 : 576;
-  const frameH = mode === 'square' ? 480 : inset ? 384 : 720;
-  const offset = inset ? 64 : 0;
+  let frameW = mode === 'square' ? 480 : inset ? 512 : theme === 'stage' ? 640 : 576;
+  let frameH = mode === 'square' ? 480 : inset ? 384 : 720;
+  let offset = inset ? 64 : 0;
+  if (isCover && mode === 'auto' && visuals.length === 1) {
+    if (family === 'warm-editorial') {
+      frameW = 480;
+      frameH = 600;
+      offset = 60;
+    } else if (family === 'oriental-minimal') {
+      frameW = 432;
+      frameH = 432;
+      offset = 72;
+    } else if (family === 'minimal') {
+      frameW = 540;
+      frameH = 528;
+      offset = 60;
+    } else if (family === 'fresh-nature') {
+      frameW = 480;
+      frameH = 552;
+      offset = 60;
+    } else if (family === 'bold-contrast') {
+      frameW = 504;
+      frameH = 612;
+      offset = 54;
+    } else if (family === 'business') {
+      frameW = 504;
+      frameH = 540;
+      offset = 60;
+    }
+  }
   const gutter = 32,
     h = (frameH - (visuals.length - 1) * gutter) / visuals.length;
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);

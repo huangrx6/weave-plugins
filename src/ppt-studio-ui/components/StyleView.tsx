@@ -18,13 +18,13 @@ export function requestPages(deck: EditorDeck, snapshot: PptSnapshot) {
 }
 
 const STYLE_TAGLINES: Record<string, string> = {
-  business: '深色侧栏封面 · 顶色条卡片 · 商务提案',
-  minimal: '瑞士网格细线 · 右侧色柱 · 理性克制',
-  'dark-tech': '暗夜居中舞台 · 微发光标线 · 科技发布',
-  'warm-editorial': '暖纸刊头细线 · 不对称几何 · 品牌画册',
-  'bold-contrast': '42% 强撞色块 · 首卡反白高亮 · 路演冲击',
-  'oriental-minimal': '朱砂印章点睛 · 宣纸大留白 · 东方极简',
-  'fresh-nature': '柔和圆角卡片 · 清新色带 · 轻松叙事',
+  business: 'McKinsey 商务 · 深色侧栏封面 · 左侧色条矩阵',
+  minimal: 'Swiss 瑞士网格 · 顶底细线封面 · 无框四宫网格',
+  'dark-tech': 'Obsidian 暗夜发布 · 发光标线 · 非对称焦点 Bento',
+  'warm-editorial': 'Kinfolk 杂志画册 · 左图右文封面 · 无框大数字分栏',
+  'bold-contrast': 'Neo-Brutalist 路演 · 零圆角撞色块 · 首卡反白高亮',
+  'oriental-minimal': '东方禅意留白 · 朱砂印章 · 宣纸细线目录',
+  'fresh-nature': 'Apple Soft Bento · 柔白圆角卡片 · 胶囊色标',
 };
 
 export function StyleView({
@@ -49,7 +49,11 @@ export function StyleView({
   const isDirty = JSON.stringify(selected) !== JSON.stringify(deck.style);
 
   const samples: SlideEntry[] = deck.slides.length
-    ? deck.slides
+    ? deck.slides.map((s) =>
+        s.slots?.variant && s.slots.variant !== 'plain' && s.slots.variant !== 'auto'
+          ? { ...s, slots: { ...s.slots, variant: 'auto' } }
+          : s,
+      )
     : deck.outline.length
       ? deck.outline.map((o, i) => {
           const title = o.title;
@@ -185,7 +189,6 @@ export function StyleView({
                     </div>
                     <div className="style-thumb-meta">
                       <b>{fam?.name || id}</b>
-                      <small>{STYLE_TAGLINES[id] || DESIGNS[direction(preset) as keyof typeof DESIGNS].summary}</small>
                     </div>
                   </button>
                 );
