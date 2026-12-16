@@ -23,7 +23,7 @@ function header(ctx, brand) {
     shape('chapter-tab-badge', M, 0.5, 0.35, 0.48, C.primary);
     brand(ctx, true);
     text('eyebrow', chapter, M + 0.55, 0.5, w - 0.65, 0.48, 17, { color: ctx.accent, bold: true, lines: 1 });
-    text('slide-title', title, M, 1.02, L, 0.7, 36, { face: F.title, bold: true, lines: 1, floor: 36 });
+    text('slide-title', title, M, 1.09, L, 0.69, 36, { face: F.title, bold: true, lines: 1, floor: 36 });
   } else {
     shape('header-band-badge', M, 0.5, L, 0.91, blendHex(C.bg, C.surface, 0.76));
     shape('header-tab-badge', M, 0.5, 0.17, 0.91, C.primary);

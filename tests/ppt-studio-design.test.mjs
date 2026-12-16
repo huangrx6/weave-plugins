@@ -506,6 +506,7 @@ test('manual canvas edits reach the PowerPoint build and survive a subsequent AI
 test('enterprise training keeps equal scales, editable tables, chapter headings and native flow arrows', async (t) => {
   const { directory } = fixture(t);
   const theme = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  theme.brand = { name: '学习小组', footer: '实操课' };
   const eyebrow = '现场练习';
   const stats = {
     prototype: 'stats',

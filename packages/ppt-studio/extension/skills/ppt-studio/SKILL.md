@@ -15,6 +15,10 @@ description: 在 Weave「PPT 工坊」中将材料制作成可编辑的 PowerPoi
 3. 风格锁定后，按[页面字段和配图](references/pages.md)写 ppt_upsert_slides。每页结构 {"id":"p01","prototype":"cover","slots":{"title":"实际标题"},"notes":"讲师备注"}。标题放在 slots 内。超过 6 页时先选 **5 个**大纲 id 试做，包含封面、核心案例、数据或难页、结尾，去重后补足 5 页。只提交这 5 页，运行 ppt_build_and_qa，修复报错后停下请审阅。短稿可一次写齐。
 4. 试做确认后只用 merge 补齐缺页。单页修改先读详情，按 id 用 patch，顶层带最新 expectedRevision，数组传完整值。保留锁定页、备注、素材和手动排版。除非明确要求整稿重写，不用 replace。
 
+## 临时对话中的字段速查
+
+无法读取引用文件时直接用以下 slots。cover 用 title、subtitle、meta。quote 用 quote、author、role，statement 用 statement、supporting。其余内页均写 title。points 的 items 是 heading、body 对象数组，process 的 steps 是 heading、detail 对象数组，stats 的 metrics 每项写 value、label、detail。compare 的 columns 每列写 heading 和字符串数组 points。split 用 heading 和字符串数组 bullets，table 用 headers、rows 二维数据及可选 note，chart 用 categories、series 数组（每组 name 和数值数组 values）。closing 用 subtitle 和字符串数组 nextSteps。不要把字段写在 slots 外，notes 除外。
+
 ## 企业培训稿
 
 - 用工作现场的一个真实问题串起案例、方法、演练、参考答案和可复用动作。练习页直接给题干、时间和过关标准，答案页给学员能照发的成品。案例原话按原文引用，模拟数标明来源，前后变化不能证明因果。

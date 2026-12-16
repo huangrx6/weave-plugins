@@ -14,8 +14,8 @@
     },
     {
       "path": "enterprise.mjs",
-      "sha256": "ca04b6d0b67f4863f9eaa46bb325d198d8a31b8385a2dbd301d86955ee495260",
-      "size": 13109
+      "sha256": "c15b54055ddd1497c5b4559d7b56081bc4948c3cb7d5fbef212e8c5bee8efe38",
+      "size": 13110
     },
     {
       "path": "examples/cold-brew.png",
@@ -59,7 +59,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "072b59b582522e045b1a03c333befba83d016b510eff4420e2bcb1e51122998f",
+      "sha256": "bbe631adbbad70a59f1d9aa5537ba9b47fa122d6d31fca62ea4c4a8fef664967",
       "size": 3966
     },
     {
@@ -109,8 +109,8 @@
     },
     {
       "path": "skills/ppt-studio/SKILL.md",
-      "sha256": "7d6357b521c420f4ce999cdeb2b708de0447dfcf4dc3f39cbd13d95dbd7eebba",
-      "size": 3509
+      "sha256": "8ef25231f0416ff1f3788ca84c1b63f4390634bd9df38a83de699eccf90861d0",
+      "size": 4238
     },
     {
       "path": "store.mjs",
@@ -178,9 +178,9 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index-C_Puc_B9.js",
-      "sha256": "37acc71d9419f0980e60cb398ef5cb756371dbf31a6bb1802df46efeb79dc5fe",
-      "size": 410072
+      "path": "ui/assets/index-B08e_Ly5.js",
+      "sha256": "aaaa58cfeea2ea45dddbc9e00bc3d6cdf44950a6d391a244ea4dc5d3aa8f9006",
+      "size": 410073
     },
     {
       "path": "ui/assets/index-ELO3pEye.css",
@@ -189,7 +189,7 @@
     },
     {
       "path": "ui/index.html",
-      "sha256": "244fb218a6bc545ef734af1bf9b2551cfd77796711163c2685f93b40d1a93320",
+      "sha256": "151d826e8ae6d72ce2be79cb64798b3ac7dfc5a40e776d4bfa08de221acd900d",
       "size": 400
     },
     {
