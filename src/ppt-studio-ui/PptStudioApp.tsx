@@ -7,8 +7,6 @@ import {
   PanelBottom,
   Play,
   Plus,
-  Presentation,
-  Sparkles,
   MessageSquarePlus,
   Trash2,
   RefreshCw,
@@ -54,32 +52,54 @@ export function PptStudioApp() {
       </div>
     );
   const d = snapshot.activeDeck;
-  if (!d)
-    return (
-      <div className="empty welcome">
-        <Presentation />
-        <h1>PPT 工坊</h1>
-        <p>从一份材料开始，逐页打磨你的演示。</p>
-        <button className="primary" onClick={() => create()}>
-          <Plus />
-          新建演示文稿
-        </button>
-        <button
-          onClick={() =>
-            dispatchToAi(
-              snapshot.conversationId,
-              '请用 ppt-studio 帮我规划一份演示文稿，先了解材料与受众，确认大纲后再制作。',
-            )
-          }
-        >
-          <Sparkles />
-          从对话开始
-        </button>
-        <button onClick={() => create(true)}>浏览示例文稿</button>
-      </div>
-    );
+  if (!d) return <Welcome conversationId={snapshot.conversationId} />;
   return <Studio key={d.id} snapshot={snapshot} deck={d as EditorDeck} />;
 }
+
+function Welcome({ conversationId }: Pick<PptSnapshot, 'conversationId'>) {
+  const [creating, setCreating] = useState(false);
+
+  async function start(sample = false) {
+    if (creating) return;
+    setCreating(true);
+    try {
+      await create(sample);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <main className="welcome" aria-label="PPT 工坊">
+      <div className="welcome-actions" aria-busy={creating}>
+        <div className="welcome-slides" aria-hidden="true">
+          <div className="welcome-cover" />
+        </div>
+        <button className="primary" disabled={creating} onClick={() => start()}>
+          <Plus aria-hidden="true" />
+          新建演示文稿
+        </button>
+        <div className="welcome-links">
+          <button
+            disabled={creating}
+            onClick={() =>
+              dispatchToAi(
+                conversationId,
+                '请用 ppt-studio 帮我规划一份演示文稿，先了解材料与受众，确认大纲后再制作。',
+              )
+            }
+          >
+            从对话开始
+          </button>
+          <button disabled={creating} onClick={() => start(true)}>
+            浏览示例文稿
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot }) {
   const phase = current(deck);
   const [tab, go] = useState<StudioTab>(views[phase]),
