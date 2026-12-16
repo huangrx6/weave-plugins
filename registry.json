@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-16T19:18:29.871Z",
+  "updatedAt": "2026-12-16T19:53:18.072Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -86,10 +86,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "3.0.1",
+          "version": "3.0.2",
           "packagePath": "packages/excalidraw",
-          "sha256": "4bde6569e3b3b9299d7c2f25bc0f4c0f7141a026d0badd2c9908fbabf9481e6e",
-          "publishedAt": "2026-12-16T19:18:29.091Z"
+          "sha256": "6c19a828c98227acff858d0a0e4a9ba0ff2f108b827d1502e1298952667f8eb5",
+          "publishedAt": "2026-12-16T19:53:17.875Z"
         }
       ]
     },
@@ -200,10 +200,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.3.1",
+          "version": "2.3.2",
           "packagePath": "packages/task-board",
-          "sha256": "34bde24aabbd82138b42f68ed9a0517a51a812c11b09b00fb0df6c3a0b80dbc6",
-          "publishedAt": "2026-12-16T19:18:29.091Z"
+          "sha256": "95da01cc279ce33c767b5fcf7b5d62b4f9987196afb665b86dad51a53f74b59b",
+          "publishedAt": "2026-12-16T19:53:17.875Z"
         }
       ]
     },
@@ -303,10 +303,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.25",
+          "version": "1.7.26",
           "packagePath": "packages/notes-library",
-          "sha256": "1c2ef40c64228cb21a73462582d5c4582683787648058bb9e69d47b24ce5ac2f",
-          "publishedAt": "2026-12-16T18:02:46.374Z"
+          "sha256": "fd09f56a860aa466c3183ab3ac00dd04a9a8a56015ca6d444c224093de46d009",
+          "publishedAt": "2026-12-16T19:53:17.875Z"
         }
       ]
     },
@@ -430,10 +430,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.6.0",
+          "version": "2.6.1",
           "packagePath": "packages/ppt-studio",
-          "sha256": "fdca1b4eac5c4a079e45b144223436a020e87420eac115b2937e32c9791a8b37",
-          "publishedAt": "2026-12-16T18:40:03.051Z"
+          "sha256": "d353db68c0e1e88cf041817af5f62ae1665c6be02812bdc98754c24fffd487c8",
+          "publishedAt": "2026-12-16T19:53:17.875Z"
         }
       ]
     },
@@ -441,8 +441,8 @@
       "id": "studio.keep-awake",
       "name": "防止电脑休眠",
       "publisher": "Weave",
-      "summary": "记住常用防休眠时长，也可跟随当前 AI 任务自动结束。",
-      "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+      "summary": "全局控制电脑休眠，可持续唤醒或定时关闭。",
+      "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
       "category": "utilities",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -465,7 +465,7 @@
           "dark": "previews/keep-awake-preview-dark.webp",
           "light": "previews/keep-awake-preview-light.webp"
         },
-        "alt": "底部状态栏的防休眠控制面板：无限期会话、快捷时长与电源离席保护开关",
+        "alt": "底部状态栏的防休眠控制面板：全局开关、快捷时长与电源离席保护开关",
         "example": "保持唤醒两小时，拔掉充电器就自动结束。"
       },
       "provides": {
@@ -474,7 +474,7 @@
           "path": "extension",
           "id": "studio.keep-awake",
           "name": "防止电脑休眠",
-          "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+          "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
           "tools": [],
           "toolDetails": [],
           "panels": [
@@ -490,7 +490,7 @@
               "title": "防止电脑休眠",
               "description": "",
               "slot": "status.detail",
-              "scope": "session"
+              "scope": "global"
             }
           ],
           "commands": [
@@ -506,10 +506,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.1.0",
+          "version": "1.1.1",
           "packagePath": "packages/keep-awake",
-          "sha256": "cd4fb9c602138d7954425395fa2302cbccd014411065919dc3b5c9b802ef30a9",
-          "publishedAt": "2026-12-16T18:40:03.051Z"
+          "sha256": "9a8ad3045dc35ede1fffb5cd6e21906155bffe23c3a2b466fecfc512827910b5",
+          "publishedAt": "2026-12-16T19:53:17.875Z"
         }
       ]
     }

@@ -118,10 +118,17 @@ function attachPopover(el, anchor, width, cap, match = false) {
   el.style.width = Math.round(width) + 'px';
   const below = window.innerHeight - rect.bottom - 14;
   const above = rect.top - 14;
+  if (el.classList.contains('tb-date-popover') && Math.max(above, below) < el.scrollHeight + 2) {
+    el.classList.add('is-compact');
+  }
   const flip = below < Math.min(cap, el.scrollHeight + 2) && above > below;
   el.style.left = Math.round(Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))) + 'px';
-  el.style[flip ? 'bottom' : 'top'] = Math.round((flip ? window.innerHeight - rect.top : rect.bottom) + 6) + 'px';
-  el.style.maxHeight = Math.floor(Math.min(cap, flip ? above : below)) + 'px';
+  // In short panels let a calendar overlap its trigger before clipping the time controls.
+  const overlap = el.classList.contains('is-compact') && Math.max(above, below) < el.scrollHeight + 2;
+  const edge = flip ? window.innerHeight - rect.top : rect.bottom;
+  const offset = overlap ? Math.max(8, window.innerHeight - el.scrollHeight - 10) : edge + 6;
+  el.style[flip ? 'bottom' : 'top'] = Math.round(offset) + 'px';
+  el.style.maxHeight = Math.floor(Math.max(0, Math.min(cap, window.innerHeight - offset - 8))) + 'px';
   el.style.transformOrigin = flip ? 'bottom' : 'top';
   anchor.classList.add('is-open');
   anchor.setAttribute('aria-expanded', 'true');
@@ -391,7 +398,9 @@ export function mountDatePicker(triggerEl, {
     const committedDay = parseIsoDay(initDay) ? initDay : '';
     let visibleMonth = monthStart(committedDay || min || max);
     let draftDay = committedDay;
-    let draftTime = normalizeTime(initTime) || '09:00';
+    let [hour, minute] = (normalizeTime(initTime) || '09:00').split(':');
+    const time = () => /^\d{1,2}$/.test(hour) && /^\d{1,2}$/.test(minute)
+      ? normalizeTime(pad(hour) + ':' + pad(minute)) : '';
     const today = todayIsoDay();
 
     const popover = document.createElement('div');
@@ -435,8 +444,12 @@ export function mountDatePicker(triggerEl, {
           <div class="tb-date-time">
             <span class="tb-date-time-icon" aria-hidden="true">${CLOCK_SVG}</span>
             <span>时间</span>
-            <input type="time" class="tb-input tb-date-time-input" value="${esc(draftTime)}" aria-label="时间" />
-            <button type="button" class="tb-date-confirm" ${draftDay && normalizeTime(draftTime) ? '' : 'disabled'}>确定</button>
+            <div class="tb-clock" role="group" aria-label="时间">
+              <input inputmode="numeric" maxlength="2" value="${esc(hour)}" aria-label="小时" placeholder="时">
+              <span aria-hidden="true">:</span>
+              <input inputmode="numeric" maxlength="2" value="${esc(minute)}" aria-label="分钟" placeholder="分">
+            </div>
+            <button type="button" class="tb-date-confirm" ${draftDay && time() ? '' : 'disabled'}>确定</button>
           </div>
         ` : ''}
         <div class="tb-date-footer">
@@ -472,15 +485,40 @@ export function mountDatePicker(triggerEl, {
         });
       });
 
-      const timeInput = popover.querySelector('.tb-date-time-input');
       const confirmBtn = popover.querySelector('.tb-date-confirm');
-      timeInput?.addEventListener('input', (e) => {
-        draftTime = e.target.value;
-        if (confirmBtn) confirmBtn.disabled = !(draftDay && normalizeTime(draftTime));
+      const fields = popover.querySelectorAll('.tb-clock input');
+      fields.forEach((input, index) => {
+        const max = index ? 59 : 23;
+        input.onfocus = () => input.select();
+        const update = () => {
+          input.setAttribute('aria-invalid', String(!/^\d{1,2}$/.test(input.value) || Number(input.value) > max));
+          if (index) minute = input.value;
+          else hour = input.value;
+          confirmBtn.disabled = !draftDay || !time();
+        };
+        input.oninput = update;
+        input.onblur = () => {
+          if (/^\d$/.test(input.value)) input.value = pad(input.value);
+          update();
+        };
+        input.onkeydown = event => {
+          if (event.isComposing) return;
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            confirmBtn.click();
+          }
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          event.preventDefault();
+          const delta = event.key === 'ArrowUp' ? 1 : -1;
+          input.value = pad(((Number(input.value) || 0) + delta + max + 1) % (max + 1));
+          input.select();
+          update();
+        };
+        update();
       });
       confirmBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        const t = normalizeTime(draftTime);
+        const t = time();
         if (!draftDay || !t) return;
         closeActivePopover(true);
         commit(`${draftDay}T${t}`);

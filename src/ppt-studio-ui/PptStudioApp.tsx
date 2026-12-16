@@ -1,5 +1,8 @@
+import { Dialog, DialogActions } from '../shared/Dialog';
+import { SearchField } from '../shared/SearchField';
 import { useEffect, useRef, useState } from 'react';
 import {
+  TriangleAlert,
   ArrowLeft,
   ArrowUpRight,
   Check,
@@ -18,7 +21,7 @@ import {
 import { usePptBridge, dispatchToAi, invoke, notifyHost, retryBridge, openTemporaryChat } from './bridge';
 import { report, type EditorDeck } from './model';
 import type { PptSnapshot, StudioTab, DeckRecord } from './types';
-import { DeckLibrary } from './components/DeckLibrary';
+import { DeckLibrary, useLibraryView } from './components/DeckLibrary';
 import { OutlineView } from './components/OutlineView';
 import { StyleView } from './components/StyleView';
 import { SlidesView, type Mode } from './components/SlidesView';
@@ -45,6 +48,7 @@ async function create(sample = false) {
 }
 export function PptStudioApp() {
   const { snapshot, error, loading } = usePptBridge();
+  const libraryView = useLibraryView();
   if (!snapshot || error)
     return (
       <div className="empty">
@@ -56,7 +60,7 @@ export function PptStudioApp() {
       </div>
     );
   const d = snapshot.activeDeck;
-  if (!d) return <DeckLibrary snapshot={snapshot} />;
+  if (!d) return <DeckLibrary snapshot={snapshot} view={libraryView} />;
   return <Studio key={d.id} snapshot={snapshot} deck={d as EditorDeck} />;
 }
 
@@ -70,6 +74,20 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
     [draft, dirty] = useState(false);
   const [name, rename] = useState(deck.title),
     [query, search] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const deleting = menu === 'delete';
+  async function confirmAction() {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (deleting) await invoke('deleteDeck', { deckId: deck.id });
+      else await invoke('showHome');
+      dismiss();
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : String(e));
+    } finally { setPending(false); }
+  }
   const [pageChanged, setPageChanged] = useState(false);
   function home() {
     if (draft || pageChanged || (menu === 'decks' && name !== deck.title)) {
@@ -85,6 +103,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
   function dismiss() {
     setMenu('');
     search('');
+    setFailure('');
   }
   function visit(next: StudioTab, m: Mode = 'single', p = '') {
     if (draft) {
@@ -204,36 +223,10 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
           </button>
         </div>
       </>
-    ) : menu === 'leave' ? (
-      <>
-        <div className="popover-confirm">
-          <b>还有未保存的修改</b>
-          <small>返回首页会放弃这些修改，已保存的内容会保留。</small>
-        </div>
-        <div className="row popover-confirm-actions">
-          <button className="secondary" onClick={dismiss}>继续编辑</button>
-          <button className="secondary danger" onClick={() => invoke('showHome').catch(report)}>放弃修改并返回</button>
-        </div>
-      </>
-    ) : menu === 'delete' ? (
-      <>
-        <div className="popover-confirm">
-          <b>删除「{deck.title}」及其本地素材？</b>
-          <small>删除后无法恢复，已导出的文件不受影响。</small>
-        </div>
-        <div className="row popover-confirm-actions">
-          <button className="secondary" onClick={dismiss}>取消</button>
-          <button
-            className="secondary danger"
-            onClick={() => invoke('deleteDeck', { deckId: deck.id }).then(dismiss).catch(report)}
-          >
-            永久删除
-          </button>
-        </div>
-      </>
     ) : menu === 'commands' ? (
       <>
-        <input autoFocus placeholder="搜索快捷指令…" value={query} onChange={(e) => search(e.target.value)} />
+        <SearchField autoFocus label="搜索快捷指令" value={query} onChange={search} />
+        {!commands.some(([label]) => label.includes(query)) && <small>没有匹配的指令</small>}
         <div className="popover-list">
           {commands
             .filter((c) => c[0].includes(query))
@@ -373,7 +366,18 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
           </div>}
         </header>
       )}
-      {menu && (
+      {deleting || menu === 'leave' ? (
+        <Dialog icon={deleting ? Trash2 : TriangleAlert} danger title={deleting ? '删除文稿？' : '放弃未保存的修改？'}
+          busy={pending} onClose={dismiss}>
+          <div className="dialog-content">
+            {deleting ? <p>将永久删除<strong>「{deck.title}」</strong>及其本地素材。已导出的文件不受影响。</p>
+              : <p>返回文稿首页后，未保存的修改会丢失。</p>}
+            {failure && <p role="alert">{failure}</p>}
+          </div>
+          <DialogActions busy={pending} cancel={deleting ? '取消' : '继续编辑'}
+            confirm={deleting ? '永久删除' : '放弃并返回'} onClose={dismiss} onConfirm={confirmAction} />
+        </Dialog>
+      ) : menu && (
         <div className="popover">
           <div className="row spread popover-head">
             <span className="code-pill">{deck.code}</span>

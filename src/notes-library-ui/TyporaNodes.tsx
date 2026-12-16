@@ -1,3 +1,4 @@
+import { Choice } from '../shared/Choice';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Extension, InputRule, Node, textblockTypeInputRule } from '@tiptap/core';
 import CodeBlock from '@tiptap/extension-code-block';
@@ -377,17 +378,11 @@ function TyporaCodeBlockView({ node, updateAttributes, selected, editor, extensi
   return (
     <NodeViewWrapper className="typora-code-block">
       <div className="typora-code-header" contentEditable={false}>
-        <select
-          className="typora-code-lang"
-          aria-label="代码块语言"
-          value={LANGUAGES.some((item) => item.value === language) ? language : ''}
-          disabled={!editor.isEditable}
-          onChange={(event) => updateAttributes({ language: event.target.value })}
-        >
-          {LANGUAGES.map((item) => (
-            <option key={item.value || '_plain'} value={item.value}>{item.label}</option>
-          ))}
-        </select>
+        <Choice compact portal={document.querySelector<HTMLElement>('.knowledge-app')} label="代码块语言"
+          options={!language || LANGUAGES.some(item => item.value === language)
+            ? LANGUAGES : [{ value: language, label: language }, ...LANGUAGES]}
+          value={language || ''}
+          disabled={!editor.isEditable} onChange={language => updateAttributes({ language })} />
         <button type="button" className="typora-code-btn" onClick={copyCode} title="复制代码">
           {copied ? <Check size={13} /> : <Copy size={13} />}
           <span>{copied ? '已复制' : '复制'}</span>

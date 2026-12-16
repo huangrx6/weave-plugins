@@ -535,6 +535,7 @@ button:disabled {
 .tb-field-title:focus-visible {
   outline: none;
   border-color: var(--focus-color);
+  box-shadow: 0 0 0 3px var(--accent-tint);
 }
 
 .tb-select-value,
@@ -1439,6 +1440,11 @@ button:focus-visible, #bulk-new:focus-visible {
   overscroll-behavior: contain;
 }
 
+.tb-date-popover.is-compact { padding:8px 10px; }
+.tb-date-popover.is-compact .tb-date-head { margin-bottom:3px; }
+.tb-date-popover.is-compact .tb-date-day { height:26px; }
+.tb-date-popover.is-compact :is(.tb-date-time,.tb-date-footer) { margin-top:5px; padding-top:5px; }
+
 .tb-date-head {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 28px;
@@ -1538,14 +1544,32 @@ button:focus-visible, #bulk-new:focus-visible {
   color: var(--faint);
 }
 
-.tb-date-time-input {
-  width: 88px;
-  height: 28px;
+.tb-clock {
+  display: inline-flex;
+  align-items: center;
   margin-inline-start: auto;
-  padding: 0 6px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  padding: 2px 3px;
+  gap: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-canvas, var(--bg));
 }
+.tb-clock:focus-within { border-color:var(--focus-color); box-shadow:0 0 0 2px var(--accent-tint); }
+.tb-clock input {
+  width: 30px;
+  height: 24px;
+  border: none;
+  border-radius: 5px;
+  outline: none;
+  color: var(--text);
+  background: transparent;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tb-clock input:hover { background: var(--surface-hover); }
+.tb-clock input:focus { background: var(--accent-tint); }
+.tb-clock input[aria-invalid=true] { color: var(--error); background: var(--error-soft); }
 
 .tb-date-confirm {
   height: 28px;
@@ -1598,7 +1622,7 @@ dialog.tb-dialog {
   margin: auto;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
+  border-radius: 15px;
   background: var(--dialog-surface, var(--surface-floating));
   color: var(--text);
   box-shadow: var(--shadow-dialog, var(--shadow-float));
@@ -1747,8 +1771,13 @@ dialog.tb-dialog::backdrop {
   border-radius: var(--radius-control);
   background: var(--composer-surface, var(--surface-floating));
   color: var(--text);
-  transition: border-color 120ms ease;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
+.tb-dialog :is(.tb-field-title,.tb-textarea):hover:not(:focus) { border-color:var(--border-hover); }
+.tb-dialog .tb-field-title[aria-invalid=true] { border-color:var(--error); box-shadow:0 0 0 3px var(--error-soft); }
+.tb-dialog :is(.tb-date-trigger,.tb-select-trigger,.tb-input,.tb-field-title,.tb-textarea) { border-radius:8px; }
+.tb-dialog :is(.tb-date-trigger,.tb-select-trigger).is-open { background:var(--accent-tint); }
+.tb-dialog .tb-dialog-head, .tb-dialog .tb-dialog-foot { padding-block:14px; }
 
 .tb-field-title {
   field-sizing: content;

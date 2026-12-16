@@ -21,7 +21,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 | [知识库](packages/notes-library/) | 在本地目录中检索、编辑和关联笔记，预览附件 | `studio.notes-library` |
 | [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
 | [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
-| [防止电脑休眠](packages/keep-awake/) | 跟随 AI 任务或按常用时长保持唤醒，设置电源保护 | `studio.keep-awake` |
+| [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |
 
 [查看当前发布版本与文件摘要](https://huangrx6.github.io/weave-plugins/registry.json)
 

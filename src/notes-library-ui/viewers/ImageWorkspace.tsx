@@ -1,3 +1,4 @@
+import { Choice } from '../../shared/Choice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import {
@@ -253,11 +254,9 @@ export default function ImageWorkspace({
                     style={{ background: c }} aria-label="画笔颜色" onClick={() => setColor(c)} />
                 ))}
               </span>
-              <select className="doc-mini-select" aria-label="线条粗细" value={lineWidth} onChange={e => setLineWidth(Number(e.target.value))}>
-                <option value={2}>细</option>
-                <option value={4}>中</option>
-                <option value={8}>粗</option>
-              </select>
+              <Choice compact portal={document.querySelector<HTMLElement>('.knowledge-app')} label="线条粗细" value={String(lineWidth)}
+                options={[{ value: '2', label: '细', stroke: 2 }, { value: '4', label: '中', stroke: 4 }, { value: '8', label: '粗', stroke: 8 }]}
+                onChange={value => setLineWidth(Number(value))} />
               <span className="doc-bar-sep" />
               <button type="button" title="逆时针旋转 90°" onClick={() => applyTransform('ccw')}><RotateCcw size={14} /></button>
               <button type="button" title="顺时针旋转 90°" onClick={() => applyTransform('cw')}><RotateCw size={14} /></button>

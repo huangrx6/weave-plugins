@@ -1,7 +1,36 @@
+import { describeTimer } from './time.js';
 import { createTransport } from './transport.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
+
+function mountStepper(id, label, unit, max, initial) {
+  const box = document.querySelector(`[data-stepper="${id}"]`);
+  box.innerHTML = `
+    <button type="button" aria-label="减少${label}" data-step="-1">−</button>
+    <label><input id="${id}" type="text" inputmode="numeric" maxlength="2"
+      aria-label="${label}" autocomplete="off" value="${initial}"><span>${unit}</span></label>
+    <button type="button" aria-label="增加${label}" data-step="1">+</button>`;
+  const input = box.querySelector('input');
+  function step(delta) {
+    const next = (Number(input.value) || 0) + delta;
+    input.value = String(until ? (next + max + 1) % (max + 1) : Math.max(0, Math.min(max, next)));
+    if (until) input.value = input.value.padStart(2, '0');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const until = id.startsWith('until-');
+  for (const btn of box.querySelectorAll('button')) btn.onclick = () => step(Number(btn.dataset.step));
+  input.onfocus = () => input.select();
+  input.onblur = () => {
+    if (until && /^\d$/.test(input.value)) input.value = '0' + input.value;
+  };
+  input.onkeydown = event => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    step(event.key === 'ArrowUp' ? 1 : -1);
+  };
+  return input;
+}
 
 const els = {
   hero: $('#hero'),
@@ -23,9 +52,10 @@ const els = {
   tabUntil: $('#tab-until'),
   formDuration: $('#form-duration'),
   formUntil: $('#form-until'),
-  inputHours: $('#input-hours'),
-  inputMinutes: $('#input-minutes'),
-  inputUntil: $('#input-until'),
+  inputHours: mountStepper('input-hours', '小时', '小时', 24, '1'),
+  inputMinutes: mountStepper('input-minutes', '分钟', '分钟', 59, '30'),
+  untilHours: mountStepper('until-hours', '结束小时', '时', 23, '22'),
+  untilMinutes: mountStepper('until-minutes', '结束分钟', '分', 59, '00'),
   displaySleep: $('#opt-display-sleep'),
   displaySleepSub: $('#display-sleep-sub'),
   screenSaverRow: $('#screensaver-row'),
@@ -47,9 +77,9 @@ const els = {
 };
 
 const LID_LABELS = {
-  off: '需管理员授权，随会话生效',
+  off: '需管理员授权，开启防休眠时生效',
   authorizing: '等待 macOS 管理员授权…',
-  armed: '已授权，随唤醒会话自动生效',
+  armed: '已授权，开启防休眠时生效',
   active: '合盖运行已生效，电量 ≤ 20% 自动关闭',
   external: '系统已由其他工具保持唤醒',
   stopping: '正在释放本次合盖请求…',
@@ -99,6 +129,8 @@ function buildGuardSummary(snapshot) {
   if (snapshot.capabilities.displayGuardSupported && opts.stopOnExternalDisplayRemoved) {
     parts.push('断屏结束');
   }
+  if (snapshot.capabilities.screenSaverSupported && opts.screenSaverEnabled) parts.push('屏保');
+  if (snapshot.lid?.enabled) parts.push('合盖运行');
   if (opts.stopOnScreenLock) {
     parts.push('锁屏结束');
   }
@@ -146,8 +178,8 @@ function renderHero(error) {
   if (!hasSession) {
     els.heroValue.textContent = '未开启';
     els.heroTag.hidden = true;
-    els.heroSub.textContent = error || '允许电脑按系统设置休眠';
-    els.primaryToggle.textContent = '开启 ' + durationLabel(state.options.lastMinutes || 60);
+    els.heroSub.textContent = error || '开启后电脑将保持唤醒';
+    els.primaryToggle.textContent = '开启';
     els.primaryToggle.classList.remove('is-stop');
     els.progressWrap.hidden = true;
     return;
@@ -155,7 +187,7 @@ function renderHero(error) {
 
   els.heroTag.hidden = false;
   els.heroTag.textContent = error ? '异常' : state.status;
-  els.primaryToggle.textContent = '结束';
+  els.primaryToggle.textContent = '关闭';
   els.primaryToggle.classList.add('is-stop');
   els.progressWrap.hidden = !isTimed;
 
@@ -169,37 +201,46 @@ function renderHero(error) {
         ? '电池供电已暂停 · 插电后自动恢复'
         : state.untilLabel
           ? `直到 ${state.untilLabel} 自动结束`
-          : state.tracking
-            ? (state.trackingHere ? '本次任务' : '其他聊天任务') + '完成即停止 · 最晚 ' + when
-            : when + ' 结束');
+          : when + ' 结束');
   } else {
-    els.heroValue.textContent = '无限期';
+    els.heroValue.textContent = '持续唤醒';
     els.heroSub.textContent = error
       || (state.paused
         ? '电池供电已暂停 · 插电后自动恢复'
-        : '持续保持唤醒，直到手动结束');
+        : '点击「关闭」可恢复系统休眠');
   }
 }
 
 function durationLabel(minutes) {
-  return minutes % 60 ? minutes + 'm' : minutes / 60 + 'h';
+  if (minutes < 60) return minutes + ' 分钟';
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 ? hours + 'h ' + minutes % 60 + 'm' : hours + ' 小时';
 }
 
 function renderPresets() {
   const favorite = state?.options?.favoriteMinutes || 45;
-  const minutes = [15,30,60,120,240].includes(favorite) ? 45 : favorite;
-  $('#favorite-option button').hidden = favorite === 480;
-  $('#favorite').dataset.minutes = String(minutes);
-  $('#favorite').textContent = durationLabel(minutes);
-  $('#follow-task').hidden = !state?.taskRunning || state.trackingHere;
+  const grid = $('.preset-grid');
+  const pinned = $('#favorite');
+  const fixed = [...grid.querySelectorAll('[data-minutes]:not(#favorite)')];
+  const minutes = fixed.some(btn => Number(btn.dataset.minutes) === favorite) ? 45 : favorite;
+  pinned.dataset.minutes = String(minutes);
+  pinned.textContent = durationLabel(minutes);
+  const next = fixed.find(btn => Number(btn.dataset.minutes) > minutes) || null;
+  if (pinned.nextElementSibling !== next) grid.insertBefore(pinned, next);
+  for (const btn of [...fixed, pinned]) {
+    const isFavorite = Number(btn.dataset.minutes) === favorite;
+    btn.classList.toggle('is-favorite', isFavorite);
+    btn.title = isFavorite ? '常用时长' : '';
+  }
   const mode = state?.mode;
+  $('#preset-title').textContent = mode && mode !== 'off' ? '重新定时' : '定时唤醒';
   const totalMinutes = state?.startedAt && state?.endsAt
     ? Math.round((state.endsAt - state.startedAt) / 60_000)
     : null;
-  for (const button of $$('.preset[data-action], .preset[data-minutes]')) {
-    const selected = (button.dataset.action === 'indefinite' && mode === 'indefinite')
-      || (Boolean(button.dataset.minutes) && mode === 'duration' && Number(button.dataset.minutes) === totalMinutes);
+  for (const button of $$('.preset[data-minutes]')) {
+    const selected = mode === 'duration' && Number(button.dataset.minutes) === totalMinutes;
     button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
   }
   els.customToggle.classList.toggle('is-selected', !els.custom.hidden || mode === 'until');
 }
@@ -255,7 +296,7 @@ function render() {
   }
 
   const disabled = !actionable();
-  for (const control of $$('.cta-btn, .chip-btn, .preset, .custom button, .custom input, .mini-pill, .guard-body button, input[type="checkbox"]')) {
+  for (const control of $$('.cta-btn, .chip-btn, .preset, .custom-toggle, .custom button, .custom input, .mini-pill, .guard-body button, input[type="checkbox"]')) {
     if (control === els.retry) continue;
     control.disabled = disabled;
   }
@@ -308,7 +349,10 @@ function setCustomOpen(open) {
   els.custom.hidden = !open;
   els.customToggle.setAttribute('aria-expanded', String(open));
   renderPresets();
-  if (open) els.inputHours.focus({ preventScroll: true });
+  if (open) {
+    updateTimeFeedback();
+    (els.formUntil.hidden ? els.inputHours : els.untilHours).focus({ preventScroll: true });
+  }
   reportHeight();
 }
 
@@ -320,16 +364,16 @@ function selectTab(until) {
   els.formDuration.hidden = until;
   els.formUntil.hidden = !until;
   $('#favorite-option').hidden = until;
-  (until ? els.inputUntil : els.inputHours).focus({ preventScroll: true });
+  updateTimeFeedback();
+  (until ? els.untilHours : els.inputHours).focus({ preventScroll: true });
   reportHeight();
 }
 
 els.primaryToggle.addEventListener('click', () => {
   setCustomOpen(false);
   if (state && state.mode !== 'off') void run('stop');
-  else void run('startDuration', { minutes: state.options.lastMinutes || 60 });
+  else void run('startIndefinite');
 });
-$('#follow-task').addEventListener('click', () => void run('followTask'));
 els.extend15.addEventListener('click', () => void run('extend', { minutes: 15 }));
 els.extend60.addEventListener('click', () => void run('extend', { minutes: 60 }));
 els.dismiss.addEventListener('click', () => void run('dismissNotice'));
@@ -346,11 +390,10 @@ els.guardToggle.addEventListener('click', () => {
 });
 
 document.addEventListener('click', event => {
-  const preset = event.target.closest('.preset[data-action], .preset[data-minutes]');
+  const preset = event.target.closest('.preset[data-minutes]');
   if (preset) {
     setCustomOpen(false);
-    if (preset.dataset.action === 'indefinite') void run('startIndefinite');
-    else if (preset.dataset.minutes) void run('startDuration', { minutes: Number(preset.dataset.minutes) });
+    void run('startDuration', { minutes: Number(preset.dataset.minutes) });
     return;
   }
   const ssMin = event.target.closest('[data-ss-min]');
@@ -374,41 +417,38 @@ document.addEventListener('click', event => {
 
 // The host sandbox disallows native form submission.
 function bindStart(form, start) {
-  const activate = () => { if (form.reportValidity()) start(); };
-  form.querySelector('button').addEventListener('click', activate);
+  const activate = () => { if (updateTimeFeedback()) start(); };
+  form.querySelector('.submit-btn').addEventListener('click', activate);
   form.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing) return;
+    if (event.key !== 'Enter' || event.isComposing || event.target.tagName === 'BUTTON') return;
     event.preventDefault();
     activate();
   });
 }
 
+function updateTimeFeedback() {
+  const until = !els.formUntil.hidden;
+  const fields = until ? [els.untilHours, els.untilMinutes] : [els.inputHours, els.inputMinutes];
+  const { valid, message } = describeTimer(fields[0].value, fields[1].value, until);
+  const feedback = $('#time-feedback');
+  feedback.hidden = !message;
+  feedback.classList.toggle('invalid', !valid);
+  feedback.textContent = message;
+  for (const field of fields) field.setAttribute('aria-invalid', String(!valid));
+  reportHeight();
+  return valid;
+}
+els.custom.addEventListener('input', updateTimeFeedback);
 bindStart(els.formDuration, () => {
-  const hoursRaw = els.inputHours.value.trim();
-  const minsRaw = els.inputMinutes.value.trim();
-  const hours = hoursRaw === '' ? 0 : Number(hoursRaw);
-  const mins = minsRaw === '' ? 0 : Number(minsRaw);
-  if (!Number.isInteger(hours) || hours < 0 || !Number.isInteger(mins) || mins < 0) {
-    failure = '小时和分钟需为非负整数';
-    render();
-    return;
-  }
-  const minutes = hours * 60 + mins;
-  if (minutes < 1 || minutes > 1440) {
-    failure = '时长需在 1 分钟到 24 小时之间';
-    render();
-    return;
-  }
+  const minutes = Number(els.inputHours.value) * 60 + Number(els.inputMinutes.value);
   setCustomOpen(false);
   void run('startDuration', { minutes, pin: $('#pin-duration').checked });
   $('#pin-duration').checked = false;
 });
 
 bindStart(els.formUntil, () => {
-  const [hour, minute] = String(els.inputUntil.value || '').split(':').map(Number);
-  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
   setCustomOpen(false);
-  void run('startUntil', { hour, minute });
+  void run('startUntil', { hour: Number(els.untilHours.value), minute: Number(els.untilMinutes.value) });
 });
 
 const switchBindings = [
@@ -427,7 +467,11 @@ els.lidSwitch.addEventListener('change', () => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') transport.close();
+  if (event.key !== 'Escape') return;
+  if (!els.custom.hidden) {
+    setCustomOpen(false);
+    els.customToggle.focus();
+  } else transport.close();
 });
 
 countdownTimer = setInterval(updateLiveTimer, 1_000);

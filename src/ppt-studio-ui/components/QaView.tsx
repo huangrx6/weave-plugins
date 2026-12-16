@@ -1,3 +1,4 @@
+import { Choice } from '../../shared/Choice';
 import { useState, useEffect } from 'react';
 import {
   AlertTriangle,
@@ -236,13 +237,10 @@ export function QaView({
                   <div className="section-card-head is-static">
                     <span className="section-card-title">PowerPoint 实际渲染对照</span>
                     <div className="row" style={{ marginLeft: 'auto' }}>
-                      <select aria-label="检查页码" value={idx} onChange={(e) => setPage(+e.target.value)}>
-                        {visual.pages.map((_, i) => (
-                          <option key={i} value={i}>
-                            第 {i + 1} 页
-                          </option>
-                        ))}
-                      </select>
+                      <Choice label="检查页码" value={String(idx)}
+                        options={visual.pages.map((_, i) => ({ value: String(i), label: `第 ${i + 1} 页` }))}
+                        onChange={value => setPage(Number(value))}
+                      />
                       <div className="modes">
                         <button aria-pressed={!zoom} onClick={() => setZoom(false)}>
                           整页

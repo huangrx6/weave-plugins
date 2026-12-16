@@ -107,7 +107,7 @@ test('the wall clock stays the only source of truth for timed sessions', () => {
 test('starting, extending and stopping a session follows the blocker and the label', () => {
   const f = fixture();
   assert.equal(f.engine.snapshot.mode, 'off');
-  assert.equal(f.engine.snapshot.chipLabel, '关闭');
+  assert.equal(f.engine.snapshot.chipLabel, '防休眠');
 
   const indefinite = f.engine.invoke('startIndefinite');
   assert.equal(indefinite.mode, 'indefinite');
@@ -130,8 +130,8 @@ test('starting, extending and stopping a session follows the blocker and the lab
   assert.equal(f.blocker.locks.size, 0);
   assert.equal(f.guard.configured.at(-1).sessionActive, false);
   assert.equal(f.screenSaver.configured.at(-1).active, false);
-  // A stopped engine still keeps the persisted preferences.
-  assert.deepEqual(f.store.state.options, normalizeOptions());
+  // Extending or stopping must not overwrite the last explicitly selected duration.
+  assert.deepEqual(f.store.state.options, normalizeOptions({ lastMinutes: 45 }));
   assert.deepEqual(f.store.state.session, IDLE);
 });
 

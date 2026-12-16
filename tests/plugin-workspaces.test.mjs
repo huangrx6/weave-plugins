@@ -7,7 +7,6 @@ import { activate } from '../packages/excalidraw/extension/extension.mjs';
 import { openTaskStore } from '../packages/task-board/extension/store.mjs';
 import { parseQuickTask, deadlineLabel } from '../packages/task-board/extension/ui/quick.js';
 import { createKeepAwakeEngine } from '../packages/keep-awake/extension/core/engine.mjs';
-import { trackTasks } from '../packages/keep-awake/extension/core/tasks.mjs';
 import { createBlocker, createPowerMonitor, createMemoryStore } from './helpers/keep-awake-fakes.mjs';
 
 function directory(t) {
@@ -123,40 +122,29 @@ test('quick task scheduling, Today, important, overdue and transactional bulk ed
   assert.deepEqual(store.get(b.id).projects, ['上线']);
 });
 
-test('wake tracking isolates chats, observes cancellation and never stops a replacement timer', (t) => {
+test('wake control remains global without chat hooks or a selected conversation', (t) => {
+  const url = new URL('../packages/keep-awake/extension/pi-studio.extension.json', import.meta.url);
+  const { permissions, contributes } = JSON.parse(fs.readFileSync(url, 'utf8'));
+  assert.deepEqual(permissions.sort(), ['ui.commands', 'ui.data', 'ui.panels']);
+  const chip = contributes.panels.find(panel => panel.slot === 'status.chip');
+  const detail = contributes.panels.find(panel => panel.id === chip.details);
+  assert.equal(detail.slot, 'status.detail');
+  assert.equal(detail.view.scope, 'global');
+
   const engine = createKeepAwakeEngine({
     blocker: createBlocker(),
     powerMonitor: createPowerMonitor(),
     store: createMemoryStore(),
   });
-  const tasks = trackTasks(engine);
-  t.after(() => {
-    tasks.close();
-    engine.close();
-  });
-  const { beforeRequest, afterRun } = tasks.hook.handlers;
-  const first = { taskId: 1, conversationId: 55 },
-    other = { taskId: 2, conversationId: 99 };
-  const context = { durableSessionId: '55' };
-  assert.throws(() => tasks.invoke(context, 'followTask'), /没有/);
-  beforeRequest(null, first);
-  beforeRequest(null, other);
-  tasks.invoke(context, 'followTask');
-  assert.equal(engine.snapshot.endsAt - engine.snapshot.startedAt, 7200000);
-  afterRun(null, other);
-  assert.equal(tasks.status(context).trackingHere, true);
-  afterRun(null, first);
+  t.after(() => engine.close());
+  engine.invoke('startIndefinite');
+  assert.equal(engine.snapshot.active, true);
+  assert.equal(engine.snapshot.endsAt, null);
+  engine.invoke('stop');
   assert.equal(engine.snapshot.mode, 'off');
-  const cancel = new AbortController();
-  beforeRequest(null, first, { abortSignal: cancel.signal });
-  tasks.invoke(context, 'followTask');
-  cancel.abort();
-  assert.equal(engine.snapshot.mode, 'off');
-  beforeRequest(null, first);
-  tasks.invoke(context, 'followTask');
-  tasks.invoke(context, 'startDuration', { minutes: 75, pin: true });
-  afterRun(null, first);
-  assert.equal(engine.snapshot.mode, 'duration');
+  engine.invoke('startDuration', { minutes: 75, pin: true });
   assert.equal(engine.snapshot.options.favoriteMinutes, 75);
-  assert.equal(engine.snapshot.options.lastMinutes, 75);
+  engine.invoke('startDuration', { minutes: 5 });
+  assert.equal(engine.snapshot.options.lastMinutes, 5);
+  assert.equal(engine.snapshot.options.favoriteMinutes, 75);
 });

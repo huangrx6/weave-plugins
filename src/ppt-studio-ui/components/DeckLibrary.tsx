@@ -1,6 +1,8 @@
+import { Choice } from '../../shared/Choice';
+import { SearchField } from '../../shared/SearchField';
 import { TemplateGallery } from './TemplateGallery';
 import { useState } from 'react';
-import { ChevronRight, FileText, MessageSquarePlus, Plus, Search, X } from 'lucide-react';
+import { ChevronRight, LayoutGrid, List, Presentation, Plus, Sparkles } from 'lucide-react';
 import { dispatchToAi, invoke } from '../bridge';
 import { report } from '../model';
 import type { DeckStage, PptSnapshot } from '../types';
@@ -27,14 +29,30 @@ function modified(timestamp: number) {
   });
 }
 
-export function DeckLibrary({ snapshot }: { snapshot: PptSnapshot }) {
-  const [templates, showTemplates] = useState(!snapshot.decks.length);
+export function useLibraryView() {
+  const [grid, setGrid] = useState(true);
+  const [sort, setSort] = useState('recent');
+  const [visible, setVisible] = useState(true);
+  return { grid, setGrid, sort, setSort, visible, setVisible };
+}
+
+export function DeckLibrary({
+  snapshot,
+  view,
+}: {
+  snapshot: PptSnapshot;
+  view: ReturnType<typeof useLibraryView>;
+}) {
+  const { grid, setGrid, sort, setSort, visible, setVisible } = view;
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(20);
   const needle = query.trim().toLowerCase();
   const results = snapshot.decks.filter((d) =>
     [d.title, d.code, d.author].some((field) => field?.toLowerCase().includes(needle)),
+  );
+  results.sort((a, b) =>
+    sort === 'title' ? a.title.localeCompare(b.title, 'zh-CN', { numeric: true }) : b.updatedAt - a.updatedAt,
   );
 
   async function open(id?: string, sample = false, familyId?: string) {
@@ -55,67 +73,82 @@ export function DeckLibrary({ snapshot }: { snapshot: PptSnapshot }) {
       <div className="library-inner">
         <header className="library-head">
           <h1>我的文稿</h1>
-          <button className="primary" disabled={busy} onClick={() => open()}>
-            <Plus />
-            新建文稿
-          </button>
-        </header>
-        <div className="library-tools">
-          {snapshot.decks.length > 0 && (
-            <div className="library-search">
-              <Search aria-hidden="true" />
-              <input
-                aria-label="搜索文稿"
-                placeholder="搜索名称、编号或作者"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setLimit(20);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setQuery('');
-                }}
-              />
-              {query && (
-                <button className="icon-btn" aria-label="清空搜索" onClick={() => setQuery('')}>
-                  <X />
-                </button>
-              )}
-            </div>
-          )}
-          {snapshot.decks.length > 0 && (
-            <button aria-pressed={templates} onClick={() => showTemplates(!templates)}>
-              模板
+          <div className="library-actions">
+            <button disabled={busy} onClick={() => open(undefined, true)}>
+              <Presentation />
+              示例文稿
             </button>
-          )}
-          <button
-            disabled={busy}
-            onClick={() =>
-              dispatchToAi(
-                snapshot.conversationId,
-                '请用 ppt-studio 新建一份演示文稿，先了解材料与受众，不修改已有文稿。',
-              )
-            }
-          >
-            <MessageSquarePlus />
-            {snapshot.conversationId ? '从当前聊天开始' : '从临时对话开始'}
-          </button>
-          <button disabled={busy} onClick={() => open(undefined, true)}>
-            示例文稿
-          </button>
-        </div>
-        {templates && (
-          <TemplateGallery snapshot={snapshot} busy={busy} useTemplate={(id) => open(undefined, false, id)} />
-        )}
+            <button
+              className="secondary"
+              disabled={busy}
+              title={snapshot.conversationId ? '在当前聊天中创建文稿' : '打开临时对话创建文稿'}
+              onClick={() =>
+                dispatchToAi(
+                  snapshot.conversationId,
+                  '请用 ppt-studio 新建一份演示文稿，先了解材料与受众，不修改已有文稿。',
+                )
+              }
+            >
+              <Sparkles />
+              {snapshot.conversationId ? '从聊天创建' : 'AI 创建'}
+            </button>
+            <button className="primary" disabled={busy} onClick={() => open()}>
+              <Plus />
+              新建文稿
+            </button>
+          </div>
+        </header>
+        <TemplateGallery
+          visible={visible}
+          setVisible={setVisible}
+          snapshot={snapshot}
+          busy={busy}
+          useTemplate={(id) => open(undefined, false, id)}
+        />
         {snapshot.decks.length > 0 && (
           <>
-            <div className="library-label" aria-live="polite">
-              <span>
-                {needle ? '搜索结果' : '最近修改'} · {results.length}
-              </span>
-              <span>修改时间</span>
+            <div className="library-tools">
+              <h2 aria-live="polite">
+                {needle ? '搜索结果' : '全部文稿'} <span>{results.length}</span>
+              </h2>
+              <SearchField
+                label="搜索文稿"
+                placeholder="搜索名称、编号或作者"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setLimit(20);
+                }}
+              />
+              <Choice
+                label="文稿排序"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: 'recent', label: '最近修改' },
+                  { value: 'title', label: '按名称' },
+                ]}
+              />
+              <div className="library-switch" role="group" aria-label="文稿视图">
+                <button
+                  aria-label="网格视图"
+                  title="网格视图"
+                  aria-pressed={grid}
+                  onClick={() => setGrid(true)}
+                >
+                  <LayoutGrid />
+                </button>
+                <button
+                  aria-label="列表视图"
+                  title="列表视图"
+                  aria-pressed={!grid}
+                  onClick={() => setGrid(false)}
+                >
+                  <List />
+                </button>
+              </div>
             </div>
-            <ul className="library-list">
+            <ul className="library-list" data-grid={grid}>
               {results.slice(0, limit).map((d) => (
                 <li key={d.id}>
                   <button className="library-item" disabled={busy} onClick={() => open(d.id)}>
@@ -129,15 +162,20 @@ export function DeckLibrary({ snapshot }: { snapshot: PptSnapshot }) {
                           totalPages={d.slideCount}
                         />
                       ) : (
-                        <FileText />
+                        <div className="draft-cover">
+                          <span>{d.code}</span>
+                          <strong>{d.title}</strong>
+                        </div>
                       )}
                     </div>
                     <span className="library-info">
                       <b title={d.title}>{d.title}</b>
                       <small>
+                        <span className="deck-stage" data-ready={d.stage === 'ready'}>
+                          {stages[d.stage]}
+                        </span>
                         {[
                           d.code,
-                          stages[d.stage],
                           d.slideCount
                             ? d.slideCount + ' 页'
                             : d.outlineCount

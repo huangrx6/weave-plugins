@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "core/engine.mjs",
-      "sha256": "b78f9b95a1cb5798b8a2b316aac25edcf697b65d994318bec30c7519f56dc7ad",
-      "size": 16024
+      "sha256": "b081f12922b3e282543f44250bd550eed7ceacebdc8bb011a6ddf95ee376300a",
+      "size": 16130
     },
     {
       "path": "core/lid-guard.pl",
@@ -33,34 +33,34 @@
       "size": 4891
     },
     {
-      "path": "core/tasks.mjs",
-      "sha256": "24f70d5c14e2b8d1efcb92b947f0ab6aefb1fd9c82c4e3b0ebe0056ce6ef3031",
-      "size": 3189
-    },
-    {
       "path": "extension.mjs",
-      "sha256": "3ea75f1105df03e44076a187d3985221b2817b3321a790f4d6d16f9ce14af3f9",
-      "size": 2388
+      "sha256": "0eeeabc20a37eac703f72fb25cc41caae973464022f1dbd0146035a6c1c1de7c",
+      "size": 1780
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "1ea2d36dc3531624648397e64cec14908f519c6370fcab2c5ba1b2dd6b79724a",
-      "size": 1944
+      "sha256": "e348327af1273e72dc43de48ca2c39c67d07fd1f82563b4f71c4bdb84f337741",
+      "size": 1938
     },
     {
       "path": "ui/app.js",
-      "sha256": "ac1c333946d5a8e210c80bba2244225792b8988348b88692e5bb7ce3a2b73ea5",
-      "size": 15960
+      "sha256": "ef350f7180fc23ebbb7edc73e3884268185f74dd303aa71e29218178363b315e",
+      "size": 18050
     },
     {
       "path": "ui/index.html",
-      "sha256": "f633c782cf9a1d999ffc455a963f62d1fd9acae66925244a2220aad98227f38d",
-      "size": 9080
+      "sha256": "ce4b4e395fba2c16a8c92f3876ccad55bb6886b77b9a3d08498df5a2bfe6158d",
+      "size": 9375
     },
     {
       "path": "ui/styles.css",
-      "sha256": "ed7279817bfa22b2ac94efddbff5cf3d83b5bc0a2cd39278c1acb8809e1a5dc6",
-      "size": 16501
+      "sha256": "e39b01de34198614b347ec8ec9c2e7a98a9955e669b05ab495e7881a6e3b4400",
+      "size": 18556
+    },
+    {
+      "path": "ui/time.js",
+      "sha256": "25443050fec3135e5dcd6b9116f5dd24ffd4d6eadf832908a69209d5cf6157fa",
+      "size": 746
     },
     {
       "path": "ui/transport.js",

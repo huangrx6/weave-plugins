@@ -2,16 +2,15 @@
   "format": 1,
   "id": "studio.keep-awake",
   "name": "防止电脑休眠",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
   "engines": {
     "piStudio": ">=0.0.20"
   },
-  "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+  "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
   "permissions": [
-    "agent.hooks",
     "ui.panels",
     "ui.data",
     "ui.commands"
@@ -26,6 +25,7 @@
         "title": "防止电脑休眠",
         "slot": "status.chip",
         "icon": "coffee",
+        "color": "accent",
         "size": "compact",
         "priority": 10,
         "details": "control",
@@ -36,7 +36,7 @@
             "fallback": [
               {
                 "kind": "text",
-                "text": "关闭"
+                "text": "防休眠"
               }
             ]
           }
@@ -51,7 +51,7 @@
         "priority": 10,
         "view": {
           "entry": "ui/index.html",
-          "scope": "session",
+          "scope": "global",
           "sourceId": "state"
         }
       }
@@ -75,7 +75,7 @@
       },
       {
         "id": "state",
-        "title": "防休眠会话控制"
+        "title": "全局防休眠控制"
       }
     ]
   }

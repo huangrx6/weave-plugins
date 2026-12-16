@@ -140,7 +140,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   }
   useEffect(() => {
     function down(e: KeyboardEvent) {
-      if ((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable]')) return;
+      if ((e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable],[role=menu],dialog')) return;
       if (e.key === 'Escape') {
         if (playing) switchMode('single');
         else if (!draft) open('');

@@ -28,7 +28,7 @@ export function formatShortRemaining(remainingMs) {
 function chipText(active, status, mode, remainingMs) {
   if (status === '状态异常') return '防休眠 · 异常';
   if (status === '已暂停') return '防休眠 · 暂停';
-  if (mode === 'off') return '关闭';
+  if (mode === 'off') return '防休眠';
   if (mode === 'indefinite') return active ? '唤醒 · ∞' : '无限期 · 未生效';
   return active ? `唤醒 · ${formatShortRemaining(remainingMs)}` : '定时 · 未生效';
 }
@@ -282,7 +282,7 @@ export function createKeepAwakeEngine({
           return;
         }
         if (options.onBatteryPolicy === 'stop') {
-          autoStopSession('已拔掉充电器，防休眠会话已自动结束。', { disableLid: options.stopLidOnBattery });
+          autoStopSession('已拔掉充电器，防休眠已自动结束。', { disableLid: options.stopLidOnBattery });
         } else if (options.onBatteryPolicy === 'pause') {
           pausedByBattery = true;
           lastAutoReason = '已拔掉充电器，防休眠已暂停，重新插电后将自动恢复。';
@@ -321,7 +321,7 @@ export function createKeepAwakeEngine({
         return;
       case 'screen-locked':
         if (options.stopOnScreenLock && session.mode !== 'off') {
-          autoStopSession('屏幕已锁定，防休眠会话已自动结束。', { disableLid: true });
+          autoStopSession('屏幕已锁定，防休眠已自动结束。', { disableLid: true });
         }
         return;
       default:
@@ -346,12 +346,13 @@ export function createKeepAwakeEngine({
     return startSession({ mode: 'indefinite', startedAt: clock(), endsAt: null, untilLabel: '' });
   }
 
-  function startDuration(minutes) {
+  function startDuration(minutes, pin) {
     assertOpen();
     const value = Number(minutes);
     if (!Number.isInteger(value) || value < 1 || value > MAX_DURATION_MINUTES) {
       throw new Error(`定时时长必须在 1–${MAX_DURATION_MINUTES} 分钟之间`);
     }
+    options = { ...options, lastMinutes: value, ...(pin === true ? { favoriteMinutes: value } : {}) };
     const now = clock();
     return startSession({ mode: 'duration', startedAt: now, endsAt: now + value * MINUTE_MS, untilLabel: '' });
   }
@@ -370,7 +371,7 @@ export function createKeepAwakeEngine({
       throw new Error('延长时间无效');
     }
     if ((session.mode !== 'duration' && session.mode !== 'until') || !session.endsAt) {
-      throw new Error('仅定时会话支持延长时间');
+      throw new Error('仅在定时唤醒时可以续时');
     }
     const now = clock();
     const maximum = now + MAX_DURATION_MINUTES * MINUTE_MS;
@@ -397,7 +398,7 @@ export function createKeepAwakeEngine({
         pausedByBattery = false;
         lastAutoReason = '';
       } else if (options.onBatteryPolicy === 'stop') {
-        autoStopSession('当前为电池供电，防休眠会话已按设置结束。', { disableLid: options.stopLidOnBattery });
+        autoStopSession('当前为电池供电，防休眠已按设置结束。', { disableLid: options.stopLidOnBattery });
         return snapshot;
       }
     }
@@ -421,7 +422,7 @@ export function createKeepAwakeEngine({
   function invoke(method, params = {}) {
     switch (method) {
       case 'startIndefinite': return startIndefinite();
-      case 'startDuration': return startDuration(params?.minutes);
+      case 'startDuration': return startDuration(params?.minutes, params?.pin);
       case 'startUntil': return startUntil(params?.hour, params?.minute);
       case 'extend': return extend(params?.minutes);
       case 'stop': return stop();

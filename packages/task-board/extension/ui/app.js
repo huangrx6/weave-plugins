@@ -813,7 +813,7 @@ const typeOptions = [
 ];
 const priorityOptions = [
   { value: '', label: '全部优先级' },
-  ...PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value] })),
+  ...PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value], mark: value })),
 ];
 
 function projectFilterOptions() {
@@ -1113,8 +1113,8 @@ function renderPagination(snap) {
 }
 
 const editorProperties = [
-  { key: 'status', id: 'tb-ed-status', title: '状态', label: '任务状态', options: STATUSES.map(value => ({ value, label: STATUS_LABELS[value] })) },
-  { key: 'priority', id: 'tb-ed-priority', title: '优先级', label: '优先级', options: PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value] })) },
+  { key: 'status', id: 'tb-ed-status', title: '状态', label: '任务状态', options: STATUSES.map(value => ({ value, label: STATUS_LABELS[value], mark: value })) },
+  { key: 'priority', id: 'tb-ed-priority', title: '优先级', label: '优先级', options: PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value], mark: value })) },
   { key: 'type', id: 'tb-ed-type', title: '类型', label: '任务类型', options: TYPES.map(value => ({ value, label: TYPE_LABELS[value] })) },
 ];
 const editorDates = [

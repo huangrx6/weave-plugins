@@ -1,3 +1,4 @@
+import { Choice } from '../../shared/Choice';
 import { useEffect, useState } from 'react';
 import {
   ArrowDown,
@@ -329,19 +330,12 @@ export function OutlineView({
                       </label>
                       <label className="wide">
                         <span>页面原型</span>
-                        <select
-                          aria-label="页面类型"
-                          value={activeItem.prototype}
-                          onChange={(e) =>
-                            edit(activeIndex, { prototype: e.target.value as OutlineItem['prototype'] })
-                          }
-                        >
-                          {Object.values(snapshot.prototypeMeta).map((p) => (
-                            <option value={p.id} key={p.id}>
-                              {p.label} — {p.description}
-                            </option>
-                          ))}
-                        </select>
+                        <Choice label="页面类型" value={activeItem.prototype}
+                          options={Object.values(snapshot.prototypeMeta).map(p => ({
+                            value: p.id, label: p.label, detail: p.description,
+                          }))}
+                          onChange={value => edit(activeIndex, { prototype: value as OutlineItem['prototype'] })}
+                        />
                       </label>
                       <label className="wide">
                         <span>核心结论</span>

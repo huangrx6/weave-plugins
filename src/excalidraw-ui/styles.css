@@ -248,19 +248,23 @@ html, body, #root {
 .ex-empty > strong { color: var(--text-2); }
 
 .gallery { height:100%; overflow:auto; padding:clamp(18px,4vw,56px); color:var(--text); font-size:13px; }
-.gallery header, .gallery .g-tools, .gallery nav, .gallery footer, .gallery aside, .gallery label, .gallery button { display:flex; align-items:center; gap:6px }
+.gallery header, .gallery .g-tools, .gallery nav, .gallery footer, .gallery aside, .gallery button { display:flex; align-items:center; gap:6px }
 .gallery header { justify-content:space-between; margin-bottom:22px }
 .gallery h1 { font-size:22px; font-weight:620; letter-spacing:-.04em; margin:0 }
 .gallery button,.gallery input { border:0; background:transparent; color:inherit; font:inherit; min-width:0 }
 .gallery button { border-radius:7px; padding:7px; cursor:pointer }
 .gallery button:disabled { opacity:.4 }
-.gallery button:hover,.gallery button[aria-pressed=true] { color:var(--text); background:var(--surface-hover) }
+.gallery button:enabled:hover,.gallery button[aria-pressed=true] { color:var(--text); background:var(--surface-hover) }
 .gallery button.create { background:var(--button-bg,var(--accent)); color:var(--on-button,white); padding:9px 14px }
 .gallery svg:not(.sheet) { width:16px; height:16px; flex:none }
 .g-tools { flex-wrap:wrap; color:var(--muted); padding-bottom:14px; border-bottom:1px solid var(--divider); margin-bottom:20px }
-.g-tools nav { flex:1 0 auto }
-.gallery label,.g-shade input { padding:7px 10px; background:var(--surface-raised); border:1px solid var(--border); border-radius:8px }
-.gallery label input { width:clamp(110px,18vw,230px) }
+.g-tools nav { flex:1 0 auto; gap:3px }
+.g-tools nav button { padding:0 10px; height:32px; font-size:var(--text-label) }
+.g-tools nav button[aria-pressed=true] { color:var(--text); background:var(--tint-neutral); font-weight:550 }
+.gallery :is(.g-tools > button, aside button) { justify-content:center; width:30px; height:30px; padding:0 }
+.gallery .create { height:34px; font-weight:500 }
+.gallery button { transition:color .12s,background-color .12s }
+.gallery .plugin-search { width:clamp(180px,22vw,268px) }
 .g-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,222px),1fr)); gap:22px 16px }
 .g-items article { position:relative; min-width:0 }
 .g-items .g-open { width:100%; padding:0 0 6px; display:grid; text-align:left; grid-template-columns:minmax(0,1fr) }
@@ -279,9 +283,6 @@ html, body, #root {
 .gallery footer,.g-empty { display:flex; align-items:center; justify-content:center; margin-top:24px }
 .g-empty { min-height:44vh; color:var(--muted) }
 .g-empty button { width:min(100%,370px); height:182px; justify-content:center; border:1px dashed var(--border-strong); color:var(--text) }
-.g-shade { position:fixed; inset:0; z-index:10; display:grid; place-items:center; background:#0005 }
-.g-shade [role=dialog] { display:grid; width:min(340px,90%); gap:16px; padding:20px; border-radius:13px; background:var(--surface-floating,var(--bg)); overflow-wrap:anywhere }
-.g-shade button { justify-self:end }
 .ex-flyout {
   position:absolute;
   top:calc(100% + 4px);
@@ -377,8 +378,7 @@ html, body, #root {
   .ex-toolbar { padding-inline:5px; gap:3px; }
   .ex-actions { gap:1px }
   .ex-divider { margin-inline:2px; }
-  .g-tools label { flex:1 0 70% }
-  .g-tools label input { width:100% }
+  .g-tools .plugin-search { flex:1 0 70% }
 }
 @media(max-width:380px) {
   .ex-back span, .ex-crumb { display:none; }

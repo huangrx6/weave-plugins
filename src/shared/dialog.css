@@ -1,0 +1,115 @@
+dialog.plugin-dialog {
+  --action: var(--button-bg, var(--accent, #3664cd));
+  --action-hover: var(--button-hover, #2d57b8);
+  --action-text: var(--on-button, white);
+  --dialog-accent: var(--accent, #4978d8);
+  width: min(384px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border, #8884);
+  border-radius: 15px;
+  color: var(--text, CanvasText);
+  background: var(--dialog-surface, var(--surface-floating, Canvas));
+  box-shadow: 0 4px 12px #0001, 0 18px 60px #0003;
+  font: 13px/1.6 var(--font, system-ui);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+dialog.plugin-dialog[data-wide] { width: min(830px, calc(100vw - 28px)); }
+dialog.plugin-dialog[data-danger] {
+  --action: #c53736;
+  --action-hover: #b12b2a;
+  --action-text: white;
+  --dialog-accent: var(--error, #cf4242);
+}
+.plugin-dialog::backdrop { background: rgb(12 14 22 / 32%); backdrop-filter: blur(3px); }
+:root[data-theme=dark] .plugin-dialog::backdrop { background: rgb(0 0 0 / 47%); }
+.plugin-dialog > header {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 15px 14px 0 20px;
+}
+.plugin-dialog > header > svg { width: 18px; height: 18px; color: var(--dialog-accent); flex: none; }
+.plugin-dialog > header h2 {
+  flex: 1;
+  font-size: var(--text-subtitle, 15px);
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0;
+  color: inherit;
+}
+.plugin-dialog button.dialog-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  border-radius: 7px;
+  background: transparent;
+}
+.plugin-dialog button.dialog-close svg { width: 16px; height: 16px; }
+.plugin-dialog button.dialog-close:enabled:hover { color: var(--text); background: var(--surface-hover); }
+.plugin-dialog > .dialog-content { display: grid; gap: 10px; padding: 14px 20px 20px; min-width: 0; }
+.plugin-dialog .dialog-content p { margin: 0; color: var(--text-2, var(--muted)); font-size: 13px; line-height: 1.7; }
+.plugin-dialog .dialog-content strong { color: var(--text); font-weight: 550; }
+.plugin-dialog .dialog-content [role=alert] { font-size: 12px; color: var(--error); }
+.plugin-dialog .dialog-field { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+.plugin-dialog .dialog-field > span { display: flex; justify-content: space-between; align-items: baseline; }
+.plugin-dialog .dialog-field small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.plugin-dialog .dialog-field > input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-canvas, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color .13s, box-shadow .13s;
+}
+.plugin-dialog .dialog-field > input:hover { border-color: var(--border-hover); }
+.plugin-dialog .dialog-field > input:focus {
+  outline: none;
+  border-color: var(--focus-color, var(--accent));
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.plugin-dialog footer.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 18px;
+}
+.plugin-dialog .dialog-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 68px;
+  min-height: 32px;
+  padding: 5px 14px;
+  font: 500 12px/1.5 var(--font, system-ui);
+  color: var(--text);
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  transition: background-color .12s;
+}
+.plugin-dialog .dialog-actions button:enabled:hover { background: var(--surface-hover); }
+.plugin-dialog .dialog-actions button[data-confirm] { border-color: transparent; background: var(--action); color: var(--action-text); }
+.plugin-dialog .dialog-actions button[data-confirm]:enabled:hover { background: var(--action-hover); }
+.plugin-dialog button:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.plugin-dialog button:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .plugin-dialog[open] { animation: dialog-arrive .14s ease-out; }
+  @keyframes dialog-arrive { from { transform: translateY(4px); opacity: .35; } }
+}

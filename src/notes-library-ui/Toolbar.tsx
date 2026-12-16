@@ -1,14 +1,16 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { Check, ChevronRight, Palette } from 'lucide-react';
 import { presets } from './appearance';
 import { label } from './bridge';
 
 type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'type'> & { label: string };
-export function IconButton({ label, className = '', children, ...props }: IconButtonProps) {
-  return <button type="button" className={'icon-button ' + className} aria-label={label} data-tooltip={label} {...props}>
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, className = '', children, ...props }, ref,
+) {
+  return <button ref={ref} type="button" className={'icon-button ' + className} aria-label={label} data-tooltip={label} {...props}>
     {children}
   </button>;
-}
+});
 
 export function Breadcrumb({ path, onRevealFolder }: { path: string; onRevealFolder?: (folderPath: string) => void }) {
   const pieces = path ? path.split('/') : [];

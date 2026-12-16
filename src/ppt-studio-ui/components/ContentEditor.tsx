@@ -1,3 +1,4 @@
+import { Choice } from '../../shared/Choice';
 import { Plus, Trash2 } from 'lucide-react';
 import type { SlideEntry } from '../types';
 const fields = {
@@ -105,15 +106,11 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
       return (
         <label key={k}>
           {name}
-          <select value={value || 'col'} onChange={(e) => update(e.target.value)}>
-            {Object.entries({ col: '柱形', bar: '条形', line: '折线', pie: '饼图', doughnut: '环形' }).map(
-              ([id, v]) => (
-                <option key={id} value={id}>
-                  {v}
-                </option>
-              ),
-            )}
-          </select>
+          <Choice label="图表类型" value={String(value || 'col')}
+            options={Object.entries({ col: '柱形', bar: '条形', line: '折线', pie: '饼图', doughnut: '环形' })
+              .map(([value, label]) => ({ value, label }))}
+            onChange={update}
+          />
         </label>
       );
     if (['highlight', 'stacked'].includes(k))

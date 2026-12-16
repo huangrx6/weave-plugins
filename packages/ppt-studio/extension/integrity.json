@@ -29,7 +29,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "a3eb61c60d8ea79ff670a80478ffadbe6d08aa5596d9824f7688dce489f83b0a",
+      "sha256": "447fa987816cd478ae135c77ac96ec87f846e55f1a3c33f8712f4d3aa76ee416",
       "size": 3966
     },
     {
@@ -128,18 +128,18 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index-BvVDXZQv.css",
-      "sha256": "2018d8b8fcb4dd61aaff5c5dcd20983d2bf824e24e922da8e58f19215ee0ac5c",
-      "size": 41636
+      "path": "ui/assets/index-BF6Rx34G.js",
+      "sha256": "059f036c09178afd37974fc85b70aa3cd94ca2083e40f57abed9d49fe36d16a4",
+      "size": 452201
     },
     {
-      "path": "ui/assets/index-C6hcejlW.js",
-      "sha256": "59c66793b741199fb8a8ae55756193cd8db3addcaee3ed5c7073896fd518926f",
-      "size": 293496
+      "path": "ui/assets/index-DwDuaDwA.css",
+      "sha256": "9c57dd4cd403f412b0e2157ab1dc013b667394295910aa9fd6afdd8511689c41",
+      "size": 51461
     },
     {
       "path": "ui/index.html",
-      "sha256": "23155f7bc13136f58b67619f793cf78b1e2cfd4f83db5fdcf7014af81121bd26",
+      "sha256": "343db42d77cff6aebe4db00026ebce70f9a21c13191696ec5055c6a415405f7f",
       "size": 400
     },
     {

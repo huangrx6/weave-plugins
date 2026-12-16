@@ -16,7 +16,8 @@ import { LiveMarkdownEditor } from './LiveMarkdownEditor';
 import { buildExportHtml } from './export-markdown';
 import { MoreMenu, TreeContextMenu, type MenuGroups, type MenuLeaf } from './Menus';
 import { NotesTree, type CreateKind } from './NotesTree';
-import { Modal, MoveEntry } from './NotesDialogs';
+import { Dialog, DialogActions } from '../shared/Dialog';
+import { MoveEntry } from './NotesDialogs';
 import { QuickSwitcher } from './QuickSwitcher';
 import { TabBar } from './TabBar';
 import { Breadcrumb, IconButton, ThemeMenu } from './Toolbar';
@@ -1359,32 +1360,43 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       </div>
     </section>
     {switcher && <QuickSwitcher entries={tree.entries} onOpen={open} onClose={() => setSwitcher(false)} />}
-    {popup?.kind === 'settings' && <Modal title="知识库设置" onClose={close}>
+    {popup?.kind === 'settings' && <Dialog icon={Settings2} title="知识库设置" busy={busy || choosing} onClose={close}>
       <div className="dialog-content settings-actions">
-        <small><FolderOpen size="calc(var(--icon-sm) + 1px)" />当前目录　{library.name}</small>
-        <button className="secondary" type="button" onClick={() => { show(null); openFile(''); }}>在系统文件管理器中打开目录</button>
-        <button className="secondary" type="button" disabled={busy} onClick={() => void mutation('initialize', {})}>补齐 PARA 目录和规范</button>
-        <button className="secondary" type="button" disabled={choosing} onClick={() => { void flushBeforeLeave().then(() => choose()); }}>选择其他目录</button>
-        <p className="quiet">补齐时沿用已有分类名，并保留现有笔记和规范。</p>
+        <div className="library-location">
+          <FolderOpen size={18} aria-hidden />
+          <div><small>当前目录</small><strong>{library.name}</strong></div>
+          <button type="button" disabled={busy || choosing} onClick={async () => {
+            setDialogError('');
+            if (await flushBeforeLeave()) await choose();
+            else setDialogError('当前笔记未能保存，请先处理后再切换目录。');
+          }}>{choosing ? '正在选择…' : '切换目录'}</button>
+        </div>
+        <button type="button" disabled={busy || choosing} onClick={() => { show(null); openFile(''); }}>
+          <ExternalLink size={16} aria-hidden />在 {fileManagerName()} 中打开目录
+        </button>
+        <button type="button" disabled={busy || choosing} onClick={() => void mutation('initialize', {})}>
+          <FolderPlus size={16} aria-hidden />
+          <span>补齐 PARA 目录和规范<small>沿用已有分类名，保留现有笔记和规范。</small></span>
+        </button>
         {(dialogError || rootError) && <p className="dialog-error" role="alert">{dialogError || rootError}</p>}
       </div>
-    </Modal>}
+    </Dialog>}
     {popup?.kind === 'move' && <MoveEntry entries={popup.entries} folders={tree.entries.filter(item => item.kind === 'folder')}
       busy={busy} error={dialogError} onClose={close} onMove={parent => moveEntries(popup.entries.map(target => ({ path: target.path, parent })))} />}
-    {popup?.kind === 'trash' && <Modal title="移到废纸篓" onClose={close}>
+    {popup?.kind === 'trash' && <Dialog icon={Trash2} title="移到废纸篓？" danger busy={busy} onClose={close}>
       <div className="dialog-content">
         {popup.entries.length === 1
-          ? <p>将「{popup.entries[0].name}」移到系统废纸篓？</p>
-          : <p>将以下 {popup.entries.length} 项移到系统废纸篓？<ul className="trash-list">{popup.entries.map(target => <li key={target.path}>{label(target.name)}</li>)}</ul></p>}
-        {dialogError && <p className="dialog-error" role="alert">{dialogError}</p>}
+          ? <p>将<strong>「{popup.entries[0].name}」</strong>移到系统废纸篓。</p>
+          : <><p>将以下 {popup.entries.length} 项移到系统废纸篓。</p>
+            <ul className="trash-list">{popup.entries.map(target => <li key={target.path}>{label(target.name)}</li>)}</ul></>}
+        {dialogError && <p role="alert">{dialogError}</p>}
       </div>
-      <footer><button className="secondary" type="button" onClick={close}>取消</button>
-        <button className="danger" type="button" disabled={busy} onClick={() => void confirmTrash()}>移到废纸篓</button></footer>
-    </Modal>}
-    {popup?.kind === 'compare' && opened && <Modal title="查看差异" onClose={close} wide>
+      <DialogActions busy={busy} confirm="移到废纸篓" onClose={close} onConfirm={confirmTrash} />
+    </Dialog>}
+    {popup?.kind === 'compare' && opened && <Dialog icon={Code2} title="查看差异" onClose={close} wide>
       <div className="dialog-content compare"><div><h3>磁盘版本</h3><pre>{opened.external?.text ?? '文件已移走'}</pre></div>
         <div><h3>本地草稿</h3><pre>{opened.text}</pre></div></div>
-    </Modal>}
+    </Dialog>}
     {toast && (
       <div className="notes-toast" role="status" aria-live="polite">
         <Check size={13} aria-hidden="true" />

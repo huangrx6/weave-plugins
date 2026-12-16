@@ -50,7 +50,7 @@ function renderGroups(ns: MenuNamespace, groups: MenuGroups, onSelect: (id: stri
         return (
           <ns.Item
             key={node.id}
-            role={checkable ? 'menuitemradio' : undefined}
+            role={checkable ? 'menuitemradio' : 'menuitem'}
             aria-checked={checkable ? node.checked : undefined}
             className={`context-menu-item${node.danger ? ' is-danger' : ''}`}
             disabled={node.disabled}
