@@ -106,7 +106,7 @@ function getImageDimensions(imgPath) {
 
 function fitRectPreserveRatio(box, imgPath) {
   const dims = getImageDimensions(imgPath);
-  if (!dims || !dims.width || !dims.height) return box;
+  if (!dims || !dims.width || !dims.height) return { x: box.x, y: box.y, w: box.w, h: box.h };
   const origRatio = dims.width / dims.height;
   const boxRatio = box.w / box.h;
   let w = box.w;
@@ -412,7 +412,7 @@ export async function buildDeckPptx(deck, deckDir) {
               });
             break;
           }
-          slide.addImage({ ...opt, path: image, ...fitRectPreserveRatio(opt, image) });
+          slide.addImage({ ...opt, ...fitRectPreserveRatio(opt, image), path: image });
           break;
         }
       }
@@ -552,7 +552,7 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
 
   // 10.5 Final validation (slide_text + office/validate)
   let structure = {
-    available: env.pythonOk,
+    available: Boolean(env.pythonOk && env.depsOk),
     passed: false,
     textPassed: false,
     ooxmlPassed: false,
@@ -563,14 +563,18 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
   };
   if (env.pythonOk) {
     const [tRes, vRes] = await Promise.all([
-      runPython('slide_text.py', [buildInfo.pptxPath], 30_000),
+      env.depsOk
+        ? runPython('slide_text.py', [buildInfo.pptxPath], 30_000)
+        : Promise.resolve({ ok: false, stdout: '', stderr: '' }),
       runPython('office/validate.py', [buildInfo.pptxPath], 30_000),
     ]);
     const textWarnings = [];
-    const combinedText = `${tRes.stdout}\n${tRes.stderr}`;
-    for (const line of combinedText.split('\n')) {
-      if (!line.startsWith('✓') && /warn|error|placeholder|todo|tbd|lorem|xxx/i.test(line) && line.trim()) {
-        textWarnings.push(line.trim());
+    if (env.depsOk) {
+      const combinedText = `${tRes.stdout}\n${tRes.stderr}`;
+      for (const line of combinedText.split('\n')) {
+        if (!line.startsWith('✓') && /warn|error|placeholder|todo|tbd|lorem|xxx/i.test(line) && line.trim()) {
+          textWarnings.push(line.trim());
+        }
       }
     }
     const ooxmlErrors = [];
@@ -580,9 +584,9 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
       }
     }
     structure = {
-      available: true,
-      passed: tRes.ok && vRes.ok,
-      textPassed: tRes.ok,
+      available: Boolean(env.depsOk),
+      passed: Boolean(env.depsOk) && tRes.ok && vRes.ok,
+      textPassed: Boolean(env.depsOk) && tRes.ok,
       ooxmlPassed: vRes.ok,
       textWarnings: textWarnings.slice(0, 20),
       ooxmlErrors: ooxmlErrors.slice(0, 20),
