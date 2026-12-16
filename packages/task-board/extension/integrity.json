@@ -9,28 +9,28 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "4245502c0775f6c0d4afeb6aed5111975690757975209253bf4635f8fce82c0d",
+      "sha256": "e9c157f827c1ad1aa6ed6ca5a208ff068f9836d203f94504c24a9afac2d822e9",
       "size": 2540
     },
     {
       "path": "store.mjs",
-      "sha256": "799077862f3a2ace2e23617adb783f38141d031115e276c5f195ef2e1cdd951c",
-      "size": 44865
+      "sha256": "3c171b5ea16f00df803def776c7a8ae8681df4aa6f7b369dbdedcd129954476f",
+      "size": 45090
     },
     {
       "path": "ui/app.js",
-      "sha256": "b5b331f1a38b375810632b77ad01691cfaf3e91dea866de7f49d68a97b048846",
-      "size": 76663
+      "sha256": "67ad3710a46f29a6e0a8201e0834956d761aedf7d631657cc6795425bc9e3d2e",
+      "size": 76698
     },
     {
       "path": "ui/controls.js",
-      "sha256": "bb1cac375cb91b363a601ced44147890e3c57842fa9907903e4e840702802ce6",
-      "size": 16852
+      "sha256": "f940eb71c0e9e2a646264ecee64a73f7c2dba1e8eb1ab412102d9484a57d67e9",
+      "size": 20050
     },
     {
       "path": "ui/index.html",
-      "sha256": "9ddd12d9b3b51977279d5455a31977581fd510636c0091e79e76da6a8dd52510",
-      "size": 4201
+      "sha256": "5d69d115f53b5259c1fabf4297ed68e73a77934ba33a4631fae863b77cc50d25",
+      "size": 4598
     },
     {
       "path": "ui/quick.js",
@@ -39,8 +39,8 @@
     },
     {
       "path": "ui/styles.css",
-      "sha256": "87099c2b68f006f6b2e04e8769fe6c589b3ea3304f8afddbe2e9a15003bd24b5",
-      "size": 47315
+      "sha256": "8215f753b98713b1cec36b08bebbde6eb77b667f21aa04fa68d891994d7486b7",
+      "size": 51473
     }
   ]
 }

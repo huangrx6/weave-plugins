@@ -107,6 +107,9 @@ test('quick task scheduling, Today, important, overdue and transactional bulk ed
       .query({ ...filter, perColumn: true })
       .tasks.map((task) => task.title)
       .sort();
+  assert.equal(store.query({}).counts.today, 3);
+  assert.equal(store.query({ view: 'archive' }).counts.today, 3);
+  assert.equal(store.query({ today: true, perColumn: true }).total, store.query({}).counts.today);
   assert.deepEqual(titles({ today: true }), ['今日', '已逾期', '进行中'].sort());
   assert.deepEqual(titles({ focus: 'important' }), [a.title]);
   assert.deepEqual(titles({ focus: 'overdue' }), ['已逾期']);

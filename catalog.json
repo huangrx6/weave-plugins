@@ -8,7 +8,7 @@
       "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "homepage": "https://excalidraw.com/",
       "keywords": ["画布", "绘图", "diagram", "mermaid", "excalidraw", "sequence", "时序图"],
-      "publishedAt": "2026-12-16T18:40:03.051Z",
+      "publishedAt": "2026-12-16T19:18:29.091Z",
       "media": {
         "cover": {
           "dark": "previews/excalidraw-cover-dark.webp",
@@ -27,7 +27,7 @@
       "summary": "用一句话添加任务，在今日视图跟进进度，批量调整状态、优先级和项目。",
       "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
       "keywords": ["任务", "看板", "计划", "日报", "周报", "kanban", "tasks"],
-      "publishedAt": "2026-12-16T18:40:03.051Z",
+      "publishedAt": "2026-12-16T19:18:29.091Z",
       "media": {
         "cover": {
           "dark": "previews/task-board-cover-dark.webp",

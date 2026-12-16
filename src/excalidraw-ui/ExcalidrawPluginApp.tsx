@@ -1,6 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  Check,
+  ArrowLeft,
+  ChevronRight,
+  FileDown,
+  Image as ImageIcon,
+  PenTool,
+  Copy,
+  Monitor,
+  Sun,
+  Moon,
+  Pipette,
+  Grid2X2,
+  Plus,
+  SlidersHorizontal,
+  Eraser,
   Download,
   FileUp,
   Maximize,
@@ -8,7 +21,6 @@ import {
   Pencil,
   PencilRuler,
   RefreshCw,
-  LayoutGrid,
   MessageSquarePlus,
   History,
   Palette,
@@ -40,6 +52,42 @@ const MAX_SCENE_BYTES = 8 * 1024 * 1024;
 const UI_OPTIONS = {
   canvasActions: { loadScene: false, export: false, saveToActiveFile: false, toggleTheme: false },
 } as const;
+
+const panelNames: Record<string, string> = {
+  chat: '引用画板',
+  history: '版本历史',
+  appearance: '画板外观',
+  files: '导入与导出',
+  import: '替换画板',
+  clear: '清空画板',
+};
+const papers = [
+  ['素纸', '#ffffff'],
+  ['暖白', '#fff7e6'],
+  ['雾蓝', '#eaf2fc'],
+  ['鼠尾草', '#edf5ef'],
+  ['浅灰', '#efefef'],
+];
+
+function navigatePanel(e: KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) || e.target instanceof HTMLInputElement)
+    return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')];
+  if (!items.length) return;
+  e.preventDefault();
+  const index = items.indexOf(e.target as HTMLButtonElement);
+  const to =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? items.length - 1
+        : e.key === 'ArrowUp'
+          ? index < 1
+            ? items.length - 1
+            : index - 1
+          : (index + 1) % items.length;
+  items[to].focus();
+}
 
 type ThemeMode = 'app' | 'light' | 'dark';
 type CanvasScene = {
@@ -165,6 +213,7 @@ export function ExcalidrawPluginApp() {
   const [grid, setGrid] = useState(false);
   const [panel, setPanel] = useState('');
   const show = (name: string) => setPanel(panel === name ? '' : name);
+  const toggleName = ['import', 'clear'].includes(panel) ? 'files' : panel;
   const [error, setError] = useState('');
   const [hasElements, setHasElements] = useState(false);
   const [playbackElements, setPlaybackElements] = useState<readonly ExcalidrawElement[]>();
@@ -241,11 +290,24 @@ export function ExcalidrawPluginApp() {
       if (!menuRef.current?.contains(e.target as Node)) setPanel('');
     };
     const escape = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setPanel('');
+      if (e.key === 'Escape') {
+        menuRef.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus();
+        setPanel('');
+      }
     };
+    const onFocus = (e: FocusEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setPanel('');
+    };
+    if (menuRef.current?.querySelector(':focus-visible')) {
+      menuRef.current
+        .querySelector<HTMLButtonElement>('.ex-flyout button:enabled')
+        ?.focus({ preventScroll: true });
+    }
+    window.addEventListener('focusin', onFocus);
     window.addEventListener('pointerdown', close);
     window.addEventListener('keydown', escape);
     return () => {
+      window.removeEventListener('focusin', onFocus);
       window.removeEventListener('pointerdown', close);
       window.removeEventListener('keydown', escape);
     };
@@ -536,15 +598,22 @@ export function ExcalidrawPluginApp() {
     ? { ...board.scene, elements: board.scene.elements.slice(0, board.playback.firstElement) }
     : board.scene;
   const activeBoardLabel = board.title || '未命名画板';
+  const background = board.scene.appState?.viewBackgroundColor ?? '#ffffff';
+  function setPaper(color: string) {
+    api?.updateScene({
+      appState: { viewBackgroundColor: color },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+  }
 
   return (
     <div className="ex-board" data-theme={theme} data-drawing={board.drawing}>
       <div className="ex-toolbar">
         <div className="ex-heading">
           <button
-            className="ex-icon-btn"
-            title="我的画板"
-            aria-label="我的画板"
+            className="ex-back"
+            title="返回画板列表"
+            aria-label="返回画板列表"
             disabled={locked}
             onClick={() => {
               setHome(true);
@@ -556,13 +625,16 @@ export function ExcalidrawPluginApp() {
               setError('');
             }}
           >
-            <LayoutGrid size={16} />
+            <ArrowLeft size={15} />
+            <span>画板</span>
           </button>
+          <ChevronRight className="ex-crumb" size={13} aria-hidden />
           {renaming ? (
             <input
               className="ex-board-rename"
               aria-label="画板名称"
               autoFocus
+              onFocus={(e) => e.currentTarget.select()}
               maxLength={120}
               defaultValue={board.title}
               onBlur={() => setRenaming(false)}
@@ -580,7 +652,7 @@ export function ExcalidrawPluginApp() {
           ) : (
             <button
               className="ex-board-btn"
-              title="重命名画板"
+              title={activeBoardLabel + ' · 重命名画板'}
               disabled={locked}
               onClick={() => setRenaming(true)}
             >
@@ -604,8 +676,8 @@ export function ExcalidrawPluginApp() {
           <button
             className="ex-icon-btn"
             aria-label="在聊天中引用画板"
-            title="在聊天中引用画板"
             disabled={locked}
+            aria-expanded={toggleName === 'chat'}
             onClick={() => show('chat')}
           >
             <MessageSquarePlus size={16} />
@@ -613,17 +685,18 @@ export function ExcalidrawPluginApp() {
           <button
             className="ex-icon-btn"
             aria-label="版本历史"
-            title="版本历史"
             disabled={locked}
+            aria-expanded={toggleName === 'history'}
             onClick={() => show('history')}
           >
             <History size={16} />
           </button>
+          <i className="ex-divider" aria-hidden />
           <button
             className="ex-icon-btn"
             aria-label="画板外观"
-            title="画板外观"
             disabled={locked}
+            aria-expanded={toggleName === 'appearance'}
             onClick={() => show('appearance')}
           >
             <Palette size={16} />
@@ -631,16 +704,19 @@ export function ExcalidrawPluginApp() {
           <button
             className="ex-icon-btn"
             aria-label="适应画布"
-            title="适应画布"
             disabled={!api || !hasElements || board.drawing}
-            onClick={() => api?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.8 })}
+            onClick={() => {
+              setPanel('');
+              api?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.8 });
+            }}
           >
             <Maximize size={16} />
           </button>
+          <i className="ex-divider" aria-hidden />
           <button
             className="ex-icon-btn"
             aria-label="导入与导出"
-            title="导入与导出"
+            aria-expanded={toggleName === 'files'}
             onClick={() => show('files')}
           >
             <Download size={16} />
@@ -657,20 +733,63 @@ export function ExcalidrawPluginApp() {
             }}
           />
           {panel && (
-            <div className="ex-flyout">
+            <div
+              className="ex-flyout"
+              data-panel={panel}
+              role="group"
+              aria-label={panelNames[panel]}
+              onKeyDown={navigatePanel}
+            >
               {panel === 'chat' && (
                 <>
-                  <span>仅引用这块画板，确认发送后 AI 可读写。</span>
+                  <h3>引用当前画板</h3>
                   <button disabled={locked} onClick={() => shareBoard(false)}>
-                    填入当前聊天（替换草稿）
+                    <MessageSquarePlus />
+                    填入当前聊天
                   </button>
                   <button disabled={locked} onClick={() => shareBoard(true)}>
+                    <Plus />
                     新建临时聊天
                   </button>
+                  <p>填入当前聊天会替换草稿。发送后 AI 可读写这块画板。</p>
                 </>
               )}
               {panel === 'files' && (
                 <>
+                  <h3>导出</h3>
+                  <button
+                    disabled={!api || board.drawing}
+                    onClick={() => {
+                      download();
+                      setPanel('');
+                    }}
+                  >
+                    <FileDown />
+                    可编辑画板<small>.excalidraw</small>
+                  </button>
+                  {(['PNG', 'SVG', '复制图片'] as const).map((label, i) => (
+                    <button
+                      key={label}
+                      disabled={!api || !hasElements || board.drawing}
+                      onClick={() => void exportImage(label)}
+                    >
+                      {i === 0 ? <ImageIcon /> : i === 1 ? <PenTool /> : <Copy />}
+                      {['位图', '矢量图', '复制图片'][i]}
+                      {i < 2 && <small>{label}</small>}
+                    </button>
+                  ))}
+                  <button
+                    disabled={!api || !hasElements || board.drawing}
+                    onClick={() => {
+                      setPanel('');
+                      api?.updateScene({ appState: { openDialog: { name: 'imageExport' } } });
+                    }}
+                  >
+                    <SlidersHorizontal />
+                    导出图片设置…
+                  </button>
+                  <hr />
+                  <h3>导入</h3>
                   <button
                     disabled={locked}
                     onClick={() => {
@@ -694,73 +813,105 @@ export function ExcalidrawPluginApp() {
                   >
                     <Network />从 Mermaid 导入
                   </button>
-                  <button
-                    disabled={!api || board.drawing}
-                    onClick={() => {
-                      download();
-                      setPanel('');
-                    }}
-                  >
-                    导出 .excalidraw
-                  </button>
-                  {['PNG', 'SVG', '复制图片'].map((label) => (
-                    <button
-                      key={label}
-                      disabled={!api || !hasElements || board.drawing}
-                      onClick={() => void exportImage(label)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  {hasElements && (
+                    <>
+                      <hr />
+                      <button className="danger" disabled={locked} onClick={() => setPanel('clear')}>
+                        <Eraser />
+                        清空画板…
+                      </button>
+                    </>
+                  )}
                 </>
               )}
-              {panel === 'import' && (
+              {(panel === 'import' || panel === 'clear') && (
                 <>
-                  <span>导入会替换当前内容，原画板会保留在版本历史中。</span>
+                  <h3>{panel === 'clear' ? '清空当前画板？' : '替换当前画板？'}</h3>
+                  <p>
+                    {panel === 'clear'
+                      ? '移除全部画板元素，保留画板名称。可用撤销恢复。'
+                      : '导入会替换当前内容，原画板会保留在版本历史中。'}
+                  </p>
+                  <button onClick={() => setPanel('files')}>取消</button>
                   <button
                     disabled={locked}
+                    className="danger"
                     onClick={() => {
                       setPanel('');
-                      fileInput.current?.click();
+                      if (panel === 'import') fileInput.current?.click();
+                      else
+                        api?.updateScene({
+                          elements: [],
+                          appState: { selectedElementIds: {} },
+                          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+                        });
                     }}
                   >
-                    选择文件并替换
+                    {panel === 'import' ? '选择文件并替换' : '确认清空'}
                   </button>
-                  <button onClick={() => setPanel('')}>取消</button>
                 </>
               )}
               {panel === 'appearance' && (
                 <>
-                  {(['app', 'light', 'dark'] as const).map((mode, i) => (
-                    <button key={mode} onClick={() => changeTheme(mode)}>
-                      {['跟随应用', '浅色', '深色'][i]}
-                      {mode === themePref && <Check />}
-                    </button>
-                  ))}
-                  {['纯白', '暖纸', '石墨', '深空'].map((label, i) => (
-                    <button
-                      key={label}
-                      onClick={() => {
-                        changeTheme(i < 2 ? 'light' : 'dark');
-                        api?.updateScene({
-                          appState: { viewBackgroundColor: ['#ffffff', '#fff7e6', '#efefef', '#fff3df'][i] },
-                        });
-                      }}
-                    >
-                      <i style={{ background: ['white', '#fff7e6', '#222', '#10192a'][i] }} />
-                      {label}
-                    </button>
-                  ))}
-                  <button onClick={() => changeTheme(themePref, !grid)}>显示网格 {grid && <Check />}</button>
+                  <h3>画板外观</h3>
+                  <div className="ex-modes">
+                    {(['app', 'light', 'dark'] as const).map((mode, i) => {
+                      const Icon = [Monitor, Sun, Moon][i];
+                      return (
+                        <button
+                          key={mode}
+                          aria-pressed={themePref === mode}
+                          onClick={() => changeTheme(mode)}
+                        >
+                          <Icon />
+                          {['跟随', '浅色', '深色'][i]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <h3>画布背景</h3>
+                  <div className="ex-swatches">
+                    {papers.map(([label, color]) => (
+                      <button
+                        key={label}
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={color === background}
+                        onClick={() => setPaper(color)}
+                      >
+                        <i style={{ backgroundColor: color }} />
+                      </button>
+                    ))}
+                    <label title="自定义背景色">
+                      <input
+                        type="color"
+                        aria-label="自定义背景色"
+                        value={background}
+                        onChange={(e) => setPaper(e.currentTarget.value)}
+                      />
+                      <Pipette />
+                    </label>
+                  </div>
+                  <hr />
+                  <button role="switch" aria-checked={grid} onClick={() => changeTheme(themePref, !grid)}>
+                    <Grid2X2 />
+                    显示网格
+                    <i className="ex-toggle" />
+                  </button>
                 </>
               )}
               {panel === 'history' && (
                 <>
-                  <span>AI 修改、导入或恢复前 · 最近 8 版</span>
-                  {!board.versions?.length && <span>还没有历史版本</span>}
+                  <h3>版本历史</h3>
+                  <p>
+                    {board.versions?.length
+                      ? '选择时间以恢复画板，当前内容也会保留。'
+                      : '还没有历史版本。AI 修改、导入和恢复前会自动保存，最多保留 8 版。'}
+                  </p>
                   {board.versions?.map((version) => (
                     <button
                       key={version}
+                      disabled={locked}
                       onClick={() =>
                         void openBoard('restore', {
                           boardId: board.boardId,

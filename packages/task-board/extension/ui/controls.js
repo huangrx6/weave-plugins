@@ -8,7 +8,7 @@ const CLOCK_SVG = '<svg class="tb-control-icon" viewBox="0 0 24 24" fill="none" 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-let activePopover = null; // { el, anchor, onClose }
+let activePopover = null; // { el, anchor }
 
 function esc(text) {
   return String(text ?? '')
@@ -110,37 +110,103 @@ function portalTarget(anchor) {
   return anchor.closest('dialog[open]') || document.body;
 }
 
-function positionPopover(el, anchor, desiredWidth, estimatedHeight, matchAnchorWidth = false) {
+function attachPopover(el, anchor, width, cap, match = false) {
+  portalTarget(anchor).appendChild(el);
   const rect = anchor.getBoundingClientRect();
-  const width = matchAnchorWidth
-    ? Math.max(rect.width, Math.min(desiredWidth, window.innerWidth - 16))
-    : Math.min(desiredWidth, window.innerWidth - 16);
-  const roomBelow = window.innerHeight - rect.bottom - 10;
-  const roomAbove = rect.top - 10;
-  const showAbove = roomBelow < estimatedHeight && roomAbove > roomBelow;
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  const available = window.innerWidth - 16;
+  width = Math.min(available, Math.max(width, match ? rect.width : 0));
+  el.style.width = Math.round(width) + 'px';
+  const below = window.innerHeight - rect.bottom - 14;
+  const above = rect.top - 14;
+  const flip = below < Math.min(cap, el.scrollHeight + 2) && above > below;
+  el.style.left = Math.round(Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))) + 'px';
+  el.style[flip ? 'bottom' : 'top'] = Math.round((flip ? window.innerHeight - rect.top : rect.bottom) + 6) + 'px';
+  el.style.maxHeight = Math.floor(Math.min(cap, flip ? above : below)) + 'px';
+  el.style.transformOrigin = flip ? 'bottom' : 'top';
+  anchor.classList.add('is-open');
+  anchor.setAttribute('aria-expanded', 'true');
+  activePopover = { el, anchor };
+}
 
-  el.style.width = `${Math.round(width)}px`;
-  el.style.left = `${Math.round(left)}px`;
-  if (showAbove) {
-    el.style.top = 'auto';
-    el.style.bottom = `${Math.round(window.innerHeight - rect.top + 6)}px`;
-    el.style.maxHeight = `${Math.max(150, Math.round(roomAbove))}px`;
-  } else {
-    el.style.bottom = 'auto';
-    el.style.top = `${Math.round(rect.bottom + 6)}px`;
-    el.style.maxHeight = `${Math.max(150, Math.round(roomBelow))}px`;
+window.addEventListener('resize', () => closeActivePopover());
+document.addEventListener('scroll', e => {
+  if (activePopover && !activePopover.el.contains(e.target)) closeActivePopover();
+}, true);
+
+function setupMenuKeys(menu) {
+  const choices = () => [...menu.querySelectorAll('button:not(:disabled)')];
+  menu.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Tab') {
+      closeActivePopover(true);
+      return;
+    }
+    const items = choices();
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    const input = e.target.tagName === 'INPUT';
+    if (input && e.key === 'Enter') {
+      e.preventDefault();
+      items[0].click();
+      return;
+    }
+    if (!input && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      const list = e.target.closest('.tb-options');
+      if (list && getComputedStyle(list).display === 'grid') {
+        e.preventDefault();
+        const neighbor = items[i + (e.key === 'ArrowLeft' ? -1 : 1)];
+        if (neighbor?.offsetTop === e.target.offsetTop) neighbor.focus();
+      }
+      return;
+    }
+    if (!['ArrowDown','ArrowUp','Home','End'].includes(e.key) || (input && ['Home','End'].includes(e.key))) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 :
+      e.key === 'ArrowUp' ? (i <= 0 ? items.length - 1 : i - 1) : (i + 1) % items.length;
+    items[next].focus();
+  });
+}
+
+export function showMenu(anchor, items) {
+  const same = activePopover?.anchor === anchor;
+  closeActivePopover();
+  if (same) return;
+  const menu = document.createElement('div');
+  menu.className = 'tb-menu';
+  menu.setAttribute('role', 'menu');
+  for (const item of items) {
+    if (item.divider) {
+      const hr = document.createElement('div');
+      hr.className = 'tb-menu-divider';
+      hr.setAttribute('role', 'separator');
+      menu.appendChild(hr);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('role', 'menuitem');
+    if (item.danger) btn.className = 'is-danger';
+    btn.disabled = Boolean(item.disabled);
+    btn.textContent = item.label;
+    btn.onclick = () => {
+      closeActivePopover(true);
+      item.run();
+    };
+    menu.appendChild(btn);
   }
+  setupMenuKeys(menu);
+  attachPopover(menu, anchor, 218, 380);
+  menu.querySelector('button:enabled')?.focus({preventScroll:true});
 }
 
 export function closeActivePopover(restoreFocus = false) {
   if (!activePopover) return false;
-  const { el, anchor, onClose } = activePopover;
+  const { el, anchor } = activePopover;
   activePopover = null;
   el.remove();
   anchor?.classList.remove('is-open');
+  anchor?.removeAttribute('aria-controls');
   anchor?.setAttribute('aria-expanded', 'false');
-  onClose?.();
   if (restoreFocus && anchor?.isConnected) anchor.focus();
   return true;
 }
@@ -160,7 +226,7 @@ export function renderSelectTriggerHtml({
   disabled = false,
 }) {
   const selected = options.find((opt) => opt.value === value);
-  const text = selected ? selected.label : placeholder;
+  const text = selected ? selected.caption || selected.label : placeholder;
   return `
     <button
       type="button"
@@ -178,84 +244,89 @@ export function renderSelectTriggerHtml({
 }
 
 export function mountSelect(triggerEl, {
-  label = '',
-  value = '',
-  options = [],
-  emptyText = '暂无选项',
-  minMenuWidth = 148,
-  onChange,
+  label = '', value = '', options = [], emptyText = '暂无选项', minMenuWidth = 176, onChange,
 }) {
   if (!triggerEl) return;
-
   const openMenu = () => {
-    const wasSameAnchor = activePopover?.anchor === triggerEl;
+    const same = activePopover?.anchor === triggerEl;
     closeActivePopover();
-    if (wasSameAnchor) return;
-
+    if (same) return;
     const menu = document.createElement('div');
     menu.className = 'tb-select-menu';
-    menu.setAttribute('role', 'listbox');
-    if (label) menu.setAttribute('aria-label', label);
-
-    if (!options.length) {
-      const empty = document.createElement('div');
-      empty.className = 'tb-select-empty';
-      empty.textContent = emptyText;
-      menu.appendChild(empty);
-    } else {
+    const list = document.createElement('div');
+    list.className = 'tb-options';
+    list.id = triggerEl.id + '-options';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', label);
+    const search = options.length > 10 ? document.createElement('input') : null;
+    if (search) {
+      search.type = 'search';
+      search.placeholder = '搜索选项';
+      search.setAttribute('aria-label', search.placeholder);
+      search.oninput = () => draw(search.value.trim().toLowerCase());
+      menu.appendChild(search);
+    }
+    menu.appendChild(list);
+    function draw(query = '') {
+      list.replaceChildren();
+      list.classList.toggle('is-searching', Boolean(query));
+      let group;
       for (const opt of options) {
+        const full = opt.group ? opt.group + ' · ' + opt.label : opt.label;
+        if (!full.toLowerCase().includes(query)) continue;
+        if (opt.group && opt.group !== group) {
+          group = opt.group;
+          const head = document.createElement('div');
+          head.className = 'tb-option-group';
+          head.setAttribute('aria-hidden','true');
+          head.textContent = group;
+          list.appendChild(head);
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `tb-select-option${opt.value === value ? ' is-selected' : ''}`;
+        btn.className = 'tb-select-option';
         btn.setAttribute('role', 'option');
-        btn.setAttribute('aria-selected', opt.value === value ? 'true' : 'false');
-        btn.innerHTML = `
-          <span class="tb-select-option-label">${esc(opt.label)}</span>
-          <span class="tb-select-check">${opt.value === value ? CHECK_SVG : ''}</span>
-        `;
-        btn.addEventListener('click', () => {
+        btn.setAttribute('aria-label', full);
+        btn.setAttribute('aria-selected', String(opt.value === value));
+        if (opt.mark) btn.dataset.mark = opt.mark;
+        btn.innerHTML = '<span class="tb-select-option-label">' + esc(opt.label) + '</span>' +
+          '<span class="tb-select-check">' + (opt.value === value ? CHECK_SVG : '') + '</span>';
+        btn.onclick = () => {
           closeActivePopover(true);
+          value = opt.value;
+          const caption = triggerEl.querySelector('.tb-select-value,.tb-select-placeholder');
+          caption.className = 'tb-select-value';
+          caption.textContent = opt.caption || opt.label;
           onChange?.(opt.value);
-        });
-        menu.appendChild(btn);
+        };
+        list.appendChild(btn);
       }
+      if (!list.children.length) {
+        const empty = document.createElement('div');
+        empty.className = 'tb-select-empty';
+        empty.textContent = query ? '没有匹配项' : emptyText;
+        list.appendChild(empty);
+      }
+      list.scrollTop = 0;
     }
-
-    portalTarget(triggerEl).appendChild(menu);
-    const estHeight = Math.min(260, Math.max(48, options.length * 32 + 12));
-    positionPopover(menu, triggerEl, Math.max(minMenuWidth, triggerEl.offsetWidth), estHeight, true);
-    triggerEl.classList.add('is-open');
-    triggerEl.setAttribute('aria-expanded', 'true');
-    activePopover = { el: menu, anchor: triggerEl };
-
-    const focusTarget = menu.querySelector('.is-selected') || menu.querySelector('.tb-select-option');
-    if (focusTarget) focusTarget.focus();
-
-    menu.addEventListener('keydown', (e) => {
-      const items = [...menu.querySelectorAll('.tb-select-option')];
-      if (!items.length) return;
-      const idx = items.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        items[(idx + 1) % items.length].focus();
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        items[(idx - 1 + items.length) % items.length].focus();
-      }
-    });
+    draw();
+    setupMenuKeys(menu);
+    attachPopover(menu, triggerEl, minMenuWidth, 404, true);
+    triggerEl.setAttribute('aria-controls', list.id);
+    const current = list.querySelector('[aria-selected=true]') || list.querySelector('button');
+    (search || current)?.focus({ preventScroll: true });
+    if (current) {
+      const overflow = current.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+      if (overflow > 0) list.scrollTop = Math.ceil(overflow);
+    }
   };
-
-  triggerEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    openMenu();
-  });
-
-  triggerEl.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+  triggerEl.onclick = e => { e.stopPropagation(); openMenu(); };
+  triggerEl.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       openMenu();
     }
-  });
+  };
 }
 
 export function renderDateTriggerHtml({
@@ -299,6 +370,7 @@ export function mountDatePicker(triggerEl, {
   if (!triggerEl) return;
 
   const commit = (nextValue) => {
+    value = nextValue;
     const [dayPart, timePart = ''] = includeTime ? String(nextValue || '').split('T') : [nextValue];
     const dayText = formatDayDisplay(dayPart);
     const display = dayText && timePart ? `${dayText} ${timePart}` : dayText;
@@ -436,11 +508,11 @@ export function mountDatePicker(triggerEl, {
     };
 
     draw();
-    portalTarget(triggerEl).appendChild(popover);
-    positionPopover(popover, triggerEl, 276, includeTime ? 360 : 316, false);
-    triggerEl.classList.add('is-open');
-    triggerEl.setAttribute('aria-expanded', 'true');
-    activePopover = { el: popover, anchor: triggerEl };
+    attachPopover(popover, triggerEl, 276, 440);
+    if (triggerEl.matches(':focus-visible')) {
+      const focusDay = popover.querySelector('.is-selected:enabled, .is-today:enabled') || popover.querySelector('[data-day]:enabled');
+      focusDay?.focus({ preventScroll:true });
+    }
   };
 
   triggerEl.addEventListener('click', (e) => {

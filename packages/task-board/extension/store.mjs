@@ -358,15 +358,18 @@ export function openTaskStore(directory, now = () => new Date()) {
     return mapTaskRow(findTaskStmt.get(id));
   }
 
-  function counts() {
+  const todayCondition = "t.status != 'done' AND (t.status = 'in_progress' OR t.planned_end_at < ?)";
+  function counts(tomorrow) {
     const row = db.prepare(`
       SELECT
         (SELECT COUNT(*) FROM tasks WHERE archived_at IS NULL) AS active,
         (SELECT COUNT(*) FROM tasks WHERE archived_at IS NULL AND status = 'done') AS doneActive,
+        (SELECT COUNT(*) FROM tasks t WHERE archived_at IS NULL AND ${todayCondition}) AS today,
         (SELECT COUNT(*) FROM tasks WHERE archived_at IS NOT NULL) AS archived
-    `).get();
+    `).get(tomorrow);
     return {
       active: row.active,
+      today: row.today,
       doneActive: row.doneActive,
       archived: row.archived,
     };
@@ -390,9 +393,10 @@ export function openTaskStore(directory, now = () => new Date()) {
     if (archived === 'active') baseConditions.push('t.archived_at IS NULL');
     else if (archived === 'archived') baseConditions.push('t.archived_at IS NOT NULL');
 
+    const tomorrow = dateBoundary('today', localDay(now()), true);
     if (raw.today) {
-      baseConditions.push("t.status != 'done' AND (t.status = 'in_progress' OR t.planned_end_at < ?)");
-      baseValues.push(dateBoundary('today', localDay(now()), true));
+      baseConditions.push(todayCondition);
+      baseValues.push(tomorrow);
     }
     if (raw.focus === 'overdue') {
       baseConditions.push("t.status != 'done' AND t.planned_end_at < ?");
@@ -499,7 +503,7 @@ export function openTaskStore(directory, now = () => new Date()) {
         statusSummary,
         total,
         nextOffset: null,
-        counts: counts(),
+        counts: counts(tomorrow),
         allProjects: allProjects(),
       };
     }
@@ -524,7 +528,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       statusSummary,
       total,
       nextOffset: end < total ? end : null,
-      counts: counts(),
+      counts: counts(tomorrow),
       allProjects: allProjects(),
     };
   }

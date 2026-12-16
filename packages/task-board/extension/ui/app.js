@@ -2,6 +2,7 @@ import { parseQuickTask, deadlineLabel } from './quick.js';
 import {
   closeActivePopover,
   isPopoverEventTarget,
+  showMenu,
   mountDatePicker,
   mountSelect,
   renderDateTriggerHtml,
@@ -86,7 +87,6 @@ const state = {
   actionError: '',
   snapshot: null,
   workspaces: [],
-  menu: null, // { x, y, items }
   dragTaskId: null,
   editor: null, // { task, initialStatus, activities, loadingActivities, form, projectDraft, noteDraft, busy, error }
 };
@@ -169,7 +169,8 @@ function buildQueryParams() {
 }
 
 setInterval(() => {
-  if (!document.hidden && (state.view === 'today' || state.focus === 'overdue')) syncQuery();
+  if (document.hidden || document.querySelector('.is-open, #bulk-new:focus, [data-quick]:focus-within')) return;
+  if (state.view === 'today' || state.focus === 'overdue' || state.snapshotDay !== localDay()) syncQuery();
 }, 60000);
 
 function syncQuery() {
@@ -495,56 +496,6 @@ async function moveCard(taskId, targetStatus) {
   }
 }
 
-function showMenu(anchorEl, items) {
-  closeActivePopover();
-  const rect = anchorEl.getBoundingClientRect();
-  state.menu = {
-    x: Math.min(rect.left, Math.max(8, window.innerWidth - 210)),
-    y: Math.min(rect.bottom + 4, Math.max(8, window.innerHeight - items.length * 36 - 16)),
-    items,
-  };
-  renderMenu();
-}
-
-function closeMenu() {
-  if (!state.menu) return;
-  state.menu = null;
-  renderMenu();
-}
-
-function renderMenu() {
-  const existing = document.getElementById('tb-floating-menu');
-  if (existing) existing.remove();
-  if (!state.menu) return;
-  const menu = document.createElement('div');
-  menu.id = 'tb-floating-menu';
-  menu.className = 'tb-menu';
-  menu.setAttribute('role', 'menu');
-  menu.style.left = `${state.menu.x}px`;
-  menu.style.top = `${state.menu.y}px`;
-  for (const item of state.menu.items) {
-    if (item.divider) {
-      const hr = document.createElement('div');
-      hr.className = 'tb-menu-divider';
-      hr.setAttribute('role', 'separator');
-      menu.appendChild(hr);
-      continue;
-    }
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.setAttribute('role', 'menuitem');
-    if (item.danger) btn.className = 'is-danger';
-    if (item.disabled) btn.disabled = true;
-    btn.textContent = item.label;
-    btn.addEventListener('click', () => {
-      closeMenu();
-      item.run();
-    });
-    menu.appendChild(btn);
-  }
-  document.body.appendChild(menu);
-}
-
 function renderOverviewStrip(columns) {
   const summary = state.snapshot?.statusSummary;
   const stats = summary?.byStatus
@@ -677,6 +628,8 @@ const selected = new Map();
 const quickDrafts = new Map();
 let batchMode = false;
 let batchBusy = false;
+let bulkChoice = '';
+let bulkProject = '';
 
 function quickForm(status = 'todo') {
   return state.invocable ? `<div class="tb-quick" data-quick="${status}">
@@ -690,40 +643,70 @@ function picker(task) {
   return `<input type="checkbox" data-pick="${esc(task.id)}" aria-label="选择 ${esc(task.title)}" ${selected.has(task.id) ? 'checked' : ''}>`;
 }
 
+function bulkOptions() {
+  return [
+    ...Object.entries(STATUS_LABELS).map(([key,label]) => ({
+      group:'状态', label, value:'status:' + key, caption:'状态 · ' + label, mark:key,
+    })),
+    ...Object.entries(PRIORITY_LABELS).map(([key,label]) => ({
+      group:'优先级', label, value:'priority:' + key, caption:'优先级 · ' + label, mark:key,
+    })),
+    { group:'追加项目', label:'新建项目…', value:'addProject:', mark:'add' },
+    ...allKnownProjects().map(label => ({
+      group:'追加项目', label, value:'addProject:' + label, caption:'追加 · ' + label,
+    })),
+  ];
+}
+
 function renderShortcuts() {
   if (state.view === 'archive') return '';
-  const projects = allKnownProjects();
-  if (batchMode) return `<div class="tb-shortcuts">
+  if (batchMode) return `<div class="tb-shortcuts is-batch">
     <strong>已选 ${selected.size}</strong>
-    <select id="bulk-field" aria-label="批量修改">
-      <option value="">批量修改…</option>
-      ${Object.entries(STATUS_LABELS).map(([key,label]) => `<option value="status:${key}">状态 · ${label}</option>`).join('')}
-      ${Object.entries(PRIORITY_LABELS).map(([key,label]) => `<option value="priority:${key}">优先级 · ${label}</option>`).join('')}
-      ${projects.map(name => `<option value="addProject:${esc(name)}">追加项目 · ${esc(name)}</option>`).join('')}
-      <option value="addProject:">追加新项目…</option>
-    </select>
-    <input id="bulk-new" hidden aria-label="新项目名称" placeholder="新项目名称" maxlength="80">
-    <button data-bulk ${batchBusy || !selected.size ? 'disabled' : ''}>应用</button><button data-multi>取消</button></div>`;
+    ${renderSelectTriggerHtml({id:'bulk-field', label:'批量修改', placeholder:'批量修改', value:bulkChoice, options:bulkOptions()})}
+    <input id="bulk-new" ${bulkChoice === 'addProject:' ? '' : 'hidden'} aria-label="新项目名称" placeholder="新项目名称" maxlength="80" value="${esc(bulkProject)}">
+    <button data-bulk ${batchBusy || !selected.size || !bulkChoice ? 'disabled' : ''}>应用</button>
+    <button data-multi>取消</button>
+  </div>`;
   return `<div class="tb-shortcuts">
-    <select id="quick-project" aria-label="按项目筛选"><option value="">全部项目</option>
-    ${projects.map(name => `<option ${state.projectFilter === name ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
-    <button data-focus="overdue" aria-pressed="${state.focus === 'overdue'}">已逾期</button>
-    <button data-focus="important" aria-pressed="${state.focus === 'important'}">高优先级</button>
-    ${state.invocable ? '<button data-multi>多选</button>' : ''}
-    </div>`;
+    ${renderSelectTriggerHtml({id:'quick-project',label:'按项目筛选',value:state.projectFilter, options:projectFilterOptions(),className:state.projectFilter?'is-filtered':''})}
+    <i class="tb-separator"></i>
+    <button data-focus="overdue" aria-pressed="${state.focus === 'overdue'}">${ICON_CLOCK}已逾期</button>
+    <button data-focus="important" aria-pressed="${state.focus === 'important'}">${priorityIconSvg('high')}高优先级</button>
+    ${state.invocable ? '<button data-multi><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 6-6"/></svg>多选</button>' : ''}
+  </div>`;
 }
 
 function bindShortcuts(root) {
-  root.querySelector('#quick-project')?.addEventListener('change', e => {
-    state.projectFilter = e.target.value;
-    refreshFilters();
+  mountSelect(root.querySelector('#quick-project'), {
+    label:'按项目筛选', value:state.projectFilter, options:projectFilterOptions(), minMenuWidth:212,
+    onChange: value => { state.projectFilter = value; refreshFilters(); },
   });
+  const apply = root.querySelector('[data-bulk]');
+  const input = root.querySelector('#bulk-new');
+  function updateApply() {
+    apply.disabled = batchBusy || !selected.size || !bulkChoice || (bulkChoice === 'addProject:' && !bulkProject.trim());
+  }
+  if (apply) {
+    updateApply();
+    input.oninput = () => { bulkProject = input.value; updateApply(); };
+    input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) apply.click(); };
+    mountSelect(root.querySelector('#bulk-field'), {
+      label:'批量修改', value:bulkChoice, options:bulkOptions(), minMenuWidth:224,
+      onChange: value => {
+        bulkChoice = value;
+        input.hidden = value !== 'addProject:';
+        if (!input.hidden) input.focus();
+        updateApply();
+      },
+    });
+  }
   root.querySelectorAll('[data-focus]').forEach(btn => btn.onclick = () => {
     state.focus = state.focus === btn.dataset.focus ? '' : btn.dataset.focus;
     refreshFilters();
   });
   root.querySelector('[data-multi]')?.addEventListener('click', () => {
     batchMode = !batchMode;
+    bulkChoice = bulkProject = '';
     selected.clear();
     render();
   });
@@ -733,20 +716,16 @@ function bindShortcuts(root) {
     if (box.checked && task) selected.set(id, task.revision);
     else selected.delete(id);
     root.querySelector('.tb-shortcuts strong').textContent = '已选 ' + selected.size;
-    root.querySelector('[data-bulk]').disabled = batchBusy || !selected.size;
+    updateApply();
   });
-  root.querySelector('#bulk-field')?.addEventListener('change', e => {
-    const input = root.querySelector('#bulk-new');
-    input.hidden = e.target.value !== 'addProject:';
-    if (!input.hidden) input.focus();
-  });
-  root.querySelector('[data-bulk]')?.addEventListener('click', async () => {
-    const choice = root.querySelector('#bulk-field').value;
+  apply?.addEventListener('click', async () => {
+    const choice = bulkChoice;
     if (!choice || batchBusy || !selected.size) return;
     const i = choice.indexOf(':');
     const value = choice.slice(i + 1) || root.querySelector('#bulk-new').value.trim();
     if (!value) return root.querySelector('#bulk-new').focus();
     batchBusy = true;
+    updateApply();
     try {
       await invoke('batchUpdate', { items: Array.from(selected, ([id, revision]) => ({ id, revision })),
         field: choice.slice(0,i), value });
@@ -1375,7 +1354,8 @@ function render() {
     button.setAttribute('aria-pressed', String(button.dataset.view === state.view));
     const badgeCount = button.querySelector('.tb-badge-count');
     if (badgeCount) {
-      badgeCount.textContent = (button.dataset.view === 'archive' ? counts?.archived : counts?.active) ?? 0;
+      const key = {archive:'archived', today:'today'}[button.dataset.view] || 'active';
+      badgeCount.textContent = counts?.[key] ?? 0;
     }
   }
   const create = document.querySelector('[data-action="new-task"]');
@@ -1400,6 +1380,8 @@ function render() {
   badge.textContent = count;
 
   const root = document.getElementById('tb-content');
+  if (root.querySelector('.is-open')) closeActivePopover();
+  const focusedShortcut = document.activeElement?.closest('.tb-shortcuts') && document.activeElement.id;
   const focusedQuick = document.activeElement?.closest('[data-quick]')?.dataset.quick;
   const savedScrolls = {
     board: root.querySelector('.tb-board-scroll')?.scrollTop ?? 0,
@@ -1442,6 +1424,7 @@ function render() {
   }
   bindEvents(root);
   bindShortcuts(root);
+  if (focusedShortcut) document.getElementById(focusedShortcut)?.focus({ preventScroll: true });
   if (focusedQuick) root.querySelector(`[data-quick="${focusedQuick}"] input`)?.focus({preventScroll:true});
 }
 
@@ -1493,7 +1476,7 @@ function bindToolbar(root) {
       selected.clear();
       state.view = next;
       setFiltersOpen(false);
-      closeMenu();
+      closeActivePopover();
       if (switchingArchive) {
         state.offset = 0;
         syncQuery();
@@ -1526,7 +1509,7 @@ function bindToolbar(root) {
     openEditor(null, 'todo');
   });
   root.querySelector('#tb-filter-toggle').addEventListener('click', () => {
-    closeMenu();
+    closeActivePopover();
     setFiltersOpen(!state.filtersOpen);
   });
 }
@@ -1704,14 +1687,12 @@ document.addEventListener('pointerdown', (e) => {
 
 document.addEventListener('click', (e) => {
   if (!isPopoverEventTarget(e.target)) closeActivePopover();
-  if (state.menu && !e.target?.closest?.('#tb-floating-menu')) closeMenu();
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (closeActivePopover(true)) { e.preventDefault(); return; }
-    if (state.menu) closeMenu();
-    else if (state.filtersOpen && !state.editor) {
+    if (state.filtersOpen && !state.editor) {
       setFiltersOpen(false);
       document.getElementById('tb-filter-toggle').focus();
     }
@@ -1757,7 +1738,7 @@ window.addEventListener('message', (event) => {
     state.loading = Boolean(msg.loading);
     state.error = msg.error || '';
     state.invocable = msg.invocable === true;
-    if (msg.data) state.snapshot = msg.data;
+    if (msg.data) { state.snapshot = msg.data; state.snapshotDay = localDay(); }
     render();
     return;
   }
