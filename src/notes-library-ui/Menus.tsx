@@ -77,7 +77,7 @@ export function TreeContextMenu({ groups, onSelect, onOpenChange, children }: {
   return (
     <ContextMenuPrimitive.Root onOpenChange={onOpenChange}>
       <ContextMenuPrimitive.Trigger asChild>{children}</ContextMenuPrimitive.Trigger>
-      <ContextMenuPrimitive.Portal>
+      <ContextMenuPrimitive.Portal container={document.querySelector('.knowledge-app')}>
         <ContextMenuPrimitive.Content className="notes-context-menu" onCloseAutoFocus={event => event.preventDefault()}>
           {renderGroups(ContextMenuPrimitive, groups, onSelect)}
         </ContextMenuPrimitive.Content>
@@ -95,7 +95,7 @@ export function MoreMenu({ groups, onSelect, children }: {
   return (
     <DropdownMenuPrimitive.Root>
       <DropdownMenuPrimitive.Trigger asChild>{children}</DropdownMenuPrimitive.Trigger>
-      <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Portal container={document.querySelector('.knowledge-app')}>
         <DropdownMenuPrimitive.Content className="notes-context-menu" align="end" sideOffset={6}>
           {renderGroups(DropdownMenuPrimitive, groups, onSelect)}
         </DropdownMenuPrimitive.Content>
