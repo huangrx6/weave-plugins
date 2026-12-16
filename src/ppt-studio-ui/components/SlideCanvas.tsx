@@ -1,4 +1,4 @@
-import {compileSlide} from '../model';
+import { compileSlide } from '../model';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -36,8 +36,24 @@ const BASE_H = 720;
 const inPx = (inches: number) => inches * PPI;
 const ptPx = (pt: number) => pt * (4 / 3);
 
+function textOnHex(hexColor: string) {
+  const clean = String(hexColor || '').replace(/^#/, '');
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return '#FFFFFF';
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.32 ? '#0F172A' : '#FFFFFF';
+}
+
 function resolveLucideIcon(spec?: string) {
-  const key = String(spec || '').split('/').pop()?.toLowerCase() || '';
+  const key =
+    String(spec || '')
+      .split('/')
+      .pop()
+      ?.toLowerCase() || '';
   if (key.includes('chartline') || key.includes('trend')) return TrendingUp;
   if (key.includes('chartbar') || key.includes('bar')) return BarChart3;
   if (key.includes('chartpie') || key.includes('pie')) return PieChart;
@@ -91,7 +107,7 @@ function useDeckImage(deckId: string | undefined, assetRef: string | undefined) 
       .then((res) => {
         if (!alive) return;
         if (res?.dataUrl) {
-          if(assetCache.size>=24)assetCache.delete(assetCache.keys().next().value!);
+          if (assetCache.size >= 24) assetCache.delete(assetCache.keys().next().value!);
           assetCache.set(key, res.dataUrl);
           setSrc(res.dataUrl);
         } else {
@@ -116,7 +132,15 @@ function SvgChart({
   fontBody,
 }: {
   slots: Record<string, any>;
-  colors: { primary: string; secondary: string; accent: string; muted: string; text: string; border: string; bg: string };
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+    muted: string;
+    text: string;
+    border: string;
+    bg: string;
+  };
   width: number;
   height: number;
   fontBody: string;
@@ -129,7 +153,17 @@ function SvgChart({
 
   if (categories.length === 0 || series.length === 0) {
     return (
-      <div style={{ width, height, display: 'grid', placeItems: 'center', color: colors.muted, fontFamily: fontBody, fontSize: 18 }}>
+      <div
+        style={{
+          width,
+          height,
+          display: 'grid',
+          placeItems: 'center',
+          color: colors.muted,
+          fontFamily: fontBody,
+          fontSize: 18,
+        }}
+      >
         暂无图表数据
       </div>
     );
@@ -157,15 +191,16 @@ function SvgChart({
       const y1 = cy + Math.sin(start) * outerR;
       const x2 = cx + Math.cos(end) * outerR;
       const y2 = cy + Math.sin(end) * outerR;
-      const d = innerR > 0
-        ? [
-          `M ${x1} ${y1}`,
-          `A ${outerR} ${outerR} 0 ${large} 1 ${x2} ${y2}`,
-          `L ${cx + Math.cos(end) * innerR} ${cy + Math.sin(end) * innerR}`,
-          `A ${innerR} ${innerR} 0 ${large} 0 ${cx + Math.cos(start) * innerR} ${cy + Math.sin(start) * innerR}`,
-          'Z',
-        ].join(' ')
-        : `M ${cx} ${cy} L ${x1} ${y1} A ${outerR} ${outerR} 0 ${large} 1 ${x2} ${y2} Z`;
+      const d =
+        innerR > 0
+          ? [
+              `M ${x1} ${y1}`,
+              `A ${outerR} ${outerR} 0 ${large} 1 ${x2} ${y2}`,
+              `L ${cx + Math.cos(end) * innerR} ${cy + Math.sin(end) * innerR}`,
+              `A ${innerR} ${innerR} 0 ${large} 0 ${cx + Math.cos(start) * innerR} ${cy + Math.sin(start) * innerR}`,
+              'Z',
+            ].join(' ')
+          : `M ${cx} ${cy} L ${x1} ${y1} A ${outerR} ${outerR} 0 ${large} 1 ${x2} ${y2} Z`;
       const lx = cx + Math.cos(mid) * (outerR + 22);
       const ly = cy + Math.sin(mid) * (outerR + 22);
       return { d, color: palette[idx % palette.length], val, label: categories[idx] || '', lx, ly };
@@ -176,7 +211,15 @@ function SvgChart({
         {slices.map((sl, idx) => (
           <g key={idx}>
             <path d={sl.d} fill={sl.color} stroke={colors.bg} strokeWidth={2} />
-            <text x={sl.lx} y={sl.ly} textAnchor="middle" dominantBaseline="middle" fill={colors.text} fontSize={14} fontWeight={600}>
+            <text
+              x={sl.lx}
+              y={sl.ly}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill={colors.text}
+              fontSize={14}
+              fontWeight={600}
+            >
               {sl.val}
             </text>
           </g>
@@ -189,7 +232,9 @@ function SvgChart({
               return (
                 <g key={idx} transform={`translate(${x}, 0)`}>
                   <rect x={0} y={-8} width={12} height={12} rx={2} fill={palette[idx % palette.length]} />
-                  <text x={18} y={2} fill={colors.text} fontSize={14}>{cat}</text>
+                  <text x={18} y={2} fill={colors.text} fontSize={14}>
+                    {cat}
+                  </text>
                 </g>
               );
             })}
@@ -213,7 +258,11 @@ function SvgChart({
       maxVal = Math.max(maxVal, sum);
     });
   } else {
-    series.forEach((s) => (s.values || []).forEach((v) => { maxVal = Math.max(maxVal, Number(v) || 0); }));
+    series.forEach((s) =>
+      (s.values || []).forEach((v) => {
+        maxVal = Math.max(maxVal, Number(v) || 0);
+      }),
+    );
   }
   maxVal = Math.ceil(maxVal * 1.15 * 10) / 10 || 1;
   const ticks = 4;
@@ -221,92 +270,123 @@ function SvgChart({
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ fontFamily: fontBody }}>
       {/* Grid lines */}
-      {chartType !== 'bar' && Array.from({ length: ticks + 1 }, (_, i) => {
-        const y = padT + plotH - (plotH * i) / ticks;
-        const val = Math.round(((maxVal * i) / ticks) * 10) / 10;
-        return (
-          <g key={i}>
-            <line x1={padL} y1={y} x2={padL + plotW} y2={y} stroke={colors.border} strokeWidth={1} />
-            <text x={padL - 10} y={y + 4} textAnchor="end" fill={colors.muted} fontSize={13}>{val}</text>
-          </g>
-        );
-      })}
+      {chartType !== 'bar' &&
+        Array.from({ length: ticks + 1 }, (_, i) => {
+          const y = padT + plotH - (plotH * i) / ticks;
+          const val = Math.round(((maxVal * i) / ticks) * 10) / 10;
+          return (
+            <g key={i}>
+              <line x1={padL} y1={y} x2={padL + plotW} y2={y} stroke={colors.border} strokeWidth={1} />
+              <text x={padL - 10} y={y + 4} textAnchor="end" fill={colors.muted} fontSize={13}>
+                {val}
+              </text>
+            </g>
+          );
+        })}
 
       {/* Column chart */}
-      {chartType === 'col' && categories.map((cat, cIdx) => {
-        const groupW = plotW / categories.length;
-        const innerW = groupW * 0.66;
-        const groupX = padL + cIdx * groupW + (groupW - innerW) / 2;
-        let accY = padT + plotH;
-        return (
-          <g key={cIdx}>
-            {series.map((s, sIdx) => {
-              const v = Math.max(0, Number(s.values?.[cIdx]) || 0);
-              const h = (v / maxVal) * plotH;
-              const bw = stacked ? innerW : (innerW / series.length) * 0.86;
-              const x = stacked ? groupX : groupX + sIdx * (innerW / series.length);
-              const y = stacked ? accY - h : padT + plotH - h;
-              if (stacked) accY = y;
-              return (
-                <g key={sIdx}>
-                  <rect x={x} y={y} width={bw} height={Math.max(2, h)} rx={3} fill={palette[sIdx % palette.length]} />
-                  <text
-                    x={x + bw / 2}
-                    y={stacked ? y + h / 2 + 5 : y - 7}
-                    textAnchor="middle"
-                    fill={stacked ? '#FFFFFF' : colors.text}
-                    fontSize={13}
-                    fontWeight={600}
-                  >
-                    {v}
-                  </text>
-                </g>
-              );
-            })}
-            <text x={padL + cIdx * groupW + groupW / 2} y={padT + plotH + 22} textAnchor="middle" fill={colors.text} fontSize={14}>
-              {cat}
-            </text>
-          </g>
-        );
-      })}
+      {chartType === 'col' &&
+        categories.map((cat, cIdx) => {
+          const groupW = plotW / categories.length;
+          const innerW = groupW * 0.66;
+          const groupX = padL + cIdx * groupW + (groupW - innerW) / 2;
+          let accY = padT + plotH;
+          return (
+            <g key={cIdx}>
+              {series.map((s, sIdx) => {
+                const v = Math.max(0, Number(s.values?.[cIdx]) || 0);
+                const h = (v / maxVal) * plotH;
+                const bw = stacked ? innerW : (innerW / series.length) * 0.86;
+                const x = stacked ? groupX : groupX + sIdx * (innerW / series.length);
+                const y = stacked ? accY - h : padT + plotH - h;
+                if (stacked) accY = y;
+                return (
+                  <g key={sIdx}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={bw}
+                      height={Math.max(2, h)}
+                      rx={3}
+                      fill={palette[sIdx % palette.length]}
+                    />
+                    <text
+                      x={x + bw / 2}
+                      y={stacked ? y + h / 2 + 5 : y - 7}
+                      textAnchor="middle"
+                      fill={stacked ? textOnHex(palette[sIdx % palette.length]) : colors.text}
+                      fontSize={13}
+                      fontWeight={600}
+                    >
+                      {v}
+                    </text>
+                  </g>
+                );
+              })}
+              <text
+                x={padL + cIdx * groupW + groupW / 2}
+                y={padT + plotH + 22}
+                textAnchor="middle"
+                fill={colors.text}
+                fontSize={14}
+              >
+                {cat}
+              </text>
+            </g>
+          );
+        })}
 
       {/* Horizontal bar chart */}
-      {chartType === 'bar' && categories.map((cat, cIdx) => {
-        const rowH = plotH / categories.length;
-        const innerH = rowH * 0.66;
-        const rowY = padT + cIdx * rowH + (rowH - innerH) / 2;
-        let accX = padL;
-        return (
-          <g key={cIdx}>
-            <text x={padL - 10} y={padT + cIdx * rowH + rowH / 2 + 5} textAnchor="end" fill={colors.text} fontSize={14}>
-              {cat}
-            </text>
-            {series.map((s, sIdx) => {
-              const v = Math.max(0, Number(s.values?.[cIdx]) || 0);
-              const w = (v / maxVal) * plotW;
-              const bh = stacked ? innerH : (innerH / series.length) * 0.84;
-              const y = stacked ? rowY : rowY + sIdx * (innerH / series.length);
-              const x = stacked ? accX : padL;
-              if (stacked) accX += w;
-              return (
-                <g key={sIdx}>
-                  <rect x={x} y={y} width={Math.max(2, w)} height={bh} rx={3} fill={palette[sIdx % palette.length]} />
-                  <text
-                    x={stacked ? x + w / 2 : x + w + 8}
-                    y={y + bh / 2 + 5}
-                    textAnchor={stacked ? 'middle' : 'start'}
-                    fill={stacked ? '#FFFFFF' : colors.text}
-                    fontSize={13}
-                    fontWeight={600}
-                  >
-                    {v}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        );
-      })}
+      {chartType === 'bar' &&
+        categories.map((cat, cIdx) => {
+          const rowH = plotH / categories.length;
+          const innerH = rowH * 0.66;
+          const rowY = padT + cIdx * rowH + (rowH - innerH) / 2;
+          let accX = padL;
+          return (
+            <g key={cIdx}>
+              <text
+                x={padL - 10}
+                y={padT + cIdx * rowH + rowH / 2 + 5}
+                textAnchor="end"
+                fill={colors.text}
+                fontSize={14}
+              >
+                {cat}
+              </text>
+              {series.map((s, sIdx) => {
+                const v = Math.max(0, Number(s.values?.[cIdx]) || 0);
+                const w = (v / maxVal) * plotW;
+                const bh = stacked ? innerH : (innerH / series.length) * 0.84;
+                const y = stacked ? rowY : rowY + sIdx * (innerH / series.length);
+                const x = stacked ? accX : padL;
+                if (stacked) accX += w;
+                return (
+                  <g key={sIdx}>
+                    <rect
+                      x={x}
+                      y={y}
+                      width={Math.max(2, w)}
+                      height={bh}
+                      rx={3}
+                      fill={palette[sIdx % palette.length]}
+                    />
+                    <text
+                      x={stacked ? x + w / 2 : x + w + 8}
+                      y={y + bh / 2 + 5}
+                      textAnchor={stacked ? 'middle' : 'start'}
+                      fill={stacked ? textOnHex(palette[sIdx % palette.length]) : colors.text}
+                      fontSize={13}
+                      fontWeight={600}
+                    >
+                      {v}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
 
       {/* Line chart */}
       {chartType === 'line' && (
@@ -322,11 +402,25 @@ function SvgChart({
             const color = palette[sIdx % palette.length];
             return (
               <g key={sIdx}>
-                <path d={d} fill="none" stroke={color} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
                 {pts.map((p, i) => (
                   <g key={i}>
                     <circle cx={p.x} cy={p.y} r={5} fill={colors.bg} stroke={color} strokeWidth={3} />
-                    <text x={p.x} y={p.y - 12} textAnchor="middle" fill={colors.text} fontSize={13} fontWeight={600}>
+                    <text
+                      x={p.x}
+                      y={p.y - 12}
+                      textAnchor="middle"
+                      fill={colors.text}
+                      fontSize={13}
+                      fontWeight={600}
+                    >
                       {p.v}
                     </text>
                   </g>
@@ -355,7 +449,9 @@ function SvgChart({
           {series.map((s, idx) => (
             <g key={idx} transform={`translate(${idx * 140}, 0)`}>
               <rect x={0} y={-10} width={14} height={14} rx={3} fill={palette[idx % palette.length]} />
-              <text x={20} y={2} fill={colors.text} fontSize={14}>{s.name}</text>
+              <text x={20} y={2} fill={colors.text} fontSize={14}>
+                {s.name}
+              </text>
             </g>
           ))}
         </g>
@@ -373,7 +469,7 @@ export function SlideCanvas({
   qaIssues,
   showQaOverlay = false,
   onClick,
-  previewFrames=false,
+  previewFrames = false,
   className = '',
 }: {
   slide: SlideEntry;
@@ -384,7 +480,7 @@ export function SlideCanvas({
   qaIssues?: MeasureIssue[];
   showQaOverlay?: boolean;
   onClick?: () => void;
-  previewFrames?:boolean;
+  previewFrames?: boolean;
   className?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -403,33 +499,176 @@ export function SlideCanvas({
     return () => ro.disconnect();
   }, []);
 
- const plan=useMemo(()=>{try{return compileSlide(slide,style,pageNum,totalPages,previewFrames)}catch{return null}},[slide,style,pageNum,totalPages,previewFrames]);
- return <div className={'slide-canvas '+className} ref={hostRef} onClick={onClick}>
- {plan?<div className="slide-sheet" style={{width:BASE_W,height:BASE_H,transform:'scale('+scale+')',background:'#'+plan.background.color}}>
- {plan.elements.map((element:any,k:number)=><Element key={k} element={element} deckId={deckId} slide={slide} style={style}/>)}
- {showQaOverlay&&qaIssues?.map((issue,i)=>issue.bbox&&<div key={'q'+i} style={{...geometry(issue.bbox),outline:'3px solid #ea422d'}}/>)}
- </div>:<small>本页内容需要修正</small>}
- </div>
+  const plan = useMemo(() => {
+    try {
+      return compileSlide(slide, style, pageNum, totalPages, previewFrames);
+    } catch {
+      return null;
+    }
+  }, [slide, style, pageNum, totalPages, previewFrames]);
+  return (
+    <div className={'slide-canvas ' + className} ref={hostRef} onClick={onClick}>
+      {plan ? (
+        <div
+          className="slide-sheet"
+          style={{
+            width: BASE_W,
+            height: BASE_H,
+            transform: 'scale(' + scale + ')',
+            background: '#' + plan.background.color,
+          }}
+        >
+          {plan.elements.map((element: any, k: number) => (
+            <Element key={k} element={element} deckId={deckId} slide={slide} style={style} />
+          ))}
+          {showQaOverlay &&
+            qaIssues?.map(
+              (issue, i) =>
+                issue.bbox && (
+                  <div key={'q' + i} style={{ ...geometry(issue.bbox), outline: '3px solid #ea422d' }} />
+                ),
+            )}
+        </div>
+      ) : (
+        <small>本页内容需要修正</small>
+      )}
+    </div>
+  );
 }
-function geometry(b:any){return {position:'absolute' as const,left:inPx(b.x),top:inPx(b.y),width:inPx(b.w),height:inPx(b.h)}}
-function Photo({path,deckId}:{path:string;deckId?:string}){
- const src=useDeckImage(deckId,path);
- return src?<img alt="" src={src} style={{width:'100%',height:'100%',objectFit:'contain'}}/>:null;
+function geometry(b: any) {
+  return {
+    position: 'absolute' as const,
+    left: inPx(b.x),
+    top: inPx(b.y),
+    width: inPx(b.w),
+    height: inPx(b.h),
+  };
 }
-function Element({element,deckId,style,slide}:{element:any;deckId?:string;style:StyleSpec;slide:SlideEntry}){
- const {options:o,data,type,kind}=element,b=geometry(o);
- if(type==='shape')return <div style={{...b,background:'#'+o.fill.color,border:o.line.width+'px solid #'+o.line.color,borderRadius:kind==='ellipse'?'50%':inPx(o.rectRadius||0)}}/>;
- if(type==='image'){
- if(!o.path)return <div className="empty-frame" style={b}>{o.frameLabel}</div>;
- const Icon=resolveLucideIcon(o.path.split('::')[0]);
- return <div style={b}>{o.path.startsWith('icon:')?<Icon style={{width:b.width,height:b.height,color:'#fff'}}/>:<Photo key={o.path} path={o.path} deckId={deckId}/>}</div>;
- }
- if(type==='chart'){
- const colors:any=Object.fromEntries(Object.entries(style.colors).map(([k,v])=>[k,'#'+v]));
- return <div style={b}><SvgChart slots={slide.slots} colors={colors} width={b.width} height={b.height} fontBody={style.fonts.body}/></div>;
- }
- if(type==='table')return <table style={{...b,tableLayout:'fixed',borderCollapse:'collapse'}}><tbody>{data.map((row:any[],i:number)=><tr key={i}>{row.map(({text,options:c},j)=><td key={j} style={{background:'#'+c.fill.color,color:'#'+c.color,fontFamily:c.fontFace,fontSize:ptPx(c.fontSize),fontWeight:c.bold?700:400,border:'1px solid #'+style.colors.border,padding:'5px 9px'}}>{text}</td>)}</tr>)}</tbody></table>;
- return <div style={{...b,fontSize:ptPx(o.fontSize||15),fontFamily:o.fontFace,fontWeight:o.bold?700:400,color:'#'+o.color,textAlign:o.align,letterSpacing:ptPx(o.charSpacing||0),display:'flex',flexDirection:'column',justifyContent:o.valign==='middle'?'center':'flex-start',whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:1.24}}>
- {Array.isArray(data)?data.map((r,i)=><div key={i} style={{marginBottom:ptPx(r.options.paraSpaceAfter||0)}}>{r.options.bullet?'•  ':''}{r.text}</div>):data}
- </div>
+function Photo({ path, deckId }: { path: string; deckId?: string }) {
+  const src = useDeckImage(deckId, path);
+  return src ? (
+    <img alt="" src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+  ) : null;
+}
+function Element({
+  element,
+  deckId,
+  style,
+  slide,
+}: {
+  element: any;
+  deckId?: string;
+  style: StyleSpec;
+  slide: SlideEntry;
+}) {
+  const { options: o, data, type, kind } = element,
+    b = geometry(o);
+  if (type === 'shape')
+    return (
+      <div
+        style={{
+          ...b,
+          background: '#' + o.fill.color,
+          border: o.line.width + 'px solid #' + o.line.color,
+          borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
+        }}
+      />
+    );
+  if (type === 'image') {
+    if (!o.path)
+      return (
+        <div
+          className="empty-frame"
+          style={{
+            ...b,
+            backgroundColor: '#' + style.colors.surface,
+            color: '#' + style.colors.muted,
+            outlineColor: '#' + style.colors.border,
+          }}
+        >
+          {o.frameLabel}
+        </div>
+      );
+    const [iconSpec, iconHex] = o.path.split('::');
+    const Icon = resolveLucideIcon(iconSpec);
+    return (
+      <div style={b}>
+        {o.path.startsWith('icon:') ? (
+          <Icon style={{ width: b.width, height: b.height, color: '#' + (iconHex || 'FFFFFF') }} />
+        ) : (
+          <Photo key={o.path} path={o.path} deckId={deckId} />
+        )}
+      </div>
+    );
+  }
+  if (type === 'chart') {
+    const colors: any = Object.fromEntries(Object.entries(style.colors).map(([k, v]) => [k, '#' + v]));
+    return (
+      <div style={b}>
+        <SvgChart
+          slots={slide.slots}
+          colors={colors}
+          width={b.width}
+          height={b.height}
+          fontBody={style.fonts.body}
+        />
+      </div>
+    );
+  }
+  if (type === 'table')
+    return (
+      <table style={{ ...b, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+        <tbody>
+          {data.map((row: any[], i: number) => (
+            <tr key={i}>
+              {row.map(({ text, options: c }, j) => (
+                <td
+                  key={j}
+                  style={{
+                    background: '#' + c.fill.color,
+                    color: '#' + c.color,
+                    fontFamily: c.fontFace,
+                    fontSize: ptPx(c.fontSize),
+                    fontWeight: c.bold ? 700 : 400,
+                    border: '1px solid #' + style.colors.border,
+                    padding: '5px 9px',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  {text}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  return (
+    <div
+      style={{
+        ...b,
+        fontSize: ptPx(o.fontSize || 15),
+        fontFamily: o.fontFace,
+        fontWeight: o.bold ? 700 : 400,
+        color: '#' + o.color,
+        textAlign: o.align,
+        letterSpacing: ptPx(o.charSpacing || 0),
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: o.valign === 'middle' ? 'center' : 'flex-start',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+        lineHeight: 1.24,
+      }}
+    >
+      {Array.isArray(data)
+        ? data.map((r, i) => (
+            <div key={i} style={{ marginBottom: ptPx(r.options.paraSpaceAfter || 0) }}>
+              {r.options.bullet ? '•  ' : ''}
+              {r.text}
+            </div>
+          ))
+        : data}
+    </div>
+  );
 }

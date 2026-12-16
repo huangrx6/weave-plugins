@@ -11,7 +11,7 @@ description: 在 Weave「PPT 工坊」中将用户材料整理成可编辑 Power
 ## 制作流程
 
 1. 提取受众、目的、时长、材料与核心结论。缺少会影响内容的关键事实才追问。数字、来源和引语应能追溯到用户材料。用 `ppt_set_outline` 写入 brief 和 outline。每项提供稳定 id（如 p01）、title、prototype、coreMessage、dataNote。写完停下，邀请用户确认大纲。
-2. 大纲已确认、风格未定时，推荐 2–3 套适合的不同构图，用 `ppt_set_style` 发送候选。优先用预设。如 `{"candidates":[{"id":"report","label":"经营分析","style":{"familyId":"business"}},{"id":"book","label":"品牌画册","style":{"familyId":"warm-editorial"}},{"id":"stage","label":"新品发布","style":{"familyId":"dark-tech"}}]}`。解释哪种适合本次受众，停下等待锁定。
+2. 大纲已确认、风格未定时，推荐 2–3 套适合的不同构图，用 `ppt_set_style` 发送候选。优先用预设 `familyId`（可选：`business`、`minimal`、`dark-tech`、`fresh-nature`、`warm-editorial`、`bold-contrast`、`oriental-minimal`）。如 `{"candidates":[{"id":"report","label":"经营分析","style":{"familyId":"business"}},{"id":"book","label":"品牌画册","style":{"familyId":"warm-editorial"}},{"id":"stage","label":"新品发布","style":{"familyId":"dark-tech"}}]}`。解释哪种适合本次受众，停下等待锁定。
 3. 风格已锁定，按 [页面字段和配图](references/pages.md) 用 `ppt_upsert_slides` 写入。超过 6 页的稿件先做 4–6 页，覆盖封面、最难页、关键数据和结尾。运行 `ppt_build_and_qa` 修复错误后停下，邀请审阅试做。短稿可直接写全。
 4. 试做已确认，用 merge 按大纲 id 分批补齐其余页，保留已审阅的页面。核对大纲与实际页面的 id 和顺序。只改一页用 patch，先读详情并保留已有素材、备注和人工修改。尊重锁定页。除非用户要求整体替换，不使用 replace。
 

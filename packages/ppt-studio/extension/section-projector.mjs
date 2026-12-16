@@ -8,8 +8,10 @@ const STAGE_LABEL = {
 };
 
 const GATE_HINT = {
-  outline: '当前卡在【大纲确认门禁】：不要继续推送风格或写幻灯片，等待用户在右侧「大纲」页签点确认或在对话回复确认。',
-  style: '当前卡在【风格锁定门禁】：不要写幻灯片，先用 ppt_set_style 推送 2–3 套候选并等待用户在「风格」中锁定方案。',
+  outline:
+    '当前卡在【大纲确认门禁】：不要继续推送风格或写幻灯片，等待用户在右侧「大纲」点确认或在对话回复确认。',
+  style:
+    '当前卡在【风格锁定门禁】：不要写幻灯片，先用 ppt_set_style 推送 2–3 套候选并等待用户在「风格」中锁定方案。',
   trial: '当前卡在【试做确认门禁】：大纲超 6 页，须等用户审阅 4–6 页试做并确认后才能补全全量页面。',
 };
 
@@ -33,7 +35,11 @@ export function createPptSectionProjector(store) {
       const qaText = deck.qa
         ? `测量错 ${deck.qa.measure?.errorCount ?? '?'} / 结构${deck.qa.structure?.passed ? '通过' : '未过'} / 视觉${deck.qa.visual?.rendered ? '已渲染' : '降级'}`
         : '未构建';
-      const gateLine = !deck.outline.length?'- 先用 ppt_set_outline 规划大纲':deck.pendingGate ? `- ⚠️ ${GATE_HINT[deck.pendingGate]}` : '- 门禁：已全部放行，可继续补全或质检';
+      const gateLine = !deck.outline.length
+        ? '- 先用 ppt_set_outline 规划大纲'
+        : deck.pendingGate
+          ? `- ⚠️ ${GATE_HINT[deck.pendingGate]}`
+          : '- 门禁：已全部放行，可继续补全或质检';
 
       return [
         `[PPT 工坊关联文稿 ${deck.code}「${deck.title}」]`,

@@ -1,17 +1,10 @@
-import {contentErrors,normalizeSlide} from './design.mjs';
+import { contentErrors, normalizeSlide } from './design.mjs';
 /**
  * Official PPT Studio presets, 12-prototype contracts,
  * strict style.json / content.json validators, and curated sample deck.
  */
 
-export const DECK_STAGES = Object.freeze([
-  'clarify',
-  'outline',
-  'style',
-  'trial',
-  'full',
-  'ready',
-]);
+export const DECK_STAGES = Object.freeze(['clarify', 'outline', 'style', 'trial', 'full', 'ready']);
 
 export const PROTOTYPE_LIST = Object.freeze([
   'cover',
@@ -74,9 +67,21 @@ export const PROTOTYPE_META = Object.freeze({
       title: '三项最关键的突破动作',
       source: '项目复盘纪要',
       items: [
-        { icon: 'fa/FaChartLine', heading: '聚焦高转化路径', body: '将 70% 投放预算收敛至 ROI 最高的两条自然增长渠道。' },
-        { icon: 'fa/FaUsers', heading: '重塑首日引导', body: '将新客首次核心动作完成时间从 8 分钟缩短至 90 秒。' },
-        { icon: 'fa/FaFlag', heading: '建立周度复盘', body: '以留存与净收入为主指标，替代单一获客数量考核。' },
+        {
+          icon: 'fa/FaChartLine',
+          heading: '聚焦高转化路径',
+          body: '将 70% 投放预算收敛至 ROI 最高的两条自然增长渠道。',
+        },
+        {
+          icon: 'fa/FaUsers',
+          heading: '重塑首日引导',
+          body: '将新客首次核心动作完成时间从 8 分钟缩短至 90 秒。',
+        },
+        {
+          icon: 'fa/FaFlag',
+          heading: '建立周度复盘',
+          body: '以留存与净收入为主指标，替代单一获客数量考核。',
+        },
       ],
     },
   },
@@ -110,7 +115,12 @@ export const PROTOTYPE_META = Object.freeze({
       title: '关键业务指标达成情况',
       source: '财务与运营看板',
       metrics: [
-        { icon: 'fa/FaRocket', value: '+24.6%', label: '年度营收同比', detail: '超额完成年度目标 4.6 个百分点' },
+        {
+          icon: 'fa/FaRocket',
+          value: '+24.6%',
+          label: '年度营收同比',
+          detail: '超额完成年度目标 4.6 个百分点',
+        },
         { icon: 'fa/FaUsers', value: '86.2%', label: '核心客户留存', detail: '续约周期缩短 12 天' },
         { icon: 'fa/FaCheckCircle', value: '99.95%', label: '服务可用性', detail: '全年零 P0 级线上事故' },
       ],
@@ -176,7 +186,12 @@ export const PROTOTYPE_META = Object.freeze({
       source: '项目排期表',
       steps: [
         { step: '01', icon: 'fa/FaCompass', heading: '需求锁定', detail: '完成核心指标口径与边界评审' },
-        { step: '02', icon: 'fa/FaDraftingCompass', heading: '方案验证', detail: '选取 2 个标杆业务灰度试跑' },
+        {
+          step: '02',
+          icon: 'fa/FaDraftingCompass',
+          heading: '方案验证',
+          detail: '选取 2 个标杆业务灰度试跑',
+        },
         { step: '03', icon: 'fa/FaCogs', heading: '全量上线', detail: '自动化迁移存量数据与监控告警' },
         { step: '04', icon: 'fa/FaTrophy', heading: '复盘固化', detail: '沉淀标准手册并交付业务团队' },
       ],
@@ -273,24 +288,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'business-navy',
         label: '深海蓝 · 琥珀金',
         colors: {
-          bg: 'FFFFFF', surface: 'F4F6F9', border: 'DCE3EC', text: '1F2937',
-          muted: '64748B', primary: '1B365D', secondary: '3B6EA5', accent: 'D97706',
+          bg: 'FFFFFF',
+          surface: 'F4F6F9',
+          border: 'DCE3EC',
+          text: '1F2937',
+          muted: '526277',
+          primary: '1B365D',
+          secondary: '3B6EA5',
+          accent: 'C26705',
         },
       },
       {
         id: 'business-slate',
         label: '石板蓝 · 碧青',
         colors: {
-          bg: 'FFFFFF', surface: 'F1F5F9', border: 'CBD5E1', text: '0F172A',
-          muted: '64748B', primary: '1E3A5F', secondary: '0F766E', accent: '0284C7',
+          bg: 'FFFFFF',
+          surface: 'F1F5F9',
+          border: 'CBD5E1',
+          text: '0F172A',
+          muted: '4F5F73',
+          primary: '1E3A5F',
+          secondary: '0F766E',
+          accent: '0284C7',
         },
       },
       {
         id: 'business-burgundy',
         label: '藏青 · 砖红',
         colors: {
-          bg: 'FFFFFF', surface: 'F8F7F6', border: 'E2DFDC', text: '1C1917',
-          muted: '6B7280', primary: '22334D', secondary: '4B6584', accent: 'B45309',
+          bg: 'FFFFFF',
+          surface: 'F8F7F6',
+          border: 'E2DFDC',
+          text: '1C1917',
+          muted: '6B7280',
+          primary: '22334D',
+          secondary: '4B6584',
+          accent: 'B45309',
         },
       },
     ],
@@ -306,24 +339,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'minimal-ink',
         label: '墨灰 · 钴蓝点缀',
         colors: {
-          bg: 'FFFFFF', surface: 'F8FAFC', border: 'E2E8F0', text: '18181B',
-          muted: '71717A', primary: '18181B', secondary: '52525B', accent: '2563EB',
+          bg: 'FFFFFF',
+          surface: 'F8FAFC',
+          border: 'E2E8F0',
+          text: '18181B',
+          muted: '71717A',
+          primary: '18181B',
+          secondary: '52525B',
+          accent: '2563EB',
         },
       },
       {
         id: 'minimal-teal',
         label: '纯白 · 澄青',
         colors: {
-          bg: 'FFFFFF', surface: 'F7FAFA', border: 'E2E8E8', text: '1E293B',
-          muted: '64748B', primary: '111827', secondary: '475569', accent: '0D9488',
+          bg: 'FFFFFF',
+          surface: 'F7FAFA',
+          border: 'E2E8E8',
+          text: '1E293B',
+          muted: '64748B',
+          primary: '111827',
+          secondary: '475569',
+          accent: '0D9488',
         },
       },
       {
         id: 'minimal-coral',
         label: '素白 · 朱砂强调',
         colors: {
-          bg: 'FFFFFF', surface: 'FAFAFA', border: 'E5E5E5', text: '171717',
-          muted: '737373', primary: '262626', secondary: '525252', accent: 'DC2626',
+          bg: 'FFFFFF',
+          surface: 'FAFAFA',
+          border: 'E5E5E5',
+          text: '171717',
+          muted: '737373',
+          primary: '262626',
+          secondary: '525252',
+          accent: 'DC2626',
         },
       },
     ],
@@ -339,24 +390,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'dark-cyan',
         label: '深夜蓝 · 极光青',
         colors: {
-          bg: '0B1220', surface: '131E33', border: '233554', text: 'E2E8F0',
-          muted: '94A3B8', primary: '38BDF8', secondary: '60A5FA', accent: '22D3EE',
+          bg: '0B1220',
+          surface: '131E33',
+          border: '233554',
+          text: 'E2E8F0',
+          muted: '94A3B8',
+          primary: '38BDF8',
+          secondary: '60A5FA',
+          accent: '22D3EE',
         },
       },
       {
         id: 'dark-indigo',
         label: '炭黑 · 靛蓝紫',
         colors: {
-          bg: '0F111A', surface: '191C2B', border: '2A3047', text: 'F1F5F9',
-          muted: '94A3B8', primary: '818CF8', secondary: '6366F1', accent: '34D399',
+          bg: '0F111A',
+          surface: '191C2B',
+          border: '2A3047',
+          text: 'F1F5F9',
+          muted: '94A3B8',
+          primary: '818CF8',
+          secondary: '6366F1',
+          accent: '34D399',
         },
       },
       {
         id: 'dark-emerald',
         label: '暗曜 · 翡翠绿',
         colors: {
-          bg: '0C1317', surface: '142026', border: '253842', text: 'E6F1F5',
-          muted: '8BA3B0', primary: '10B981', secondary: '38BDF8', accent: 'F59E0B',
+          bg: '0C1317',
+          surface: '142026',
+          border: '253842',
+          text: 'E6F1F5',
+          muted: '8BA3B0',
+          primary: '10B981',
+          secondary: '38BDF8',
+          accent: 'F59E0B',
         },
       },
     ],
@@ -372,24 +441,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'nature-sage',
         label: '森绿 · 暖杏',
         colors: {
-          bg: 'FFFFFF', surface: 'F2F7F4', border: 'D5E6DC', text: '1F2E27',
-          muted: '5F7368', primary: '1B5E42', secondary: '2E8B67', accent: 'D97706',
+          bg: 'FFFFFF',
+          surface: 'F2F7F4',
+          border: 'D5E6DC',
+          text: '1F2E27',
+          muted: '5F7368',
+          primary: '1B5E42',
+          secondary: '2E8B67',
+          accent: 'C26705',
         },
       },
       {
         id: 'nature-mint',
         label: '青瓷 · 湖蓝',
         colors: {
-          bg: 'FFFFFF', surface: 'F0F9F8', border: 'CDE7E4', text: '1B2A2B',
-          muted: '5B7477', primary: '0F766E', secondary: '0284C7', accent: 'EA580C',
+          bg: 'FFFFFF',
+          surface: 'F0F9F8',
+          border: 'CDE7E4',
+          text: '1B2A2B',
+          muted: '5B7477',
+          primary: '0F766E',
+          secondary: '0284C7',
+          accent: 'EA580C',
         },
       },
       {
         id: 'nature-olive',
         label: '橄榄绿 · 赭石',
         colors: {
-          bg: 'FFFFFF', surface: 'F6F7F2', border: 'DFE3D3', text: '262B1F',
-          muted: '68705C', primary: '3F6212', secondary: '65A30D', accent: 'C2410C',
+          bg: 'FFFFFF',
+          surface: 'F6F7F2',
+          border: 'DFE3D3',
+          text: '262B1F',
+          muted: '68705C',
+          primary: '3F6212',
+          secondary: '65A30D',
+          accent: 'C2410C',
         },
       },
     ],
@@ -405,24 +492,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'warm-terracotta',
         label: '暖灰纸 · 陶土红',
         colors: {
-          bg: 'FAF8F5', surface: 'F2EDE6', border: 'E2D9CC', text: '292524',
-          muted: '78716C', primary: '7C2D12', secondary: '9A3412', accent: 'C2410C',
+          bg: 'FAF8F5',
+          surface: 'F2EDE6',
+          border: 'E2D9CC',
+          text: '292524',
+          muted: '625B56',
+          primary: '7C2D12',
+          secondary: '9A3412',
+          accent: 'C2410C',
         },
       },
       {
         id: 'warm-espresso',
         label: '象牙白 · 浓缩咖',
         colors: {
-          bg: 'FCFBF9', surface: 'F4EFEA', border: 'E5DDD3', text: '2B2118',
-          muted: '7A6A58', primary: '4A3525', secondary: '7C5E44', accent: 'B45309',
+          bg: 'FCFBF9',
+          surface: 'F4EFEA',
+          border: 'E5DDD3',
+          text: '2B2118',
+          muted: '7A6A58',
+          primary: '4A3525',
+          secondary: '7C5E44',
+          accent: 'B45309',
         },
       },
       {
         id: 'warm-plum',
         label: '米灰 · 梅子红',
         colors: {
-          bg: 'FAF9F8', surface: 'F3EFF1', border: 'E4DCE0', text: '272025',
-          muted: '766972', primary: '6B2145', secondary: '9D4B72', accent: 'CA8A04',
+          bg: 'FAF9F8',
+          surface: 'F3EFF1',
+          border: 'E4DCE0',
+          text: '272025',
+          muted: '766972',
+          primary: '6B2145',
+          secondary: '9D4B72',
+          accent: 'A16207',
         },
       },
     ],
@@ -438,24 +543,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'bold-cobalt',
         label: '电光蓝 · 炽橙',
         colors: {
-          bg: 'FFFFFF', surface: 'F3F6FF', border: 'D7E0FF', text: '111827',
-          muted: '4B5563', primary: '1D4ED8', secondary: '4F46E5', accent: 'EA580C',
+          bg: 'FFFFFF',
+          surface: 'F3F6FF',
+          border: 'D7E0FF',
+          text: '111827',
+          muted: '4B5563',
+          primary: '1D4ED8',
+          secondary: '4F46E5',
+          accent: 'EA580C',
         },
       },
       {
         id: 'bold-crimson',
         label: '锐黑 · 绯红',
         colors: {
-          bg: 'FFFFFF', surface: 'F9FAFB', border: 'E5E7EB', text: '111827',
-          muted: '4B5563', primary: '111827', secondary: '374151', accent: 'E11D48',
+          bg: 'FFFFFF',
+          surface: 'F9FAFB',
+          border: 'E5E7EB',
+          text: '111827',
+          muted: '4B5563',
+          primary: '111827',
+          secondary: '374151',
+          accent: 'E11D48',
         },
       },
       {
         id: 'bold-violet',
         label: '深紫 · 鲜青',
         colors: {
-          bg: 'FFFFFF', surface: 'F5F3FF', border: 'DDD6FE', text: '1E1B4B',
-          muted: '5B557E', primary: '5B21B6', secondary: '7C3AED', accent: '0D9488',
+          bg: 'FFFFFF',
+          surface: 'F5F3FF',
+          border: 'DDD6FE',
+          text: '1E1B4B',
+          muted: '5B557E',
+          primary: '5B21B6',
+          secondary: '7C3AED',
+          accent: '0D9488',
         },
       },
     ],
@@ -471,24 +594,42 @@ export const STYLE_FAMILIES = Object.freeze([
         id: 'oriental-ink',
         label: '宣纸白 · 墨色 · 朱砂',
         colors: {
-          bg: 'FBFBF9', surface: 'F3F2EE', border: 'E0DDD5', text: '1F2421',
-          muted: '6B706C', primary: '222A27', secondary: '4A5A54', accent: 'B91C1C',
+          bg: 'FBFBF9',
+          surface: 'F3F2EE',
+          border: 'E0DDD5',
+          text: '1F2421',
+          muted: '6B706C',
+          primary: '222A27',
+          secondary: '4A5A54',
+          accent: 'B91C1C',
         },
       },
       {
         id: 'oriental-indigo',
         label: '素宣 · 靛青 · 鎏金',
         colors: {
-          bg: 'FAFAF7', surface: 'F1F2EE', border: 'DCDFD7', text: '1D2633',
-          muted: '646F7D', primary: '1E3A5F', secondary: '3D5A80', accent: 'B45309',
+          bg: 'FAFAF7',
+          surface: 'F1F2EE',
+          border: 'DCDFD7',
+          text: '1D2633',
+          muted: '646F7D',
+          primary: '1E3A5F',
+          secondary: '3D5A80',
+          accent: 'B45309',
         },
       },
       {
         id: 'oriental-jade',
         label: '月白 · 黛绿 · 印泥红',
         colors: {
-          bg: 'FAFBF9', surface: 'EFF3F0', border: 'D7E0DA', text: '1D2B24',
-          muted: '62736A', primary: '204E3E', secondary: '477867', accent: '991B1B',
+          bg: 'FAFBF9',
+          surface: 'EFF3F0',
+          border: 'D7E0DA',
+          text: '1D2B24',
+          muted: '51625A',
+          primary: '204E3E',
+          secondary: '477867',
+          accent: '991B1B',
         },
       },
     ],
@@ -496,7 +637,9 @@ export const STYLE_FAMILIES = Object.freeze([
 ]);
 
 export function sanitizeHex6(raw, fallback = '1F2937') {
-  const cleaned = String(raw ?? '').trim().replace(/^#/, '');
+  const cleaned = String(raw ?? '')
+    .trim()
+    .replace(/^#/, '');
   if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) {
     return fallback;
   }
@@ -507,33 +650,39 @@ export function sanitizeHex6(raw, fallback = '1F2937') {
 export function buildDefaultStyle(recommendedFont = 'PingFang SC', familyId = 'business', paletteId = null) {
   const family = STYLE_FAMILIES.find((item) => item.id === familyId) || STYLE_FAMILIES[0];
   const palette = (paletteId && family.palettes.find((item) => item.id === paletteId)) || family.palettes[0];
-  return normalizeStyle({
-    name: `${family.name} · ${palette.label}`,
-    familyId: family.id,
-    paletteId: palette.id,
-    colors: { ...palette.colors },
-    motif: family.motif,
-    fonts: {
-      title: recommendedFont,
-      body: recommendedFont,
-      zh: recommendedFont,
-      latin: 'Calibri',
+  return normalizeStyle(
+    {
+      name: `${family.name} · ${palette.label}`,
+      familyId: family.id,
+      paletteId: palette.id,
+      colors: { ...palette.colors },
+      motif: family.motif,
+      fonts: {
+        title: recommendedFont,
+        body: recommendedFont,
+        zh: recommendedFont,
+        latin: 'Calibri',
+      },
     },
-  }, recommendedFont);
+    recommendedFont,
+  );
 }
 
 export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
-  const baseFont = String(raw?.fonts?.title || raw?.fonts?.zh || recommendedFont || 'PingFang SC').trim() || 'PingFang SC';
+  const baseFont =
+    String(raw?.fonts?.title || raw?.fonts?.zh || recommendedFont || 'PingFang SC').trim() || 'PingFang SC';
   const bodyFont = String(raw?.fonts?.body || raw?.fonts?.zh || baseFont).trim() || baseFont;
   const latinFont = String(raw?.fonts?.latin || 'Calibri').trim() || 'Calibri';
-  const family=STYLE_FAMILIES.find(f=>f.id===raw?.familyId);
-  const palette=family?.palettes.find(p=>p.id===raw?.paletteId)||family?.palettes[0];
-  const colorsIn = {...palette?.colors,...raw?.colors};
+  const family = STYLE_FAMILIES.find((f) => f.id === raw?.familyId);
+  const palette = family?.palettes.find((p) => p.id === raw?.paletteId) || family?.palettes[0];
+  const colorsIn = { ...palette?.colors, ...raw?.colors };
   const gridIn = raw?.grid || {};
   const rulesIn = raw?.rules || {};
 
   return {
-    name: String(raw?.name || family?.name || '商务稳重 · 默认方案').trim().slice(0, 80),
+    name: String(raw?.name || family?.name || '商务稳重 · 默认方案')
+      .trim()
+      .slice(0, 80),
     familyId: typeof raw?.familyId === 'string' ? raw.familyId : undefined,
     paletteId: typeof raw?.paletteId === 'string' ? raw.paletteId : undefined,
     size: {
@@ -580,14 +729,18 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
         accent: colorsIn.weights?.accent || '10%',
       },
     },
-    motif: String(raw?.motif || '圆形图标底：每个要点与指标模块左上配纯色圆形图标底托').trim().slice(0, 180),
+    motif: String(raw?.motif || '圆形图标底：每个要点与指标模块左上配纯色圆形图标底托')
+      .trim()
+      .slice(0, 180),
     rules: {
       titleAlign: rulesIn.titleAlign === 'center' ? 'center' : 'left',
       titleSize: Math.max(36, Number(rulesIn.titleSize) || 36),
       coverTitleSize: Math.max(44, Number(rulesIn.coverTitleSize) || 44),
       bodySize: Math.max(14, Number(rulesIn.bodySize) || 15),
       captionSize: Math.max(10, Number(rulesIn.captionSize) || 11),
-      cardRadius: Number.isFinite(rulesIn.cardRadius) ? Math.min(0.4, Math.max(0, Number(rulesIn.cardRadius))) : 0.12,
+      cardRadius: Number.isFinite(rulesIn.cardRadius)
+        ? Math.min(0.4, Math.max(0, Number(rulesIn.cardRadius)))
+        : 0.12,
     },
   };
 }
@@ -601,7 +754,7 @@ export function validateSlideEntry(entry, pageNum) {
   if (!entry || typeof entry !== 'object') {
     return [`第 ${pageNum} 页结构无效`];
   }
-  entry=normalizeSlide(entry);
+  entry = normalizeSlide(entry);
   const proto = String(entry.prototype || '');
   if (!PROTOTYPE_LIST.includes(proto)) {
     return [`第 ${pageNum} 页原型「${proto}」不支持，可选：${PROTOTYPE_LIST.join(', ')}`];
@@ -611,12 +764,14 @@ export function validateSlideEntry(entry, pageNum) {
   if (proto === 'points') {
     const items = Array.isArray(slots.items) ? slots.items : [];
     if (items.length === 0) errors.push(`第 ${pageNum} 页（points）至少需要 1 个要点项`);
-    if (items.length > 4) errors.push(`第 ${pageNum} 页（points）有 ${items.length} 项，超过上限 4 项，请拆页`);
+    if (items.length > 4)
+      errors.push(`第 ${pageNum} 页（points）有 ${items.length} 项，超过上限 4 项，请拆页`);
   }
   if (proto === 'stats') {
     const metrics = Array.isArray(slots.metrics) ? slots.metrics : [];
     if (metrics.length === 0) errors.push(`第 ${pageNum} 页（stats）至少需要 1 个指标项`);
-    if (metrics.length > 4) errors.push(`第 ${pageNum} 页（stats）有 ${metrics.length} 项，超过上限 4 项，请拆页`);
+    if (metrics.length > 4)
+      errors.push(`第 ${pageNum} 页（stats）有 ${metrics.length} 项，超过上限 4 项，请拆页`);
   }
   if (proto === 'compare') {
     const cols = Array.isArray(slots.columns) ? slots.columns : [];
@@ -626,14 +781,17 @@ export function validateSlideEntry(entry, pageNum) {
     cols.forEach((col, cIdx) => {
       const pts = Array.isArray(col?.points) ? col.points : [];
       if (pts.length > 6) {
-        errors.push(`第 ${pageNum} 页（compare）第 ${cIdx + 1} 列有 ${pts.length} 条要点，超过上限 6 条，请拆页`);
+        errors.push(
+          `第 ${pageNum} 页（compare）第 ${cIdx + 1} 列有 ${pts.length} 条要点，超过上限 6 条，请拆页`,
+        );
       }
     });
   }
   if (proto === 'process') {
     const steps = Array.isArray(slots.steps) ? slots.steps : [];
     if (steps.length === 0) errors.push(`第 ${pageNum} 页（process）至少需要 1 个步骤`);
-    if (steps.length > 6) errors.push(`第 ${pageNum} 页（process）有 ${steps.length} 步，超过上限 6 步，请拆页`);
+    if (steps.length > 6)
+      errors.push(`第 ${pageNum} 页（process）有 ${steps.length} 步，超过上限 6 步，请拆页`);
   }
   if (proto === 'table') {
     const rows = Array.isArray(slots.rows) ? slots.rows : [];
@@ -641,7 +799,8 @@ export function validateSlideEntry(entry, pageNum) {
   }
   if (proto === 'split') {
     const bullets = Array.isArray(slots.bullets) ? slots.bullets : [];
-    if (bullets.length > 6) errors.push(`第 ${pageNum} 页（split）有 ${bullets.length} 条要点，超过上限 6 条，请拆页`);
+    if (bullets.length > 6)
+      errors.push(`第 ${pageNum} 页（split）有 ${bullets.length} 条要点，超过上限 6 条，请拆页`);
   }
   if (proto === 'chart') {
     const series = Array.isArray(slots.series) ? slots.series : [];
@@ -660,22 +819,109 @@ export function validateSlideEntry(entry, pageNum) {
       errors.push(`第 ${pageNum} 页（closing）下一步行动超过 6 条，请精简`);
     }
   }
-  return [...errors,...contentErrors(entry,pageNum)];
+  return [...errors, ...contentErrors(entry, pageNum)];
 }
 
 export function createSampleDeckPayload(recommendedFont = 'PingFang SC') {
- const style=buildDefaultStyle(recommendedFont,'warm-editorial');
- Object.assign(style,{name:'昼野 · 品牌画册',paletteId:'daylight'});
- Object.assign(style.colors,{bg:'FFF8E9',surface:'FFF8E9',primary:'241D19',secondary:'E55022',accent:'C03912',text:'241D19',muted:'674C40',border:'D9CCBD'});
- const pages=[
- ['cover',{title:'昼野冷萃',eyebrow:'YÉ.　/　SUMMER',subtitle:'夏季新品提案',meta:'品牌企划组　·　示例文稿',variant:'plain'}],
- ['statement',{title:'午后的咖啡',statement:'午餐后是购买高峰',supporting:'街角店的午间订单集中在 12 点至 14 点。',source:'模拟试销台账'}],
- ['split',{title:'轻装出发。',heading:'一罐 250 mL 的随行冷萃',body:'',eyebrow:'YÉ.　/　COLD BREW',source:'产品系列',imageSide:'right',image:'assets/cold-brew.png',visuals:[{id:'hero',subject:'奶油白色冷萃咖啡铝罐，橙红色日落图案，银色瓶口',subjectEn:'Cream coffee can with a bright tangerine sunset motif and a silver top',focus:'略向右倾斜，瓶口与罐底完整'}]}],
- ['stats',{title:'办公区门店每天多卖 15 罐',metrics:[{value:'36',label:'办公区单店日均销量（罐）'},{value:'21',label:'社区单店日均销量（罐）'},{value:'+15',label:'单店日均差值（罐）'}],source:'模拟试销台账，两组门店均试销 7 天'}],
- ['process',{title:'下一轮试销怎么做',steps:[{heading:'选店',detail:'确定门店名单，保留一组作对照。'},{heading:'试销',detail:'按门店记录每日销量和售罄时间。'},{heading:'复盘',detail:'比较闭店余量，确认是否扩大铺货。'}]}],
- ['closing',{title:'午后见。',subtitle:'昼野冷萃　·　夏季新品提案',contact:'品牌企划组'}]
- ];
- const slides=pages.map(([prototype,slots],i)=>({id:'p0'+(i+1),prototype,slots}));
- const outline=slides.map(({id,prototype,slots})=>({id,prototype,title:slots.title,coreMessage:slots.statement||slots.subtitle||slots.heading||slots.title,dataNote:slots.source||''}));
- return {title:'昼野冷萃 · 新品提案',author:'品牌企划组',brief:{purpose:'夏季新品提案',audience:'产品团队',durationOrPages:'6 页',materialsSummary:'虚构的冷萃咖啡试销数据，仅作示例。'},slides,outline,style,styleCandidates:[{id:'daylight',label:style.name,tagline:'编辑示例',style}],styleLocked:true,stage:'full'};
+  const style = buildDefaultStyle(recommendedFont, 'warm-editorial');
+  Object.assign(style, { name: '昼野 · 品牌画册', paletteId: 'daylight' });
+  Object.assign(style.colors, {
+    bg: 'FFF8E9',
+    surface: 'FFF8E9',
+    primary: '241D19',
+    secondary: 'E55022',
+    accent: 'C03912',
+    text: '241D19',
+    muted: '674C40',
+    border: 'D9CCBD',
+  });
+  const pages = [
+    [
+      'cover',
+      {
+        title: '昼野冷萃',
+        eyebrow: 'YÉ.　/　SUMMER',
+        subtitle: '夏季新品提案',
+        meta: '品牌企划组　·　示例文稿',
+        variant: 'plain',
+      },
+    ],
+    [
+      'statement',
+      {
+        title: '午后的咖啡',
+        statement: '午餐后是购买高峰',
+        supporting: '街角店的午间订单集中在 12 点至 14 点。',
+        source: '模拟试销台账',
+      },
+    ],
+    [
+      'split',
+      {
+        title: '轻装出发。',
+        heading: '一罐 250 mL 的随行冷萃',
+        body: '',
+        eyebrow: 'YÉ.　/　COLD BREW',
+        source: '产品系列',
+        imageSide: 'right',
+        image: 'assets/cold-brew.png',
+        visuals: [
+          {
+            id: 'hero',
+            subject: '奶油白色冷萃咖啡铝罐，橙红色日落图案，银色瓶口',
+            subjectEn: 'Cream coffee can with a bright tangerine sunset motif and a silver top',
+            focus: '略向右倾斜，瓶口与罐底完整',
+          },
+        ],
+      },
+    ],
+    [
+      'stats',
+      {
+        title: '办公区门店每天多卖 15 罐',
+        metrics: [
+          { value: '36', label: '办公区单店日均销量（罐）' },
+          { value: '21', label: '社区单店日均销量（罐）' },
+          { value: '+15', label: '单店日均差值（罐）' },
+        ],
+        source: '模拟试销台账，两组门店均试销 7 天',
+      },
+    ],
+    [
+      'process',
+      {
+        title: '下一轮试销怎么做',
+        steps: [
+          { heading: '选店', detail: '确定门店名单，保留一组作对照。' },
+          { heading: '试销', detail: '按门店记录每日销量和售罄时间。' },
+          { heading: '复盘', detail: '比较闭店余量，确认是否扩大铺货。' },
+        ],
+      },
+    ],
+    ['closing', { title: '午后见。', subtitle: '昼野冷萃　·　夏季新品提案', contact: '品牌企划组' }],
+  ];
+  const slides = pages.map(([prototype, slots], i) => ({ id: 'p0' + (i + 1), prototype, slots }));
+  const outline = slides.map(({ id, prototype, slots }) => ({
+    id,
+    prototype,
+    title: slots.title,
+    coreMessage: slots.statement || slots.subtitle || slots.heading || slots.title,
+    dataNote: slots.source || '',
+  }));
+  return {
+    title: '昼野冷萃 · 新品提案',
+    author: '品牌企划组',
+    brief: {
+      purpose: '夏季新品提案',
+      audience: '产品团队',
+      durationOrPages: '6 页',
+      materialsSummary: '虚构的冷萃咖啡试销数据，仅作示例。',
+    },
+    slides,
+    outline,
+    style,
+    styleCandidates: [{ id: 'daylight', label: style.name, tagline: '编辑示例', style }],
+    styleLocked: true,
+    stage: 'full',
+  };
 }

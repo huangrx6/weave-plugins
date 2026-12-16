@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import {compileSlide} from './layout.mjs';
+import { compileSlide } from './layout.mjs';
 import { normalizeStyle, validateSlideEntry } from './presets.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -24,16 +24,17 @@ let cachedPythonBin = null;
  * Homebrew, /usr/local/bin, and LibreOffice. Enrich PATH for all child processes.
  */
 function buildEnhancedEnv() {
-  const extraPaths = process.platform === 'darwin'
-    ? [
-      '/opt/homebrew/bin',
-      '/opt/homebrew/sbin',
-      '/usr/local/bin',
-      '/Applications/LibreOffice.app/Contents/MacOS',
-      path.join(os.homedir(), '.local/bin'),
-      '/Library/Frameworks/Python.framework/Versions/Current/bin',
-    ]
-    : ['/usr/local/bin', path.join(os.homedir(), '.local/bin')];
+  const extraPaths =
+    process.platform === 'darwin'
+      ? [
+          '/opt/homebrew/bin',
+          '/opt/homebrew/sbin',
+          '/usr/local/bin',
+          '/Applications/LibreOffice.app/Contents/MacOS',
+          path.join(os.homedir(), '.local/bin'),
+          '/Library/Frameworks/Python.framework/Versions/Current/bin',
+        ]
+      : ['/usr/local/bin', path.join(os.homedir(), '.local/bin')];
 
   const existing = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
   const merged = [...new Set([...extraPaths, ...existing])].join(path.delimiter);
@@ -43,15 +44,16 @@ function buildEnhancedEnv() {
 async function resolvePythonBinary(force = false) {
   if (cachedPythonBin && !force) return cachedPythonBin;
   const env = buildEnhancedEnv();
-  const candidates = process.platform === 'darwin'
-    ? [
-      '/opt/homebrew/bin/python3',
-      '/usr/local/bin/python3',
-      '/Library/Frameworks/Python.framework/Versions/Current/bin/python3',
-      'python3',
-      '/usr/bin/python3',
-    ]
-    : ['python3', 'python'];
+  const candidates =
+    process.platform === 'darwin'
+      ? [
+          '/opt/homebrew/bin/python3',
+          '/usr/local/bin/python3',
+          '/Library/Frameworks/Python.framework/Versions/Current/bin/python3',
+          'python3',
+          '/usr/bin/python3',
+        ]
+      : ['python3', 'python'];
 
   let firstWorking = null;
   for (const bin of candidates) {
@@ -151,7 +153,12 @@ export async function checkEnvironment(force = false) {
     depsOk: false,
     sofficeAvailable: false,
     pdftoppmAvailable: false,
-    recommendedFont: process.platform === 'darwin' ? 'PingFang SC' : process.platform === 'win32' ? 'Microsoft YaHei' : 'Noto Sans CJK SC',
+    recommendedFont:
+      process.platform === 'darwin'
+        ? 'PingFang SC'
+        : process.platform === 'win32'
+          ? 'Microsoft YaHei'
+          : 'Noto Sans CJK SC',
     cjkFonts: [],
     raw: null,
   };
@@ -161,15 +168,24 @@ export async function checkEnvironment(force = false) {
       const parsed = JSON.parse(res.stdout);
       const pyModules = parsed.python_modules || parsed.python?.modules || {};
       const binaries = parsed.binaries || {};
-      const sofficeOk = Boolean(binaries.soffice?.available ?? parsed.soffice?.available ?? (typeof parsed.soffice==="string"?parsed.soffice:parsed.libreoffice));
-      const pdftoppmOk = Boolean(binaries.pdftoppm?.available ?? parsed.pdftoppm?.available ?? (typeof parsed.pdftoppm==="string"?parsed.pdftoppm:parsed.poppler));
+      const sofficeOk = Boolean(
+        binaries.soffice?.available ??
+        parsed.soffice?.available ??
+        (typeof parsed.soffice === 'string' ? parsed.soffice : parsed.libreoffice),
+      );
+      const pdftoppmOk = Boolean(
+        binaries.pdftoppm?.available ??
+        parsed.pdftoppm?.available ??
+        (typeof parsed.pdftoppm === 'string' ? parsed.pdftoppm : parsed.poppler),
+      );
       const depsOk = Boolean(
-        (pyModules.pptx ?? pyModules['python-pptx'] ?? parsed.python_deps?.['python-pptx']) !== false
-        && (pyModules.PIL ?? pyModules.Pillow ?? parsed.python_deps?.Pillow) !== false
-        && (pyModules.lxml ?? parsed.python_deps?.lxml) !== false,
+        (pyModules.pptx ?? pyModules['python-pptx'] ?? parsed.python_deps?.['python-pptx']) !== false &&
+        (pyModules.PIL ?? pyModules.Pillow ?? parsed.python_deps?.Pillow) !== false &&
+        (pyModules.lxml ?? parsed.python_deps?.lxml) !== false,
       );
       const detectedFont = parsed.recommended_font || parsed.fonts?.recommended_font;
-      const recommendedFont = (detectedFont && detectedFont !== 'Arial') ? detectedFont : fallback.recommendedFont;
+      const recommendedFont =
+        detectedFont && detectedFont !== 'Arial' ? detectedFont : fallback.recommendedFont;
       cachedEnvInfo = {
         checkedAt: Date.now(),
         pythonBin: pyBin,
@@ -219,19 +235,26 @@ export async function rasterizeSvgToPng(svgPath, outPngPath, sizePx = 1600) {
   if (process.platform === 'darwin' && fs.existsSync('/usr/bin/qlmanage')) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ppt-svg-ql-'));
     try {
-      await execFileAsync('/usr/bin/qlmanage', ['-t', '-s', String(sizePx), '-o', tmpDir, svgPath], { env, timeout: 25_000 });
+      await execFileAsync('/usr/bin/qlmanage', ['-t', '-s', String(sizePx), '-o', tmpDir, svgPath], {
+        env,
+        timeout: 25_000,
+      });
       const generated = path.join(tmpDir, `${path.basename(svgPath)}.png`);
       if (fs.existsSync(generated)) {
         // qlmanage pads output to a 1:1 square (often with opaque white or transparent margins);
         // auto-crop matching outer corner padding via ImageChops.difference to preserve SVG aspect ratio.
         const pyBin = await resolvePythonBinary();
         try {
-          await execFileAsync(pyBin, [
-            '-c',
-            'import sys; from PIL import Image, ImageChops; im=Image.open(sys.argv[1]).convert("RGBA"); rgb=im.convert("RGB"); bg=Image.new("RGB", rgb.size, rgb.getpixel((0, rgb.size[1]-1))); bb=ImageChops.difference(rgb, bg).getbbox(); (im.crop(bb) if bb else im).save(sys.argv[2], "PNG")',
-            generated,
-            outPngPath,
-          ], { env, timeout: 10_000 });
+          await execFileAsync(
+            pyBin,
+            [
+              '-c',
+              'import sys; from PIL import Image, ImageChops; im=Image.open(sys.argv[1]).convert("RGBA"); rgb=im.convert("RGB"); bg=Image.new("RGB", rgb.size, rgb.getpixel((0, rgb.size[1]-1))); bb=ImageChops.difference(rgb, bg).getbbox(); (im.crop(bb) if bb else im).save(sys.argv[2], "PNG")',
+              generated,
+              outPngPath,
+            ],
+            { env, timeout: 10_000 },
+          );
         } catch {
           fs.copyFileSync(generated, outPngPath);
         }
@@ -246,7 +269,10 @@ export async function rasterizeSvgToPng(svgPath, outPngPath, sizePx = 1600) {
 
   // 2. rsvg-convert (Linux / Homebrew librsvg)
   try {
-    await execFileAsync('rsvg-convert', ['-w', String(sizePx), '-o', outPngPath, svgPath], { env, timeout: 20_000 });
+    await execFileAsync('rsvg-convert', ['-w', String(sizePx), '-o', outPngPath, svgPath], {
+      env,
+      timeout: 20_000,
+    });
     if (fs.existsSync(outPngPath)) {
       return { ok: true, method: 'rsvg-convert', pngPath: outPngPath };
     }
@@ -258,7 +284,10 @@ export async function rasterizeSvgToPng(svgPath, outPngPath, sizePx = 1600) {
   try {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ppt-svg-lo-'));
     try {
-      await execFileAsync('soffice', ['--headless', '--convert-to', 'png', '--outdir', tmpDir, svgPath], { env, timeout: 30_000 });
+      await execFileAsync('soffice', ['--headless', '--convert-to', 'png', '--outdir', tmpDir, svgPath], {
+        env,
+        timeout: 30_000,
+      });
       const candidate = path.join(tmpDir, `${path.basename(svgPath, path.extname(svgPath))}.png`);
       if (fs.existsSync(candidate)) {
         fs.copyFileSync(candidate, outPngPath);
@@ -281,12 +310,11 @@ async function ensureIconPng(iconSpec, colorHex, cacheDir) {
   const outPath = path.join(cacheDir, safeName);
   if (fs.existsSync(outPath)) return outPath;
   fs.mkdirSync(cacheDir, { recursive: true });
-  const res = await runPython('render_builtin_icon.py', [
-    '--icon', String(iconSpec),
-    '--color', colorHex,
-    '--size', '256',
-    '--out', outPath,
-  ], 15_000);
+  const res = await runPython(
+    'render_builtin_icon.py',
+    ['--icon', String(iconSpec), '--color', colorHex, '--size', '256', '--out', outPath],
+    15_000,
+  );
   return res.ok && fs.existsSync(outPath) ? outPath : null;
 }
 
@@ -295,19 +323,24 @@ function resolveAsset(spec, deckDir) {
 
   if (deckDir) {
     const rel = path.resolve(deckDir, spec);
-    if (rel.startsWith(path.resolve(deckDir,'assets')+path.sep) && /\.(png|jpe?g|gif|webp|svg)$/i.test(rel) && fs.existsSync(rel)) return rel;
+    if (
+      rel.startsWith(path.resolve(deckDir, 'assets') + path.sep) &&
+      /\.(png|jpe?g|gif|webp|svg)$/i.test(rel) &&
+      fs.existsSync(rel)
+    )
+      return rel;
   }
   return null;
 }
 
-function collectIcons(slides) {
+function collectPlanIcons(plans) {
   const specs = new Set();
-  for (const s of slides || []) {
-    const slots = s?.slots || {};
-    if (slots.icon) specs.add(`${slots.icon}::FFFFFF`);
-    for (const item of slots.items || []) if (item?.icon) specs.add(`${item.icon}::FFFFFF`);
-    for (const m of slots.metrics || []) if (m?.icon) specs.add(`${m.icon}::FFFFFF`);
-    for (const st of slots.steps || []) if (st?.icon) specs.add(`${st.icon}::FFFFFF`);
+  for (const plan of plans || []) {
+    for (const el of plan.elements || []) {
+      if (el.type === 'image' && typeof el.options?.path === 'string' && el.options.path.startsWith('icon:')) {
+        specs.add(el.options.path.slice(5));
+      }
+    }
   }
   return [...specs];
 }
@@ -323,15 +356,16 @@ export async function buildDeckPptx(deck, deckDir) {
     throw new Error(`构建前校验失败：\n- ${validationErrors.join('\n- ')}`);
   }
 
-  fs.mkdirSync(deckDir,{recursive:true});
+  fs.mkdirSync(deckDir, { recursive: true });
   const env = await checkEnvironment();
   const style = normalizeStyle(deck.style || {}, env.recommendedFont);
+  const plans = slides.map((entry, i) => compileSlide(entry, style, i + 1, slides.length));
   const iconCacheDir = path.join(deckDir, '.icon-cache');
   const iconMap = new Map();
 
-  for (const entry of collectIcons(slides)) {
+  for (const entry of collectPlanIcons(plans)) {
     const [iconSpec, iconColor] = entry.split('::');
-    const pngPath = await ensureIconPng(iconSpec, iconColor, iconCacheDir);
+    const pngPath = await ensureIconPng(iconSpec, iconColor || 'FFFFFF', iconCacheDir);
     if (pngPath) iconMap.set(entry, pngPath);
   }
 
@@ -341,32 +375,49 @@ export async function buildDeckPptx(deck, deckDir) {
   if (deck.title) pptx.title = deck.title;
   if (deck.author) pptx.author = deck.author;
 
-  const plans=slides.map((entry,i)=>compileSlide(entry,style,i+1,slides.length));
-  fs.writeFileSync(path.join(deckDir,'render.json'), JSON.stringify(plans,null,2));
-  for(const [idx,plan] of plans.entries()){
-    const slide=pptx.addSlide();
-    slide.background=plan.background;
-    for(const {type,data,options,kind} of plan.elements){
-      const opt=structuredClone(options);
-      switch(type){
-        case 'text':slide.addText(data,opt);break;
-        case 'shape':slide.addShape(kind,opt);break;
-        case 'chart':slide.addChart(kind,data,opt);break;
-        case 'table':slide.addTable(data,opt);break;
-        case 'image':{
-          const icon=opt.path.startsWith('icon:');
-          const image=icon?iconMap.get(opt.path.slice(5)):resolveAsset(opt.path,deckDir);
-          if(!image){
-            if(!icon)throw new Error('第 '+(idx+1)+' 页配图文件缺失，请重新导入或切换无图版');
-            if(opt.fallback)slide.addText(opt.fallback,{x:opt.x,y:opt.y,w:opt.w,h:opt.h,margin:0,color:'FFFFFF',align:'center',fontSize:12});
+  fs.writeFileSync(path.join(deckDir, 'render.json'), JSON.stringify(plans, null, 2));
+  for (const [idx, plan] of plans.entries()) {
+    const slide = pptx.addSlide();
+    slide.background = plan.background;
+    for (const { type, data, options, kind } of plan.elements) {
+      const opt = structuredClone(options);
+      switch (type) {
+        case 'text':
+          slide.addText(data, opt);
+          break;
+        case 'shape':
+          slide.addShape(kind, opt);
+          break;
+        case 'chart':
+          slide.addChart(kind, data, opt);
+          break;
+        case 'table':
+          slide.addTable(data, opt);
+          break;
+        case 'image': {
+          const icon = opt.path.startsWith('icon:');
+          const image = icon ? iconMap.get(opt.path.slice(5)) : resolveAsset(opt.path, deckDir);
+          if (!image) {
+            if (!icon) throw new Error('第 ' + (idx + 1) + ' 页配图文件缺失，请重新导入或切换无图版');
+            if (opt.fallback)
+              slide.addText(opt.fallback, {
+                x: opt.x,
+                y: opt.y,
+                w: opt.w,
+                h: opt.h,
+                margin: 0,
+                color: 'FFFFFF',
+                align: 'center',
+                fontSize: 12,
+              });
             break;
           }
-          slide.addImage({...opt,path:image,...fitRectPreserveRatio(opt,image)});
+          slide.addImage({ ...opt, path: image, ...fitRectPreserveRatio(opt, image) });
           break;
         }
       }
     }
-    if(slides[idx].notes)slide.addNotes(String(slides[idx].notes));
+    if (slides[idx].notes) slide.addNotes(String(slides[idx].notes));
   }
 
   const outPath = path.join(deckDir, 'deck.pptx');
@@ -395,7 +446,7 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
     rawOutput: '',
   };
   if (env.pythonOk) {
-    fs.rmSync(measureJsonPath,{force:true});
+    fs.rmSync(measureJsonPath, { force: true });
     const mRes = await runPython('measure_pptx.py', [buildInfo.pptxPath, '--json', measureJsonPath], 45_000);
     if (fs.existsSync(measureJsonPath)) {
       try {
@@ -411,7 +462,10 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
               type: err.type || err.kind || 'measure',
               shape: err.shape || err.shape_name || '',
               message: err.message || err.detail || String(err),
-              bbox: err.bbox || err.box || (Number.isFinite(err.x) ? { x: err.x, y: err.y, w: err.w, h: err.h } : null),
+              bbox:
+                err.bbox ||
+                err.box ||
+                (Number.isFinite(err.x) ? { x: err.x, y: err.y, w: err.w, h: err.h } : null),
             });
           }
           for (const warn of s.warnings || []) {
@@ -433,12 +487,23 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
               type: err.type || err.kind || 'measure',
               shape: err.shape || err.shape_name || '',
               message: err.message || err.detail || String(err),
-              bbox: err.bbox || err.box || (err.coords_in ? {x:err.coords_in[0],y:err.coords_in[1],w:err.coords_in[2],h:err.coords_in[3]} : null),
+              bbox:
+                err.bbox ||
+                err.box ||
+                (err.coords_in
+                  ? { x: err.coords_in[0], y: err.coords_in[1], w: err.coords_in[2], h: err.coords_in[3] }
+                  : null),
             });
           }
         }
-        const errCount = parsed.error_count ?? parsed.summary?.errors ?? issues.filter((i) => i.severity !== 'warning').length;
-        const warnCount = parsed.warning_count ?? parsed.summary?.warnings ?? issues.filter((i) => i.severity === 'warning').length;
+        const errCount =
+          parsed.error_count ??
+          parsed.summary?.errors ??
+          issues.filter((i) => i.severity !== 'warning').length;
+        const warnCount =
+          parsed.warning_count ??
+          parsed.summary?.warnings ??
+          issues.filter((i) => i.severity === 'warning').length;
         measure = {
           available: true,
           passed: errCount === 0,
@@ -448,7 +513,22 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
           rawOutput: (mRes.stdout || mRes.stderr || '').slice(0, 2000),
         };
       } catch (e) {
-        measure = { available: true, passed: false, errorCount: 1, warningCount: 0, issues: [{ slide: 0, severity: 'error', type: 'parse', shape: '', message: `解析测量报告失败: ${e.message}` }], rawOutput: mRes.stderr || '' };
+        measure = {
+          available: true,
+          passed: false,
+          errorCount: 1,
+          warningCount: 0,
+          issues: [
+            {
+              slide: 0,
+              severity: 'error',
+              type: 'parse',
+              shape: '',
+              message: `解析测量报告失败: ${e.message}`,
+            },
+          ],
+          rawOutput: mRes.stderr || '',
+        };
       }
     } else {
       measure = {
@@ -456,14 +536,31 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
         passed: false,
         errorCount: 1,
         warningCount: 0,
-        issues: [{ slide: 0, severity: 'error', type: 'env', shape: '', message: (mRes.stderr || 'Python 依赖 python-pptx/Pillow 未就绪').slice(0, 300) }],
+        issues: [
+          {
+            slide: 0,
+            severity: 'error',
+            type: 'env',
+            shape: '',
+            message: (mRes.stderr || 'Python 依赖 python-pptx/Pillow 未就绪').slice(0, 300),
+          },
+        ],
         rawOutput: mRes.stderr || '',
       };
     }
   }
 
   // 10.5 Final validation (slide_text + office/validate)
-  let structure = { available: env.pythonOk, passed: false, textPassed: false, ooxmlPassed: false, textWarnings: [], ooxmlErrors: [], rawText: '', rawValidate: '' };
+  let structure = {
+    available: env.pythonOk,
+    passed: false,
+    textPassed: false,
+    ooxmlPassed: false,
+    textWarnings: [],
+    ooxmlErrors: [],
+    rawText: '',
+    rawValidate: '',
+  };
   if (env.pythonOk) {
     const [tRes, vRes] = await Promise.all([
       runPython('slide_text.py', [buildInfo.pptxPath], 30_000),
@@ -499,7 +596,10 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
   let visual = {
     available: Boolean(env.sofficeAvailable && env.pdftoppmAvailable),
     rendered: false,
-    degradedReason: env.sofficeAvailable && env.pdftoppmAvailable ? '' : '本机未检测到 LibreOffice (soffice) 或 Poppler (pdftoppm)，视觉层降级为前端同构预览 + 测量层/结构校验。',
+    degradedReason:
+      env.sofficeAvailable && env.pdftoppmAvailable
+        ? ''
+        : '本机未检测到 LibreOffice (soffice) 或 Poppler (pdftoppm)，视觉层降级为前端同构预览 + 测量层/结构校验。',
     pages: [],
     quadrants: {},
     pdfPath: null,
@@ -508,21 +608,23 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
   if (renderVisual && visual.available) {
     fs.rmSync(pagesDir, { recursive: true, force: true });
     fs.mkdirSync(pagesDir, { recursive: true });
-    const vRes = await runPython('office/soffice.py', [
-      buildInfo.pptxPath,
-      '--out-pdf', pdfPath,
-      '--png-dir', pagesDir,
-      '--dpi', '180',
-      '--quadrants',
-    ], 120_000);
+    const vRes = await runPython(
+      'office/soffice.py',
+      [buildInfo.pptxPath, '--out-pdf', pdfPath, '--png-dir', pagesDir, '--dpi', '180', '--quadrants'],
+      120_000,
+    );
     if (vRes.ok && fs.existsSync(pagesDir)) {
-      const files = fs.readdirSync(pagesDir)
+      const files = fs
+        .readdirSync(pagesDir)
         .filter((f) => /\.png$/i.test(f))
         .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
       const quadDir = path.join(pagesDir, 'quadrants');
       const quadrants = {};
       if (fs.existsSync(quadDir)) {
-        const qFiles = fs.readdirSync(quadDir).filter((f) => /\.png$/i.test(f)).sort();
+        const qFiles = fs
+          .readdirSync(quadDir)
+          .filter((f) => /\.png$/i.test(f))
+          .sort();
         for (const qf of qFiles) {
           const m = /(\d+)/.exec(qf);
           const slideNum = m ? Number(m[1]) : 0;
@@ -583,17 +685,18 @@ export function readDeckFileBase64(deckDir, relPath) {
   }
   const buf = fs.readFileSync(full);
   const ext = path.extname(full).toLowerCase();
-  const mime = ext === '.pptx'
-    ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-    : ext === '.pdf'
-    ? 'application/pdf'
-    : ext === '.png'
-    ? 'image/png'
-    : ext === '.jpg' || ext === '.jpeg'
-    ? 'image/jpeg'
-    : ext === '.svg'
-    ? 'image/svg+xml'
-    : 'application/octet-stream';
+  const mime =
+    ext === '.pptx'
+      ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+      : ext === '.pdf'
+        ? 'application/pdf'
+        : ext === '.png'
+          ? 'image/png'
+          : ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : ext === '.svg'
+              ? 'image/svg+xml'
+              : 'application/octet-stream';
   return {
     filename: path.basename(full),
     mime,
