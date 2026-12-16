@@ -1,8 +1,19 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2, Sparkles } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  GripVertical,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { dispatchToAi, invoke, notifyHost } from '../bridge';
 import { report } from '../model';
 import type { DeckRecord, PptSnapshot, OutlineItem, DeckBrief } from '../types';
+
 const labels: Record<keyof DeckBrief, { label: string; placeholder: string }> = {
   purpose: { label: '汇报目的', placeholder: '例如：季度经营复盘 / 客户方案汇报 / 产品发布' },
   audience: { label: '听众', placeholder: '例如：管理层 / 研发团队 / 外部客户' },
@@ -11,6 +22,7 @@ const labels: Record<keyof DeckBrief, { label: string; placeholder: string }> = 
   coreMessage: { label: '核心结论', placeholder: '听众离场后最应记住的一句话' },
   materialsSummary: { label: '原始材料、来源与配图要求', placeholder: '粘贴原始文档、数据要点、参考风格或配图说明…' },
 };
+
 export function OutlineView({
   deck,
   snapshot,
@@ -20,23 +32,33 @@ export function OutlineView({
   snapshot: PptSnapshot;
   next: () => void;
 }) {
-  const [title, setTitle] = useState(deck.title),
-    [brief, setBrief] = useState(deck.brief),
-    [items, setItems] = useState(deck.outline);
-  const [briefOpen, setBriefOpen] = useState(!deck.outline.length);
-  const [busy, setBusy] = useState(false),
-    [drag, setDrag] = useState(-1);
+  const [title, setTitle] = useState(deck.title);
+  const [brief, setBrief] = useState(deck.brief);
+  const [items, setItems] = useState(deck.outline);
+  // -1 means "需求与材料" brief panel is selected; 0..n-1 selects an outline page.
+  const [selected, setSelected] = useState<number>(deck.outline.length ? 0 : -1);
+  const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(-1);
+
+  const activeIndex = items.length === 0 ? -1 : selected >= items.length ? items.length - 1 : selected;
+  const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
+
   function move(i: number, j: number) {
-    if (j < 0 || j >= items.length || i < 0) return;
+    if (j < 0 || j >= items.length || i < 0 || i === j) return;
     const copy = items.slice();
     copy.splice(j, 0, ...copy.splice(i, 1));
     setItems(copy);
+    if (activeIndex === i) setSelected(j);
+    else if (activeIndex > i && activeIndex <= j) setSelected(activeIndex - 1);
+    else if (activeIndex < i && activeIndex >= j) setSelected(activeIndex + 1);
   }
+
   function edit(i: number, patch: Partial<OutlineItem>) {
     setItems(items.map((v, k) => (k === i ? { ...v, ...patch } : v)));
   }
+
   function addPage() {
-    setItems([
+    const nextItems: OutlineItem[] = [
       ...items,
       {
         id: 'p_' + crypto.randomUUID().slice(0, 8),
@@ -45,8 +67,19 @@ export function OutlineView({
         coreMessage: '',
         dataNote: '',
       },
-    ]);
+    ];
+    setItems(nextItems);
+    setSelected(nextItems.length - 1);
   }
+
+  function removePage(i: number) {
+    const nextItems = items.filter((_, j) => j !== i);
+    setItems(nextItems);
+    if (!nextItems.length) setSelected(-1);
+    else if (activeIndex >= nextItems.length) setSelected(nextItems.length - 1);
+    else if (activeIndex > i) setSelected(activeIndex - 1);
+  }
+
   async function submit(action: 'approve' | 'draft' | 'save') {
     if (!title.trim() || items.some((item) => !item.title.trim()))
       return notifyHost('请填写文稿和每页标题', 'warning');
@@ -76,144 +109,259 @@ export function OutlineView({
       setBusy(false);
     }
   }
-  return (
-    <section className="scroll">
-      <div className="flow">
-        <div className="page-head">
-          <div className="page-head-copy">
-            <h1>{items.length ? '逐页大纲' : '准备一份演示文稿'}</h1>
-            <p>{items.length ? '先对齐每页核心结论与原型结构，确认后再锁定设计风格。' : '填写需求简报，或直接在对话中发素材让 AI 梳理逐页大纲。'}</p>
-          </div>
-          <div className="page-head-actions">
-            <button className="accent-btn" disabled={busy} onClick={() => submit('draft')}>
-              <Sparkles />
-              <span>{items.length ? '让 AI 重新规划' : '让 AI 梳理大纲'}</span>
-            </button>
-            <button className="secondary" onClick={addPage}>
-              <Plus />
-              <span>添加一页</span>
-            </button>
-          </div>
-        </div>
 
-        <section className="section-card">
+  return (
+    <section className="outline-shell">
+      <div className="outline-workspace">
+        {/* Left rail: Brief entry + compact scannable page list */}
+        <aside className="outline-rail" aria-label="大纲目录">
+          <div className="outline-rail-head">
+            <div className="outline-rail-title">
+              <b>大纲目录</b>
+              <span className="outline-count">{items.length} 页</span>
+            </div>
+            <button className="secondary icon-btn" title="添加一页" aria-label="添加一页" onClick={addPage}>
+              <Plus />
+            </button>
+          </div>
+
           <button
             type="button"
-            className="section-card-head"
-            aria-expanded={briefOpen}
-            onClick={() => setBriefOpen((open) => !open)}
+            className={`outline-brief-tab${activeIndex === -1 ? ' is-selected' : ''}`}
+            onClick={() => setSelected(-1)}
           >
-            {briefOpen ? <ChevronDown /> : <ChevronRight />}
-            <span className="section-card-title">需求与材料</span>
-            <small>{brief.audience || brief.purpose || '补充受众、目标与原始素材'}</small>
+            <FileText />
+            <div className="outline-brief-tab-copy">
+              <b>需求与材料</b>
+              <small>{brief.audience || brief.purpose || '文稿背景、受众与素材'}</small>
+            </div>
           </button>
-          {briefOpen && (
-            <div className="section-card-body">
-              <div className="form-grid">
-                <label className="wide">
-                  <span>文稿名称</span>
-                  <input value={title} placeholder="输入演示文稿标题" onChange={(e) => setTitle(e.target.value)} />
-                </label>
-                {Object.entries(labels).map(([key, meta]) => {
-                  const k = key as keyof DeckBrief;
-                  const props = {
-                    value: brief[k] || '',
-                    placeholder: meta.placeholder,
-                    onChange: (e: any) => setBrief({ ...brief, [key]: e.target.value }),
-                  };
-                  return (
-                    <label key={key} className={k === 'materialsSummary' || k === 'coreMessage' ? 'wide' : ''}>
-                      <span>{meta.label}</span>
-                      {k === 'materialsSummary' ? <textarea rows={4} {...props} /> : <input {...props} />}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
 
-        {!items.length ? (
-          <div className="outline-empty">
-            <div className="outline-empty-copy">
-              <b>还没有逐页大纲</b>
-              <p>填完简报点击「让 AI 梳理大纲」，或手动添加页面后再进入风格选择。</p>
-            </div>
-            <div className="row">
-              <button className="accent-btn" disabled={busy} onClick={() => submit('draft')}>
-                <Sparkles />
-                让 AI 梳理大纲
-              </button>
-              <button className="secondary" onClick={addPage}>
-                <Plus />
-                手动添加一页
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="outline-list">
-            {items.map((o, i) => (
-              <div
-                className="paper outline-card"
-                draggable
-                onDragStart={() => setDrag(i)}
-                onDragEnd={() => setDrag(-1)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => move(drag, i)}
-                key={o.id}
-              >
-                <div className="row outline-card-head">
-                  <span className="page-index">{String(i + 1).padStart(2, '0')}</span>
-                  <select
-                    aria-label="页面类型"
-                    value={o.prototype}
-                    onChange={(e) => edit(i, { prototype: e.target.value as OutlineItem['prototype'] })}
+          <div className="outline-rail-divider" />
+
+          <div className="outline-rail-list">
+            {items.length === 0 ? (
+              <div className="outline-rail-empty">
+                <small>还没有页面，可在右侧填简报后让 AI 生成，或点上方 + 手动添加。</small>
+              </div>
+            ) : (
+              items.map((o, i) => {
+                const protoLabel = snapshot.prototypeMeta[o.prototype]?.short || snapshot.prototypeMeta[o.prototype]?.label || o.prototype;
+                const isSelected = activeIndex === i;
+                return (
+                  <div
+                    key={o.id}
+                    className={`outline-row${isSelected ? ' is-selected' : ''}${drag === i ? ' is-dragging' : ''}`}
+                    draggable
+                    onDragStart={() => setDrag(i)}
+                    onDragEnd={() => setDrag(-1)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => move(drag, i)}
+                    onClick={() => setSelected(i)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelected(i);
+                      }
+                    }}
                   >
-                    {Object.values(snapshot.prototypeMeta).map((p) => (
-                      <option value={p.id} key={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="outline-card-tools">
-                    <button className="icon-btn" title="上移" disabled={!i} onClick={() => move(i, i - 1)}>
+                    <span className="outline-row-grip" aria-hidden="true">
+                      <GripVertical />
+                    </span>
+                    <span className="outline-row-num">{String(i + 1).padStart(2, '0')}</span>
+                    <div className="outline-row-copy">
+                      <div className="outline-row-top">
+                        <span className="outline-row-title">{o.title.trim() || '未命名页面'}</span>
+                        <span className="outline-row-proto">{protoLabel}</span>
+                      </div>
+                      {o.coreMessage.trim() && (
+                        <small className="outline-row-sub">{o.coreMessage}</small>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* Right detail pane: Brief editor OR selected page editor */}
+        <div className="outline-detail">
+          <div className="outline-detail-inner">
+            {activeIndex === -1 || !activeItem ? (
+              <>
+                <div className="page-head">
+                  <div className="page-head-copy">
+                    <h1>需求与材料</h1>
+                    <p>明确受众、目标与原始素材，让 AI 生成结构更精准的逐页大纲。</p>
+                  </div>
+                  <div className="page-head-actions">
+                    <button className="accent-btn" disabled={busy} onClick={() => submit('draft')}>
+                      <Sparkles />
+                      <span>{items.length ? '让 AI 重新规划' : '让 AI 梳理大纲'}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="section-card">
+                  <div className="section-card-body is-flat">
+                    <div className="form-grid">
+                      <label className="wide">
+                        <span>文稿名称</span>
+                        <input value={title} placeholder="输入演示文稿标题" onChange={(e) => setTitle(e.target.value)} />
+                      </label>
+                      {Object.entries(labels).map(([key, meta]) => {
+                        const k = key as keyof DeckBrief;
+                        const props = {
+                          value: brief[k] || '',
+                          placeholder: meta.placeholder,
+                          onChange: (e: any) => setBrief({ ...brief, [key]: e.target.value }),
+                        };
+                        return (
+                          <label key={key} className={k === 'materialsSummary' || k === 'coreMessage' ? 'wide' : ''}>
+                            <span>{meta.label}</span>
+                            {k === 'materialsSummary' ? <textarea rows={5} {...props} /> : <input {...props} />}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="page-head">
+                  <div className="page-head-copy">
+                    <div className="outline-detail-kicker">
+                      <span className="page-index">第 {String(activeIndex + 1).padStart(2, '0')} 页 / 共 {items.length} 页</span>
+                      <div className="outline-detail-nav">
+                        <button
+                          className="secondary icon-btn"
+                          title="上一页"
+                          aria-label="上一页"
+                          disabled={activeIndex <= 0}
+                          onClick={() => setSelected(activeIndex - 1)}
+                        >
+                          <ChevronLeft />
+                        </button>
+                        <button
+                          className="secondary icon-btn"
+                          title="下一页"
+                          aria-label="下一页"
+                          disabled={activeIndex >= items.length - 1}
+                          onClick={() => setSelected(activeIndex + 1)}
+                        >
+                          <ChevronRight />
+                        </button>
+                      </div>
+                    </div>
+                    <h1>{activeItem.title.trim() || '未命名页面'}</h1>
+                  </div>
+                  <div className="page-head-actions">
+                    <button
+                      className="secondary icon-btn"
+                      title="上移此页"
+                      aria-label="上移此页"
+                      disabled={activeIndex === 0}
+                      onClick={() => move(activeIndex, activeIndex - 1)}
+                    >
                       <ArrowUp />
                     </button>
-                    <button className="icon-btn" title="下移" disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
+                    <button
+                      className="secondary icon-btn"
+                      title="下移此页"
+                      aria-label="下移此页"
+                      disabled={activeIndex === items.length - 1}
+                      onClick={() => move(activeIndex, activeIndex + 1)}
+                    >
                       <ArrowDown />
                     </button>
-                    <button className="icon-btn danger" title="删除" onClick={() => setItems(items.filter((_, j) => j !== i))}>
+                    <button
+                      className="secondary icon-btn danger"
+                      title="删除此页"
+                      aria-label="删除此页"
+                      onClick={() => removePage(activeIndex)}
+                    >
                       <Trash2 />
                     </button>
                   </div>
                 </div>
-                {(['title', 'coreMessage', 'dataNote'] as const).map((k, j) => (
-                  <input
-                    key={k}
-                    placeholder={['本页标题', '核心结论', '依据或配图安排'][j]}
-                    value={o[k]}
-                    onChange={(e) => edit(i, { [k]: e.target.value })}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
 
-        <div className="actionbar spread">
-          <small className="actionbar-meta">
-            {items.length ? `已规划 ${items.length} 页大纲` : '至少规划 1 页后可确认并进入风格选择'}
-          </small>
-          <div className="row">
-            <button className="secondary" disabled={busy} onClick={() => submit('save')}>
-              保存草稿
-            </button>
-            <button className="primary" disabled={!items.length || busy} onClick={() => submit('approve')}>
-              确认大纲，选择风格
-            </button>
+                <div className="section-card">
+                  <div className="section-card-body is-flat">
+                    <div className="form-grid">
+                      <label className="wide">
+                        <span>页面标题</span>
+                        <input
+                          value={activeItem.title}
+                          placeholder="本页主标题，建议直接表达核心观点"
+                          onChange={(e) => edit(activeIndex, { title: e.target.value })}
+                        />
+                      </label>
+                      <label className="wide">
+                        <span>页面原型</span>
+                        <select
+                          aria-label="页面类型"
+                          value={activeItem.prototype}
+                          onChange={(e) =>
+                            edit(activeIndex, { prototype: e.target.value as OutlineItem['prototype'] })
+                          }
+                        >
+                          {Object.values(snapshot.prototypeMeta).map((p) => (
+                            <option value={p.id} key={p.id}>
+                              {p.label} — {p.description}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="wide">
+                        <span>核心结论</span>
+                        <textarea
+                          rows={3}
+                          value={activeItem.coreMessage}
+                          placeholder="这一页要说清的核心判断或结论"
+                          onChange={(e) => edit(activeIndex, { coreMessage: e.target.value })}
+                        />
+                      </label>
+                      <label className="wide">
+                        <span>依据与配图安排</span>
+                        <textarea
+                          rows={5}
+                          value={activeItem.dataNote}
+                          placeholder="支撑数据、分块要点、图表类型或配图主体要求"
+                          onChange={(e) => edit(activeIndex, { dataNote: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Fixed bottom action bar — never floats over content */}
+      <footer className="outline-footer">
+        <div className="row">
+          <button className="accent-btn" disabled={busy} onClick={() => submit('draft')}>
+            <Sparkles />
+            <span>{items.length ? '让 AI 重新规划' : '让 AI 梳理大纲'}</span>
+          </button>
+          <small className="actionbar-meta">
+            {items.length ? `共 ${items.length} 页大纲 · 可拖拽左侧条目调序` : '至少规划 1 页后可确认并进入风格选择'}
+          </small>
+        </div>
+        <div className="row">
+          <button className="secondary" disabled={busy} onClick={() => submit('save')}>
+            保存草稿
+          </button>
+          <button className="primary" disabled={!items.length || busy} onClick={() => submit('approve')}>
+            确认大纲，选择风格
+          </button>
+        </div>
+      </footer>
     </section>
   );
 }
