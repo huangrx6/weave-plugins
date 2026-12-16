@@ -1,3 +1,4 @@
+import {normalizeSlide,promptSheet,paginate} from './design.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,7 +59,7 @@ function normalizeOutlineItem(item, idx) {
 function hydrateDeckRow(row) {
   if (!row) return null;
   const outline = safeJsonParse(row.outline_json, []);
-  const slides = safeJsonParse(row.slides_json, []);
+  const slides = safeJsonParse(row.slides_json, []).map(normalizeSlide);
   const outlineConfirmed = Boolean(row.outline_confirmed);
   const styleLocked = Boolean(row.style_locked);
   const trialConfirmed = Boolean(row.trial_confirmed);
@@ -67,7 +68,7 @@ function hydrateDeckRow(row) {
   let pendingGate = null;
   if (outline.length > 0 && !outlineConfirmed) {
     pendingGate = 'outline';
-  } else if (!styleLocked) {
+  } else if (outlineConfirmed && !styleLocked) {
     pendingGate = 'style';
   } else if (needsTrialGate && !trialConfirmed && slides.length > 0) {
     pendingGate = 'trial';
@@ -188,13 +189,15 @@ export function openPptStore(dataDirectory) {
     const contentDoc = {
       title: deck.title,
       author: deck.author || '',
-      slides: (deck.slides || []).map(({ prototype, slots, notes }) => ({
+      slides: (deck.slides || []).map(({ id, prototype, slots, notes }) => ({
+        id,
         prototype,
         slots,
         ...(notes ? { notes } : {}),
       })),
     };
     writeAtomic(path.join(dir, 'content.json'), `${JSON.stringify(contentDoc, null, 2)}\n`);
+    if(deck.style)writeAtomic(path.join(dir,'images.md'),promptSheet(deck.slides,deck.style));
     return dir;
   }
 
@@ -266,6 +269,9 @@ export function openPptStore(dataDirectory) {
     const code = nextDeckCode();
     if (sample) {
       const payload = createSampleDeckPayload(recommendedFont);
+      const assets=path.join(deckDir(id),'assets');
+      fs.mkdirSync(assets,{recursive:true});
+      fs.copyFileSync(new URL('./examples/cold-brew.png',import.meta.url),path.join(assets,'cold-brew.png'));
       db.prepare(`
         INSERT INTO decks (
           id, code, title, author, stage, brief_json, outline_json, outline_confirmed,
@@ -338,6 +344,7 @@ export function openPptStore(dataDirectory) {
   function setOutline(deckRef, { title, author, brief, outline, confirmed, byAgent = false }, conversationId) {
     const deck = resolveDeck(deckRef, conversationId);
     if (!deck) throw new Error('当前会话尚未关联演示文稿，请先调用 ppt_create_or_attach 创建或挂载文稿');
+    if(outline && new Set(outline.map(o=>o.id).filter(Boolean)).size!==outline.filter(o=>o.id).length) throw new Error('大纲页面 ID 重复');
     const nextBrief = brief ? { ...(deck.brief || {}), ...brief } : deck.brief;
     const nextOutline = Array.isArray(outline)
       ? outline.map((item, idx) => normalizeOutlineItem(item, idx))
@@ -348,6 +355,7 @@ export function openPptStore(dataDirectory) {
       : (confirmed !== undefined ? Boolean(confirmed) : deck.outlineConfirmed);
     const nextTitle = title ? String(title).trim().slice(0, 120) : deck.title;
     const nextAuthor = author !== undefined ? String(author).trim().slice(0, 80) : deck.author;
+    const changed=JSON.stringify(nextOutline)!==JSON.stringify(deck.outline);
     let nextStage = deck.stage;
     if (nextOutline.length > 0 && !nextConfirmed) {
       nextStage = 'outline';
@@ -359,7 +367,7 @@ export function openPptStore(dataDirectory) {
     db.prepare(`
       UPDATE decks
       SET title = ?, author = ?, brief_json = ?, outline_json = ?, outline_confirmed = ?,
-          stage = ?, revision = revision + 1, updated_at = ?
+          stage = ?, style_locked=?, trial_confirmed=?, qa_json='null',build_meta_json='null', revision = revision + 1, updated_at = ?
       WHERE id = ?
     `).run(
       nextTitle,
@@ -368,6 +376,7 @@ export function openPptStore(dataDirectory) {
       JSON.stringify(nextOutline),
       nextConfirmed ? 1 : 0,
       nextStage,
+      !changed&&deck.styleLocked?1:0,!changed&&deck.trialConfirmed?1:0,
       now,
       deck.id,
     );
@@ -389,6 +398,7 @@ export function openPptStore(dataDirectory) {
       db.prepare(`UPDATE decks SET outline_confirmed = ?, stage = ?, revision = revision + 1, updated_at = ? WHERE id = ?`)
         .run(approved ? 1 : 0, nextStage, now, deck.id);
     } else if (gate === 'style') {
+      if(approved&&deck.outline.length&&!deck.outlineConfirmed)throw new Error('请先确认大纲');
       let chosenStyle = deck.style;
       if (candidateId) {
         const found = deck.styleCandidates.find((c) => c.id === candidateId || c.label === candidateId);
@@ -400,15 +410,17 @@ export function openPptStore(dataDirectory) {
       if (approved && !chosenStyle) {
         chosenStyle = buildDefaultStyle(recommendedFont);
       }
+      const keepTrial=deck.trialConfirmed&&JSON.stringify(chosenStyle)===JSON.stringify(deck.style);
       const nextStage = approved
-        ? (deck.slides.length > 0 ? (deck.trialConfirmed || deck.outline.length <= 6 ? 'full' : 'trial') : 'trial')
+        ? (deck.slides.length > 0 ? (keepTrial || deck.outline.length <= 6 ? 'full' : 'trial') : 'trial')
         : 'style';
       db.prepare(`
         UPDATE decks
-        SET style_json = ?, style_locked = ?, stage = ?, revision = revision + 1, updated_at = ?
+        SET style_json = ?, style_locked = ?, stage = ?,trial_confirmed=?,qa_json='null',build_meta_json='null', revision = revision + 1, updated_at = ?
         WHERE id = ?
-      `).run(JSON.stringify(chosenStyle), approved ? 1 : 0, nextStage, now, deck.id);
+      `).run(JSON.stringify(chosenStyle), approved ? 1 : 0, nextStage,keepTrial?1:0, now, deck.id);
     } else if (gate === 'trial') {
+      if(approved&&(!deck.styleLocked||!deck.outlineConfirmed||deck.slides.length<4||!deck.qa?.passed||deck.qa.deckRevision!==deck.revision))throw new Error('请先完成至少 4 页试做，并通过当前版本的构建检查');
       const nextStage = approved ? 'full' : 'trial';
       db.prepare(`UPDATE decks SET trial_confirmed = ?, stage = ?, revision = revision + 1, updated_at = ? WHERE id = ?`)
         .run(approved ? 1 : 0, nextStage, now, deck.id);
@@ -426,7 +438,7 @@ export function openPptStore(dataDirectory) {
     if (!deck) throw new Error('当前会话尚未关联演示文稿，请先调用 ppt_create_or_attach 创建或挂载文稿');
 
     // Physical gate: agent cannot push styles before outline is confirmed (when an outline exists)
-    if (byAgent && deck.outline.length > 0 && !deck.outlineConfirmed) {
+    if (byAgent && !deck.outlineConfirmed) {
       throw new Error('门禁拦截：大纲尚未经用户确认。请先向用户展示大纲，等待用户在「大纲」页签点击「确认大纲」或在对话中明确确认后再推送风格方案。');
     }
 
@@ -436,7 +448,7 @@ export function openPptStore(dataDirectory) {
         throw new Error('风格候选每次最多提供 3 套方案（禁止 3×3 堆砌）');
       }
       nextCandidates = candidates.map((cand, idx) => {
-        const normalized = normalizeStyle(cand?.style || cand, recommendedFont);
+        const normalized = normalizeStyle({name:cand?.label,...(cand?.style || cand)}, recommendedFont);
         return {
           id: sanitizeSlug(cand?.id || `cand_${idx + 1}`),
           label: String(cand?.label || normalized.name || `方案 ${idx + 1}`).trim().slice(0, 80),
@@ -489,7 +501,7 @@ export function openPptStore(dataDirectory) {
     const now = Date.now();
     db.prepare(`
       UPDATE decks
-      SET style_candidates_json = ?, style_json = ?, style_locked = ?, stage = ?,
+      SET style_candidates_json = ?, style_json = ?, style_locked = ?, stage = ?,trial_confirmed=0,build_meta_json='null',
           qa_json = CASE WHEN ? = 1 THEN 'null' ELSE qa_json END,
           revision = revision + 1, updated_at = ?
       WHERE id = ?
@@ -507,13 +519,16 @@ export function openPptStore(dataDirectory) {
     return updated;
   }
 
-  function upsertSlides(deckRef, { mode = 'replace', slides = [], slideIndex, slide, order, stageHint, byAgent = false }, conversationId) {
+  function upsertSlides(deckRef, { mode = 'replace', expectedRevision, slides = [], slideIndex, slide, order, stageHint, byAgent = false }, conversationId) {
     const deck = resolveDeck(deckRef, conversationId);
     if (!deck) throw new Error('当前会话尚未关联演示文稿，请先调用 ppt_create_or_attach 创建或挂载文稿');
 
+    if(expectedRevision!==undefined&&deck.revision!==expectedRevision)throw new Error('文稿已更新，请重新查看后再保存');
+    if(!Array.isArray(slides))throw new Error('slides 应为页面数组');
+    slides=slides.map(normalizeSlide);
     // Physical gates for agent calls:
     if (byAgent) {
-      if (deck.outline.length > 0 && !deck.outlineConfirmed) {
+      if (!deck.outlineConfirmed && (deck.outline.length > 0 || !deck.styleLocked)) {
         throw new Error('门禁拦截：大纲尚未经用户确认，禁止跳过大纲确认直接生成幻灯片。请停止调用并请用户在「大纲」页签点击「确认大纲」或在对话中确认。');
       }
       if (!deck.styleLocked) {
@@ -521,10 +536,33 @@ export function openPptStore(dataDirectory) {
       }
     }
 
+    if(byAgent) for(const s of slides){
+      if(Object.hasOwn(s.slots,'locked'))delete s.slots.locked;
+      if(s.slots.image&&!/^assets\/[a-z0-9_.-]+$/i.test(s.slots.image))throw new Error('请用 ppt_create_visual 导入文件后传入素材引用');
+    }
     const current = Array.isArray(deck.slides) ? [...deck.slides] : [];
     let nextSlides = current;
 
-    if (mode === 'replace') {
+    if(byAgent&&mode==='replace'&&current.some(s=>s.slots.locked))throw new Error('存在锁定页，请使用 merge 补全未完成页面');
+    if (mode === 'merge') {
+      // Trial pages may be non-contiguous. Keep reviewed slides and fill gaps by outline id.
+      const orderIds=deck.outline.map(o=>o.id);
+      if(!slides.length)throw new Error('merge 需要至少一页');
+      const map=new Map(current.map(s=>[s.id,s]));
+      const seen=new Set();
+      for(const s of slides){
+       if(!s.id){
+         const matches=deck.outline.filter(o=>o.title===s.slots.title);
+         if(matches.length===1)s.id=matches[0].id;
+       }
+       if(seen.has(s.id))throw new Error('本次提交包含重复页面 '+s.id);
+       seen.add(s.id);
+       if(!orderIds.includes(s.id))throw new Error('补全页面须使用大纲 id，收到 '+s.id);
+       if(!map.has(s.id))map.set(s.id,{id:s.id,prototype:s.prototype,slots:s.slots,notes:s.notes});
+      }
+      const rank=s=>orderIds.indexOf(s.id.split('__part_')[0]);
+      nextSlides=[...map.values()].sort((a,b)=>rank(a)-rank(b));
+    } else if (mode === 'replace') {
       if (!Array.isArray(slides) || slides.length === 0) {
         throw new Error('replace 模式必须提供至少 1 页幻灯片');
       }
@@ -562,10 +600,11 @@ export function openPptStore(dataDirectory) {
           throw new Error(`找不到要更新的幻灯片（slideIndex=${patch.slideIndex ?? ''}, id=${patch.id ?? ''}）`);
         }
         const prev = nextSlides[idx];
+        if(byAgent&&prev.slots.locked)throw new Error('该页已锁定，请先由用户解锁');
         const nextProto = patch.prototype || prev.prototype;
         const protoChanged = nextProto !== prev.prototype;
         const baseSlots = protoChanged
-          ? structuredClone(PROTOTYPE_META[nextProto]?.defaultSlots || {})
+          ? {title:prev.slots.title,source:prev.slots.source}
           : { ...(prev.slots || {}) };
         const mergedSlots = patch.replaceSlots
           ? (patch.slots || {})
@@ -584,6 +623,7 @@ export function openPptStore(dataDirectory) {
       if (targetIdx < 0 || targetIdx >= current.length) {
         throw new Error(`无效的删除页码：${slideIndex}`);
       }
+      if(byAgent&&current[targetIdx].slots.locked)throw new Error('无法删除已锁定页');
       nextSlides = current.filter((_, i) => i !== targetIdx);
     } else if (mode === 'reorder') {
       if (!Array.isArray(order) || order.length !== current.length) {
@@ -591,7 +631,7 @@ export function openPptStore(dataDirectory) {
       }
       const byId = new Map(current.map((s) => [s.id, s]));
       const reordered = order.map((id) => byId.get(id)).filter(Boolean);
-      if (reordered.length !== current.length) {
+      if (new Set(order).size!==current.length||reordered.length !== current.length) {
         throw new Error('reorder 列表包含未知或重复的页面 ID');
       }
       nextSlides = reordered;
@@ -599,13 +639,15 @@ export function openPptStore(dataDirectory) {
       throw new Error(`不支持的页面操作模式：${mode}`);
     }
 
+    if(['replace','merge','append'].includes(mode))nextSlides=nextSlides.flatMap(paginate);
     // Physical Gate 3: Trial-first enforcement when outline > 6 slides
-    if (byAgent && deck.outline.length > 6 && !deck.trialConfirmed && nextSlides.length > 6) {
+    if (deck.outline.length > 6 && !deck.trialConfirmed && nextSlides.length > 6 && (nextSlides.length>current.length||byAgent&&mode==='replace')) {
       throw new Error(
         `门禁拦截：当前大纲共 ${deck.outline.length} 页，严禁跳过试做直接生成全量 ${nextSlides.length} 页。请先只试做 4–6 页核心代表页（封面、要点、数据/图表、最难页、结尾），等用户在「幻灯片」页签点击「试做满意，解锁全量」或回复确认后再补全剩余页面。`,
       );
     }
 
+    if(new Set(nextSlides.map(s=>s.id)).size!==nextSlides.length)throw new Error('页面 ID 重复');
     const allErrors = [];
     nextSlides.forEach((entry, idx) => {
       allErrors.push(...validateSlideEntry(entry, idx + 1));
@@ -615,9 +657,7 @@ export function openPptStore(dataDirectory) {
     }
 
     let nextStage = deck.stage;
-    if (stageHint && DECK_STAGES.includes(stageHint)) {
-      nextStage = stageHint;
-    } else if (nextSlides.length > 0) {
+    if (nextSlides.length > 0) {
       const expected = deck.outline.length;
       if (expected > 6 && !deck.trialConfirmed) {
         nextStage = 'trial';
@@ -629,7 +669,7 @@ export function openPptStore(dataDirectory) {
     const now = Date.now();
     db.prepare(`
       UPDATE decks
-      SET slides_json = ?, stage = ?, revision = revision + 1, updated_at = ?
+      SET slides_json = ?, stage = ?, qa_json='null',build_meta_json='null',revision = revision + 1, updated_at = ?
       WHERE id = ?
     `).run(JSON.stringify(nextSlides), nextStage, now, deck.id);
     const updated = getDeck(deck.id);
@@ -640,11 +680,12 @@ export function openPptStore(dataDirectory) {
   function saveBuildAndQa(deckRef, { qa, buildMeta, markReady = false }) {
     const deck = getDeck(deckRef);
     if (!deck) throw new Error(`未找到演示文稿：${deckRef}`);
-    const nextStage = markReady && qa?.passed ? 'ready' : deck.stage;
+    if(qa.deckRevision!==deck.revision)throw new Error('构建期间文稿发生变化，请重新检查');
+    const nextStage = markReady && qa?.passed && !deck.pendingGate && deck.slides.length>=deck.outline.length ? 'ready' : deck.stage;
     const now = Date.now();
     db.prepare(`
       UPDATE decks
-      SET qa_json = ?, build_meta_json = ?, stage = ?, revision = revision + 1, updated_at = ?
+      SET qa_json = ?, build_meta_json = ?, stage = ?, updated_at = ?
       WHERE id = ?
     `).run(
       JSON.stringify(qa || null),
@@ -694,7 +735,7 @@ export function openPptStore(dataDirectory) {
     if (!assetRef) return null;
     const dir = deckDir(deckId);
     const resolved = path.isAbsolute(assetRef) ? assetRef : path.resolve(dir, assetRef);
-    if (!fs.existsSync(resolved)) return null;
+    if (!resolved.startsWith(path.resolve(dir,'assets')+path.sep)||!fs.existsSync(resolved)) return null;
     const stat = fs.statSync(resolved);
     if (!stat.isFile() || stat.size > MAX_ASSET_BYTES) return null;
     const ext = path.extname(resolved).toLowerCase();

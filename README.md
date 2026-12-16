@@ -1,8 +1,11 @@
 <img src="website/assets/weave-mark.svg" width="48" alt="Weave">
 
-# Weave Plugins
+# Weave Plugins · 织序插件
 
-[插件市场](https://huangrx6.github.io/weave-plugins/) · [Weave 桌面端](https://github.com/huangrx6/weave) · [开发手册](https://huangrx6.github.io/weave/plugin-dev.html)
+> **织散为序，延展其器。**
+> *Weave scattered threads into order — extend the workbench with craft.*
+
+[插件市场](https://huangrx6.github.io/weave-plugins/) · [Weave 桌面端](https://github.com/huangrx6/weave) · [Weave Skills](https://huangrx6.github.io/weave-skills/) · [Weave MCPs](https://github.com/huangrx6/weave-mcps) · [开发手册](https://huangrx6.github.io/weave/plugin-dev.html)
 
 这里维护 Weave 的官方插件、安装包和目录。打开桌面端的 **能力中心 → 插件目录**，检查插件说明、来源与权限，再选择安装。旧版客户端可手动添加以下官方源。
 

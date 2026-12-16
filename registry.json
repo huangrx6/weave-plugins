@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-15T18:35:59.787Z",
+  "updatedAt": "2026-12-16T03:40:57.894Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -442,8 +442,8 @@
       "id": "studio.ppt-studio",
       "name": "PPT 工坊",
       "publisher": "Weave",
-      "summary": "在对话旁协作做 PPT：大纲规划、风格锁定、12 原型实时预览与三层质检导出。",
-      "description": "依托 ppt-authoring 规范的演示文稿工作台：全面打通日常对话与临时对话（不内置模型），内置大纲 / 风格 / 幻灯片 / 质检四大视图、7 大官方风格 × 21 套无渐变合规配色、12 列网格与 12 原型毫秒级同构预览、结构化槽位直改、离线 .pptx 构建与三层质检（测量层定量检查、LibreOffice 整页与 2× 四象限渲染、OOXML 校验）。",
+      "summary": "逐页排版、全稿总览、配图提示词与本地 PPTX 导出。",
+      "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -465,18 +465,18 @@
           "dark": "previews/ppt-studio-preview-dark.webp",
           "light": "previews/ppt-studio-preview-light.webp"
         },
-        "alt": "PPT 工坊四视图工作台：左侧 16:9 缩略图轨、中间 12 列网格图表幻灯片、底部悬浮操作栏与右侧风格及槽位抽屉",
+        "alt": "PPT 工坊的单页画布、悬浮工具栏和底部胶片导航",
         "example": "帮我根据这份季度复盘材料做一份 8 页管理层汇报 PPT，先梳理大纲再给 3 套风格方案。"
       },
       "provides": {
         "skills": [
-          "ppt-authoring"
+          "ppt-studio"
         ],
         "skillDetails": [
           {
-            "path": "extension/skills/ppt-authoring",
-            "name": "ppt-authoring",
-            "description": ">-"
+            "path": "extension/skills/ppt-studio",
+            "name": "ppt-studio",
+            "description": "在 Weave「PPT 工坊」中将用户材料整理成可编辑 PowerPoint，或继续编辑当前文稿、准备逐页配图提示词、检查并导出 PPTX。适用于普通对话和临时对话。"
           }
         ],
         "extension": true,
@@ -484,7 +484,7 @@
           "path": "extension",
           "id": "studio.ppt-studio",
           "name": "PPT 工坊",
-          "description": "基于 12 列网格与 12 原型的演示文稿工坊：内置大纲/风格/试做三道人工拍板门禁、SVG 矢量配图与生图提示词管线、4 视图极简工作台、.pptx 离线构建与三层质检。",
+          "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
           "tools": [
             "ppt_get_state",
             "ppt_create_or_attach",
@@ -510,7 +510,7 @@
             },
             {
               "name": "ppt_set_style",
-              "description": "推送最多 3 套风格或配色候选方案到「风格」视图供用户实时对比与人工拍板锁定（不得擅自跳过用户锁定 style.json）。"
+              "description": "大纲确认后通过 style.familyId 推荐不同构图（business、warm-editorial、dark-tech），等待用户选定。"
             },
             {
               "name": "ppt_confirm_gate",
@@ -518,11 +518,11 @@
             },
             {
               "name": "ppt_upsert_slides",
-              "description": "按 12 个标准原型与槽位写入、局部更新、重排或删除幻灯片。受物理门禁保护：大纲未确认或风格未锁定时自动拦截；大纲超 6 页且试做未确认时最多写 6 页。"
+              "description": "按 ppt-studio 页面规范写入。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。"
             },
             {
               "name": "ppt_create_visual",
-              "description": "为指定幻灯片生成高质量配图：支持传入主题配色 SVG 自动转高清 PNG（无生图模型时首选）、导入本地截图路径，或写入生图提示词卡片供用户一键复制上传。"
+              "description": "为封面或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。"
             },
             {
               "name": "ppt_build_and_qa",
@@ -533,7 +533,7 @@
             {
               "id": "studio",
               "title": "PPT 工坊",
-              "description": "大纲确认、风格样例对比与锁定、16:9 幻灯片实时预览与槽位编辑、三层质检与 .pptx 导出。",
+              "description": "大纲确认、风格样例对比与锁定、16:9 幻灯片实时预览与内容编辑、三层质检与 .pptx 导出。",
               "slot": "tool.view",
               "scope": "global"
             },
@@ -558,9 +558,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.1.2",
+          "version": "2.0.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "06117325896c25bc32880907f67182fa37ecb61e640d72d66532d18b88b28463",
+          "sha256": "e35348410e681662f9bb09cc3d3ca9d9842bcaf868bf3cdb8612dc1a5f714729",
           "publishedAt": "2026-12-05T00:00:00.000Z"
         }
       ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pre-flight environment & multimodal vision check for ppt-authoring (pptx-studio).
+"""Pre-flight environment & multimodal vision check for ppt-studio.
 
 1. Generates an 800x300 white PNG containing large text 'VISION-OK-7319' so the
    calling agent can verify multimodal image reading before starting.
@@ -114,8 +114,9 @@ def recommend_font(cjk: dict[str, Any]) -> str:
     samples = [str(s) for s in cjk.get("samples") or [] if str(s) and not str(s).startswith(".")]
     lowered = [s.lower() for s in samples]
     for preferred in (
-        "PingFang SC",
+        # LibreOffice on macOS may substitute a calligraphic face for PingFang.
         "Hiragino Sans GB",
+        "PingFang SC",
         "Microsoft YaHei",
         "Noto Sans CJK SC",
         "Heiti SC",
@@ -128,7 +129,7 @@ def recommend_font(cjk: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Pre-flight vision & environment check for pptx-studio")
+    ap = argparse.ArgumentParser(description="Pre-flight vision & environment check for ppt-studio")
     ap.add_argument("--vision-out", type=Path, default=None, help="Output path for 800x300 VISION-OK-7319 PNG")
     ap.add_argument("--json", action="store_true", help="Print JSON diagnostics")
     args = ap.parse_args(argv)

@@ -407,6 +407,8 @@ def measure_pptx(pptx_path: Path) -> dict[str, Any]:
                 issues.append(_issue(s_idx, b.name, (b.x, b.y, b.w, b.h), "out-of-bounds",
                                      f"Shape extends outside slide canvas ({slide_w:.2f}x{slide_h:.2f} in)"))
                 continue
+            if b.name.startswith("photo-"):
+                continue  # Edge-aligned photography may bleed to canvas, never beyond it.
             min_bottom = FOOTER_BOTTOM_MIN_IN if b.is_footer else EDGE_MARGIN_IN
             if b.x < EDGE_MARGIN_IN - 0.02:
                 issues.append(_issue(s_idx, b.name, (b.x, b.y, b.w, b.h), "out-of-bounds",

@@ -1,5 +1,6 @@
+import {contentErrors,normalizeSlide} from './design.mjs';
 /**
- * Official ppt-authoring (pptx-studio) presets, 12-prototype contracts,
+ * Official PPT Studio presets, 12-prototype contracts,
  * strict style.json / content.json validators, and curated sample deck.
  */
 
@@ -35,8 +36,8 @@ export const PROTOTYPE_META = Object.freeze({
     description: '主标题、副标题、眉标与元信息，右侧配主视觉图或几何母题',
     defaultSlots: {
       eyebrow: 'FY2026 专题汇报',
-      title: '演示文稿主标题',
-      subtitle: '一句话概括本场核心观点与收益',
+      title: '季度经营回顾',
+      subtitle: '业务表现与下季度计划',
       meta: '汇报团队 · 20 分钟',
     },
   },
@@ -502,6 +503,7 @@ export function sanitizeHex6(raw, fallback = '1F2937') {
   return cleaned.toUpperCase();
 }
 
+/** @param {string|null} [paletteId] */
 export function buildDefaultStyle(recommendedFont = 'PingFang SC', familyId = 'business', paletteId = null) {
   const family = STYLE_FAMILIES.find((item) => item.id === familyId) || STYLE_FAMILIES[0];
   const palette = (paletteId && family.palettes.find((item) => item.id === paletteId)) || family.palettes[0];
@@ -524,12 +526,14 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
   const baseFont = String(raw?.fonts?.title || raw?.fonts?.zh || recommendedFont || 'PingFang SC').trim() || 'PingFang SC';
   const bodyFont = String(raw?.fonts?.body || raw?.fonts?.zh || baseFont).trim() || baseFont;
   const latinFont = String(raw?.fonts?.latin || 'Calibri').trim() || 'Calibri';
-  const colorsIn = raw?.colors || {};
+  const family=STYLE_FAMILIES.find(f=>f.id===raw?.familyId);
+  const palette=family?.palettes.find(p=>p.id===raw?.paletteId)||family?.palettes[0];
+  const colorsIn = {...palette?.colors,...raw?.colors};
   const gridIn = raw?.grid || {};
   const rulesIn = raw?.rules || {};
 
   return {
-    name: String(raw?.name || '商务稳重 · 默认方案').trim().slice(0, 80),
+    name: String(raw?.name || family?.name || '商务稳重 · 默认方案').trim().slice(0, 80),
     familyId: typeof raw?.familyId === 'string' ? raw.familyId : undefined,
     paletteId: typeof raw?.paletteId === 'string' ? raw.paletteId : undefined,
     size: {
@@ -589,7 +593,7 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
 }
 
 /**
- * Strictly validates a slide entry against ppt-authoring hard rules.
+ * Strictly validates a slide entry against ppt-studio hard rules.
  * Never silently truncates overflowing items—returns actionable Chinese errors.
  */
 export function validateSlideEntry(entry, pageNum) {
@@ -597,6 +601,7 @@ export function validateSlideEntry(entry, pageNum) {
   if (!entry || typeof entry !== 'object') {
     return [`第 ${pageNum} 页结构无效`];
   }
+  entry=normalizeSlide(entry);
   const proto = String(entry.prototype || '');
   if (!PROTOTYPE_LIST.includes(proto)) {
     return [`第 ${pageNum} 页原型「${proto}」不支持，可选：${PROTOTYPE_LIST.join(', ')}`];
@@ -655,144 +660,22 @@ export function validateSlideEntry(entry, pageNum) {
       errors.push(`第 ${pageNum} 页（closing）下一步行动超过 6 条，请精简`);
     }
   }
-  return errors;
+  return [...errors,...contentErrors(entry,pageNum)];
 }
 
 export function createSampleDeckPayload(recommendedFont = 'PingFang SC') {
-  const family = STYLE_FAMILIES[0];
-  const candidates = family.palettes.map((palette) => ({
-    id: palette.id,
-    label: `${family.name} · ${palette.label}`,
-    tagline: family.tagline,
-    style: buildDefaultStyle(recommendedFont, family.id, palette.id),
-  }));
-  const lockedStyle = candidates[0].style;
-
-  const brief = {
-    purpose: '季度经营复盘与下季度增长决策评审',
-    audience: '管理层与各业务线负责人（熟悉核心指标）',
-    occasion: '现场评审（少字高密度结论）',
-    durationOrPages: '6 页（约 12 分钟）',
-    coreMessage: '收入保持稳健增长，但下季度需将预算收敛到复购与两条高转化渠道',
-    materialsSummary: '经营分析会纪要 + FY2026 经营快报',
-  };
-
-  const outline = [
-    { id: 'o1', title: '把增长做成可复制的系统', coreMessage: '开场明确本场评审目标与结论方向', prototype: 'cover', dataNote: '内部评审版' },
-    { id: 'o2', title: '核心经营指标达成总览', coreMessage: '收入与留存稳健，新客成本成主要压力点', prototype: 'stats', dataNote: '财务与运营看板' },
-    { id: 'o3', title: '三件必须先讲清楚的结构变化', coreMessage: '老客复购托底，增长引擎需主动换挡', prototype: 'points', dataNote: '经营分析会纪要' },
-    { id: 'o4', title: '各季度收入结构趋势（亿元）', coreMessage: '订阅收入占比升至 74%，成为核心压舱石', prototype: 'chart', dataNote: 'FY2026 经营快报' },
-    { id: 'o5', title: '下季度两条策略路径对比', coreMessage: '收敛高转化路径显著优于广撒网获客', prototype: 'compare', dataNote: '增长实验评估' },
-    { id: 'o6', title: '下季度行动清单与确认事项', coreMessage: '锁定责任人与两周后的灰度复盘节点', prototype: 'closing', dataNote: '评审决议' },
-  ];
-
-  const slides = [
-    {
-      id: 's1',
-      prototype: 'cover',
-      slots: {
-        eyebrow: 'FY2026 Q4 经营评审',
-        title: '把增长做成可复制的系统',
-        subtitle: '核心指标复盘、结构卡点与下季度聚焦动作',
-        meta: '经营分析团队 · 现场评审 12 分钟',
-      },
-      notes: '开场先抛核心结论：盘子稳健，但下季度必须收敛战线。',
-    },
-    {
-      id: 's2',
-      prototype: 'stats',
-      slots: {
-        title: '核心经营指标达成总览',
-        source: '财务与运营看板',
-        metrics: [
-          { icon: 'fa/FaChartLine', value: '+18.4%', label: '年度营收同比', detail: '连续四个季度保持双位数增长' },
-          { icon: 'fa/FaUsers', value: '88.5%', label: '老客净留存', detail: '复购贡献占全年增量 64%' },
-          { icon: 'fa/FaClock', value: '14 天', label: '成交平均周期', detail: '较上季度缩短 3.5 天' },
-        ],
-      },
-      notes: '强调老客留存是基本盘，下一步要把增长效率拉齐。',
-    },
-    {
-      id: 's3',
-      prototype: 'points',
-      slots: {
-        title: '三件必须先讲清楚的结构变化',
-        source: '经营分析会纪要',
-        items: [
-          { icon: 'fa/FaChartLine', heading: '增长仍在但结构分化', body: '整体营收同比 +18.4%，但新客获取效率连续两季走弱。' },
-          { icon: 'fa/FaUsers', heading: '老客复购成为主引擎', body: '高价值客户增购率提升至 31%，产品粘性已得到验证。' },
-          { icon: 'fa/FaFlag', heading: '下季只攻两条主路径', body: '停止低效渠道铺量，把预算集中至转化率最高的两条链路。' },
-        ],
-      },
-    },
-    {
-      id: 's4',
-      prototype: 'chart',
-      slots: {
-        title: '各季度收入结构趋势（亿元）',
-        chartType: 'col',
-        stacked: false,
-        categories: ['Q1', 'Q2', 'Q3', 'Q4'],
-        series: [
-          { name: '订阅收入', values: [3.2, 3.8, 4.5, 5.4] },
-          { name: '专业服务', values: [1.4, 1.5, 1.6, 1.9] },
-        ],
-        takeawayTitle: '关键洞察',
-        takeaways: [
-          '订阅收入全年增长 68%，占总营收比重升至 74%',
-          'Q4 企业级大单集中验收，拉动单季创新高',
-          '服务团队交付标准化，带动二次增购加速',
-        ],
-        source: 'FY2026 经营快报',
-      },
-    },
-    {
-      id: 's5',
-      prototype: 'compare',
-      slots: {
-        title: '下季度两种预算投放路径对比',
-        source: '增长实验评估',
-        columns: [
-          {
-            tag: '惯性路径',
-            heading: '全渠道均衡投放',
-            highlight: false,
-            points: ['维持 7 条渠道现有预算配比', '获客成本预计继续上升 12%', '团队精力分散难以形成单点突破'],
-          },
-          {
-            tag: '推荐路径',
-            heading: '聚焦两条高转化主链路',
-            highlight: true,
-            points: ['70% 预算集中至老客转介与行业标杆', '预计单客获取成本下降 22%', '配套上线首日 90 秒激活引导'],
-          },
-        ],
-      },
-    },
-    {
-      id: 's6',
-      prototype: 'closing',
-      slots: {
-        title: '下季度聚焦执行，两周后看数',
-        subtitle: '如本次评审达成一致，下周一即启动预算收敛与灰度实验',
-        contact: '经营分析团队 · 内部评审稿',
-        nextSteps: [
-          '本周五前锁定两条核心渠道预算配比',
-          '下周三上线新版首日引导流程灰度',
-          '两周后对齐首轮转化与留存复盘数据',
-        ],
-      },
-    },
-  ];
-
-  return {
-    title: '季度业务增长复盘（示例）',
-    author: '经营分析团队',
-    brief,
-    outline,
-    styleCandidates: candidates,
-    style: lockedStyle,
-    styleLocked: true,
-    slides,
-    stage: 'full',
-  };
+ const style=buildDefaultStyle(recommendedFont,'warm-editorial');
+ Object.assign(style,{name:'昼野 · 品牌画册',paletteId:'daylight'});
+ Object.assign(style.colors,{bg:'FFF8E9',surface:'FFF8E9',primary:'241D19',secondary:'E55022',accent:'C03912',text:'241D19',muted:'674C40',border:'D9CCBD'});
+ const pages=[
+ ['cover',{title:'昼野冷萃',eyebrow:'YÉ.　/　SUMMER',subtitle:'夏季新品提案',meta:'品牌企划组　·　示例文稿',variant:'plain'}],
+ ['statement',{title:'午后的咖啡',statement:'午餐后是购买高峰',supporting:'街角店的午间订单集中在 12 点至 14 点。',source:'模拟试销台账'}],
+ ['split',{title:'轻装出发。',heading:'一罐 250 mL 的随行冷萃',body:'',eyebrow:'YÉ.　/　COLD BREW',source:'产品系列',imageSide:'right',image:'assets/cold-brew.png',visuals:[{id:'hero',subject:'奶油白色冷萃咖啡铝罐，橙红色日落图案，银色瓶口',subjectEn:'Cream coffee can with a bright tangerine sunset motif and a silver top',focus:'略向右倾斜，瓶口与罐底完整'}]}],
+ ['stats',{title:'办公区门店每天多卖 15 罐',metrics:[{value:'36',label:'办公区单店日均销量（罐）'},{value:'21',label:'社区单店日均销量（罐）'},{value:'+15',label:'单店日均差值（罐）'}],source:'模拟试销台账，两组门店均试销 7 天'}],
+ ['process',{title:'下一轮试销怎么做',steps:[{heading:'选店',detail:'确定门店名单，保留一组作对照。'},{heading:'试销',detail:'按门店记录每日销量和售罄时间。'},{heading:'复盘',detail:'比较闭店余量，确认是否扩大铺货。'}]}],
+ ['closing',{title:'午后见。',subtitle:'昼野冷萃　·　夏季新品提案',contact:'品牌企划组'}]
+ ];
+ const slides=pages.map(([prototype,slots],i)=>({id:'p0'+(i+1),prototype,slots}));
+ const outline=slides.map(({id,prototype,slots})=>({id,prototype,title:slots.title,coreMessage:slots.statement||slots.subtitle||slots.heading||slots.title,dataNote:slots.source||''}));
+ return {title:'昼野冷萃 · 新品提案',author:'品牌企划组',brief:{purpose:'夏季新品提案',audience:'产品团队',durationOrPages:'6 页',materialsSummary:'虚构的冷萃咖啡试销数据，仅作示例。'},slides,outline,style,styleCandidates:[{id:'daylight',label:style.name,tagline:'编辑示例',style}],styleLocked:true,stage:'full'};
 }

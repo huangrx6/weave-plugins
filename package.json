@@ -36,6 +36,7 @@
     "@tiptap/starter-kit": "^3.35.1",
     "@univerjs/preset-sheets-core": "^1.6.3",
     "@univerjs/presets": "^1.6.3",
+    "mermaid": "11.17.2",
     "pdf-lib": "^1.17.1",
     "react-zoom-pan-pinch": "^4.4.0"
   }

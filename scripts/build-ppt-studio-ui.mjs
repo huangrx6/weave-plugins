@@ -33,7 +33,6 @@ const reactPluginEntry = pathToFileURL(depRequire.resolve('@vitejs/plugin-react'
 async function bundlePptxGen() {
   const candidates = [
     path.join(ROOT, 'node_modules/pptxgenjs/dist/pptxgen.cjs.js'),
-    path.resolve(ROOT, '../agent-skills/skills/ppt-authoring/node_modules/pptxgenjs/dist/pptxgen.cjs.js'),
   ];
   const entry = candidates.find((p) => fs.existsSync(p));
   if (!entry) {
@@ -47,7 +46,15 @@ async function bundlePptxGen() {
   const esbuild = viteRequire('esbuild');
   fs.mkdirSync(path.dirname(VENDOR_OUT), { recursive: true });
   await esbuild.build({
-    entryPoints: [entry],
+    // Match PptxGenJS text/image shape ids. Its table id uses the slide number
+    // and collides with other shapes on early slides, which breaks OOXML.
+    stdin: {
+      contents: fs.readFileSync(entry, 'utf8').replace(
+        'intTableNum * slide._slideNum + 1', 'idx + 2',
+      ),
+      resolveDir: path.dirname(entry),
+      sourcefile: path.basename(entry),
+    },
     bundle: true,
     platform: 'node',
     format: 'cjs',
@@ -80,6 +87,7 @@ function resolveSiblingDeps() {
         return null;
       }
       try {
+        if(source==='lucide-react')return depRequire.resolve('lucide-react/dist/esm/lucide-react.js');
         return depRequire.resolve(source);
       } catch {
         return null;
