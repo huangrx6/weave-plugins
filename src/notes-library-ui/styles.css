@@ -1282,15 +1282,41 @@ kbd {
 .notes-welcome h1 { margin: 2px 0 0; font-size: var(--text-title); font-weight: var(--weight-semibold); letter-spacing: -.015em; }
 .notes-welcome p { max-width: 310px; margin: 0 0 4px; color: var(--muted); font-size: var(--text-description); }
 .welcome-mark { width: 48px; height: 48px; border-radius: 12px; }
-.library-start-mark {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: color-mix(in srgb, var(--text) 3.5%, transparent);
+.library-setup {
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  gap: clamp(32px, 5vw, 56px);
+  height: 100%;
+  padding: 24px;
+  overflow: auto;
+}
+.library-setup img {
+  width: clamp(132px, 19vw, 184px);
+  filter: drop-shadow(0 10px 10px rgb(0 0 0 / 16%));
+}
+.library-setup > div { width: min(100%, 260px); }
+.library-setup h1 {
+  margin: 0;
+  font: var(--weight-semibold) var(--text-display)/var(--leading-tight) var(--font);
+}
+.library-setup p {
+  margin: 10px 0 0;
   color: var(--muted);
+  font-size: var(--text-body);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.library-setup .dialog-error { color: var(--error); }
+.library-setup .primary {
+  margin-top: 22px;
+  gap: 12px;
+  border-radius: 8px;
+  padding-inline: 16px;
+}
+@media (max-width: 520px) {
+  .library-setup { flex-direction: column; gap: 20px; text-align: center; }
+  .library-setup img { width: min(112px, 36vw, 26vh); flex: none; }
 }
 .note-attachment img { max-height: 75vh; object-fit: contain; border-radius: 8px; }
 

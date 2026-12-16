@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
-  Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
+  ArrowRight, Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
   FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
   Search, Settings2, Sparkles, SquarePlus, Trash2, X,
 } from 'lucide-react';
 import libraryIcon from '../../packages/notes-library/assets/icon.png';
+import journals from './journals.webp';
 import {
   askAboutNote, fileManagerName, label, message, notePath, noteStem, request, retry, useBridge,
   type Entry, type Library, type Note, type Save, type Search as SearchResult, type Section, type Tree,
@@ -78,13 +79,17 @@ export function NotesApp() {
     <button className="secondary" type="button" onClick={retry}><RefreshCw size="calc(var(--icon-sm) + 1px)" />重试</button>
   </div>;
   else if (state.loading && !state.data) surface = <div className="notes-welcome" role="status">正在打开知识库…</div>;
-  else if (!state.data?.library) surface = <div className="notes-welcome">
-    <span className="library-start-mark" aria-hidden="true"><FolderOpen size="calc(var(--icon-lg) + 2px)" strokeWidth={1.55} /></span>
-    <h1>选择你的笔记目录</h1>
-    <p>在一个地方阅读、编辑和整理已有的 Markdown 与 HTML 笔记。</p>
-    <button className="primary" type="button" disabled={busy} onClick={() => void choose()}><FolderOpen size="var(--icon-md)" />选择目录</button>
-    {error && <p className="dialog-error" role="alert">{error}</p>}
-  </div>;
+  else if (!state.data?.library) surface = <main className="library-setup">
+    <img src={journals} alt="" draggable={false} />
+    <div>
+      <h1>打开本地笔记</h1>
+      <p>直接读写文件夹里的 Markdown 和 HTML 笔记，无需导入。</p>
+      <button className="primary" type="button" disabled={busy} onClick={choose}>
+        {busy ? '正在选择…' : '选择文件夹'} <ArrowRight size="var(--icon-md)" aria-hidden="true" />
+      </button>
+      {error && <p className="dialog-error" role="alert">{error}</p>}
+    </div>
+  </main>;
   else surface = <NotesWorkspace key={state.data.library.id} library={state.data.library} sections={state.data.sections}
     revision={state.data.revision} choosing={busy} choose={choose} rootError={error}
     appearance={appearance} changeAppearance={changeAppearance} scheme={palette.scheme} themeKey={themeKey}
