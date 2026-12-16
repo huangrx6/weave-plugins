@@ -65,7 +65,7 @@
       "summary": "预览十种模板，在画布直接改字、移动元素，对比 AI 修改前后的页面。",
       "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
       "keywords": ["PPT", "幻灯片", "演示文稿", "路演", "汇报", "pptx", "slides", "presentation"],
-      "publishedAt": "2026-12-16T21:08:22.134Z",
+      "publishedAt": "2026-12-16T21:17:19.205Z",
       "media": {
         "cover": {
           "dark": "previews/ppt-studio-cover-dark.webp",

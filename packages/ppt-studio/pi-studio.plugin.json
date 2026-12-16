@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.ppt-studio",
   "name": "PPT 工坊",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "publisher": "Weave",
   "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
   "category": "productivity",

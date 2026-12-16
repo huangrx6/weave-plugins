@@ -548,3 +548,24 @@ test('lecture timing separates missing notes, partial trials and full-deck overr
   deck.slides[1].notes = '用时 300 秒';
   assert.equal(trainingTiming(deck).differenceSeconds, 0);
 });
+
+test('enterprise uses a single row for five short stages and a whole denominator for count fractions', () => {
+  const theme = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  const flow = compileSlide({
+    prototype: 'process',
+    slots: { title: '订单处理', steps: ['接单', '核对', '备货', '出库', '签收'] },
+  }, theme);
+  const arrows = flow.elements.filter(e => e.kind === 'chevron');
+  assert.equal(arrows.length, 5);
+  assert.equal(new Set(arrows.map(a => a.options.y)).size, 1);
+  const bars = (a,b) => compileSlide({
+    prototype: 'stats', slots: { title: '抽样', metrics: [
+      { value: a, label: '一组' }, { value: b, label: '二组' },
+    ] },
+  }, theme).elements.filter(e => e.options.h === 0.3).map(e => e.options.w);
+  const [filled, blank] = bars('8 / 20', '3 / 20');
+  assert.ok(Math.abs(filled / (filled + blank) - 0.4) < 1e-9);
+  assert.deepEqual(bars('1/0', '2/0'), []);
+  assert.deepEqual(bars('12/16', '12/17'), []);
+  assert.deepEqual(bars('1/3', '4/3'), []);
+});

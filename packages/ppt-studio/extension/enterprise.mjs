@@ -50,10 +50,29 @@ function number(ctx, i, x, y, key = index(i)) {
   });
 }
 
+// Fractions describe shares of the whole, not of the largest numerator.
+// Keep a common denominator, reject dates, intervals and mixed representations.
+function shares(items) {
+  const pairs = items.map((m) =>
+    String(m.value)
+      .trim()
+      .match(/^(\d+)\s*[/／]\s*(\d+)$/u),
+  );
+  const base = Number(pairs[0]?.[2]);
+  if (
+    !Number.isSafeInteger(base) ||
+    base <= 0 ||
+    pairs.some((p) => !p || Number(p[2]) !== base || Number(p[1]) > base)
+  )
+    return [];
+  return pairs.map((p) => Number(p[1]) / base);
+}
+
 function facts(ctx) {
   const { s, M, L, C, text, shape, rule, units } = ctx;
   const ms = s.metrics;
-  const ratios = barLengths(ms);
+  const fractions = shares(ms);
+  const ratios = fractions.length ? fractions : barLengths(ms);
   // Equal treatment for a pair. Unequal units never share a scale.
   const pitch = (span + gap) / ms.length;
   ms.forEach((m, i) => {
@@ -61,8 +80,9 @@ function facts(ctx) {
     const ink = m.highlight || (!ms.some((v) => v.highlight) && i === ms.length - 1) ? C.primary : C.text;
     const pair = ms.length === 2;
     shape('field-' + i, M, y, L, pitch - gap, i % 2 ? C.surface : ctx.blendHex(C.surface, C.bg, 0.52));
-    const offset = L * 0.245;
+    const offset = L * (units(m.label) > 6 && ms.every((v) => v.label === m.label) ? 0.32 : 0.245);
     text('item-label-' + i, m.label, M + 0.26, y + 0.12, offset - 0.54, pitch - 0.56, pair ? 27 : 21, {
+      lines: units(m.label) <= 9 ? 1 : 2,
       bold: true,
     });
     const width = L - offset - 2.94;
@@ -126,14 +146,17 @@ function points(ctx) {
 
 function flow(ctx) {
   const { s, M, L, C, text, shape, onColor, blendHex } = ctx;
-  const cols = s.steps.length > 4 ? Math.ceil(s.steps.length / 2) : s.steps.length;
+  // A fifth phase should finish the same left-to-right sequence.
+  const single =
+    s.steps.length === 5 && s.steps.every((v) => ctx.units(v.heading) <= 9 && ctx.units(v.step || '') <= 5);
+  const cols = single ? 5 : s.steps.length > 4 ? 3 : s.steps.length;
   const w = (L + gap) / cols - gap;
   const compact = s.steps.length > cols;
   const h = compact ? (span - gap) / 2 : span;
   s.steps.forEach((v, i) => {
     const x = M + (i % cols) * (w + gap),
       y = start + Math.floor(i / cols) * (h + gap);
-    const band = compact ? 0.58 : 0.94;
+    const band = compact ? 0.58 : single ? 0.76 : 0.94;
     const fill = blendHex(C.primary, C.text, 0.36 * (1 - i / (s.steps.length - 1)));
     shape('arrow-' + i + '-badge', x, y, w, band, fill, 'chevron');
     text(
@@ -151,20 +174,20 @@ function flow(ctx) {
       'step-head-' + i,
       v.heading,
       x + 0.18,
-      y + band + (compact ? 0.31 : 0.53),
+      y + band + (compact ? 0.31 : single ? 0.4 : 0.53),
       w - 0.36,
-      compact ? 0.43 : 1.02,
-      compact ? 18 : 23,
+      compact ? 0.43 : single ? 0.85 : 1.02,
+      compact ? 18 : single ? 20 : 23,
       { bold: true, lines: compact ? 1 : 2, align: compact ? 'left' : 'center' },
     );
     text(
       'step-detail-' + i,
       v.detail,
       x + 0.18,
-      y + band + (compact ? 0.79 : 1.78),
+      y + band + (compact ? 0.79 : single ? 1.44 : 1.78),
       w - 0.36,
-      compact ? 0.68 : 1.53,
-      compact ? 15 : 18,
+      compact ? 0.68 : single ? 2.12 : 1.53,
+      compact ? 15 : single ? 16 : 18,
       { color: C.muted, valign: 'top' },
     );
   });
