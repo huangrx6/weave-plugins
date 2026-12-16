@@ -141,23 +141,33 @@ export function VisualEditor({
   }
   return (
     <>
-      <div className="row">
-        <button aria-pressed={!en} onClick={() => setEn(false)}>
-          中文
-        </button>
-        <button aria-pressed={en} onClick={() => setEn(true)}>
-          English
-        </button>
+      <div className="row spread">
+        <span className="inspector-section-label">提示词语言</span>
+        <div className="modes">
+          <button aria-pressed={!en} onClick={() => setEn(false)}>
+            中文
+          </button>
+          <button aria-pressed={en} onClick={() => setEn(true)}>
+            English
+          </button>
+        </div>
       </div>
-      {plans[index].length === 0 && <p>本页不需要配图。可从下方清单选择封面或图文页。</p>}
+      {plans[index].length === 0 && (
+        <div className="inspector-empty-note">
+          <p>本页不需要配图，可从下方全稿清单直接跳转到封面或图文页。</p>
+        </div>
+      )}
       {plans[index].map((p, j) => (
         <div key={p.id} className="group-item">
-          <b>
-            {p.file} · {p.ratio}
-          </b>
-          <small>
-            {p.pixels} · {p.disabled ? '当前无图' : p.path ? '已导入' : '待导入'}
-          </small>
+          <div className="row spread group-item-head">
+            <b>
+              {p.file} · {p.ratio}
+            </b>
+            <span className={`qa-badge ${p.disabled ? '' : p.path ? 'is-ok' : 'is-warn'}`}>
+              {p.disabled ? '当前无图' : p.path ? '已导入' : '待导入'}
+            </span>
+          </div>
+          <small>建议尺寸 {p.pixels}</small>
           {field(
             j,
             en ? 'subjectEn' : 'subject',
@@ -166,31 +176,34 @@ export function VisualEditor({
           )}
           <details>
             <summary>画面细节与光影</summary>
-            {!en && (
-              <>
-                {field(j, 'focus', '视觉焦点', '例如，杯口的细小水珠')}
-                {field(j, 'scene', '环境与背景', '例如，窗外虚化的写字楼')}
-              </>
-            )}
-            {field(j, en ? 'detailsEn' : 'details', en ? '英文画面细节' : '材质与动作')}
-            {field(j, en ? 'cameraEn' : 'camera', en ? '英文镜头描述' : '镜头与视角')}
-            {field(j, en ? 'lightingEn' : 'lighting', en ? '英文光影描述' : '补充光影要求')}
+            <div className="accordion-body">
+              {!en && (
+                <>
+                  {field(j, 'focus', '视觉焦点', '例如，杯口的细小水珠')}
+                  {field(j, 'scene', '环境与背景', '例如，窗外虚化的写字楼')}
+                </>
+              )}
+              {field(j, en ? 'detailsEn' : 'details', en ? '英文画面细节' : '材质与动作')}
+              {field(j, en ? 'cameraEn' : 'camera', en ? '英文镜头描述' : '镜头与视角')}
+              {field(j, en ? 'lightingEn' : 'lighting', en ? '英文光影描述' : '补充光影要求')}
+            </div>
           </details>
           <textarea
             readOnly
-            rows={7}
+            rows={6}
             aria-label="配图提示词"
             value={en ? p.english : p.prompt}
             onFocus={(e) => e.target.select()}
           />
           <div className="row">
-            <button onClick={() => copy(en ? p.english : p.prompt)}>
+            <button className="secondary" onClick={() => copy(en ? p.english : p.prompt)}>
               <Copy />
-              复制
+              复制提示词
             </button>
             {!locked && picker(j)}
             {!locked && p.path && (
               <button
+                className="secondary danger"
                 onClick={() => {
                   const vs = visualsOf(index);
                   delete vs[j].image;
@@ -220,41 +233,59 @@ export function VisualEditor({
       ))}
       {!locked && plans[index].length > 0 && (
         <div className="row">
-          <button onClick={() => change({ variant: slots.variant === 'plain' ? 'auto' : 'plain' })}>
+          <button className="secondary" onClick={() => change({ variant: slots.variant === 'plain' ? 'auto' : 'plain' })}>
             {slots.variant === 'plain' ? '恢复图框' : '切换无图版'}
           </button>
           {plans[index].length === 1 ? (
             <button
+              className="secondary"
               onClick={() =>
                 change({ visuals: [...visualsOf(index), { id: 'image-2', subject: slots.title }] })
               }
             >
               <Plus />
-              第二张图
+              添加第二图框
             </button>
           ) : (
-            <button onClick={() => change({ visuals: visualsOf(index).slice(0, 1) })}>移除第二图框</button>
+            <button className="secondary" onClick={() => change({ visuals: visualsOf(index).slice(0, 1) })}>
+              移除第二图框
+            </button>
           )}
         </div>
       )}
-      <b>全稿配图 · {all.filter((p) => !p.disabled).length} 张</b>
-      <div className="row">
-        {all.map((p) => (
-          <button key={p.file} onClick={() => go(plans.findIndex((ps) => ps.includes(p)))}>
-            {p.file} · {p.disabled ? '无图' : p.path ? '已导入' : '待补'}
+      <div className="group-item">
+        <div className="row spread group-item-head">
+          <b>全稿配图清单</b>
+          <small>{all.filter((p) => !p.disabled).length} 张</small>
+        </div>
+        <div className="visual-chip-list">
+          {all.map((p) => {
+            const targetIdx = plans.findIndex((ps) => ps.includes(p));
+            const statusClass = p.disabled ? '' : p.path ? 'is-ok' : 'is-warn';
+            return (
+              <button
+                key={p.file}
+                className={`secondary visual-chip ${targetIdx === index ? 'is-active' : ''}`}
+                onClick={() => go(targetIdx)}
+              >
+                <span className={`tool-dot ${statusClass}`} />
+                <span>{p.file}</span>
+                <small>{p.disabled ? '无图' : p.path ? '已导入' : '待补'}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="row">
+          <button className="secondary" disabled={!sheet} onClick={() => copy(sheet)}>
+            <Copy />
+            复制全部
           </button>
-        ))}
-      </div>
-      <div className="row">
-        <button disabled={!sheet} onClick={() => copy(sheet)}>
-          <Copy />
-          全部复制
-        </button>
-        <button disabled={!sheet} onClick={() => download(sheet, deck.code + '-images.md')}>
-          <Download />
-          清单
-        </button>
-        {picker()}
+          <button className="secondary" disabled={!sheet} onClick={() => download(sheet, deck.code + '-images.md')}>
+            <Download />
+            导出清单
+          </button>
+          {picker()}
+        </div>
       </div>
       {copyText && (
         <textarea readOnly aria-label="手动复制" onFocus={(e) => e.target.select()} value={copyText} />
@@ -326,7 +357,7 @@ function Crop({
       report(e);
     }
   }
-  if (!src) return <button onClick={load}>裁切与焦点</button>;
+  if (!src) return <button className="secondary" onClick={load}>裁切与焦点</button>;
   return (
     <>
       <canvas className="crop-preview" ref={canvas} />
@@ -350,7 +381,7 @@ function Crop({
         <input type="range" value={y} onChange={(e) => vertical(+e.target.value)} />
       </label>
       <div className="row">
-        <button onClick={() => set(null)}>取消</button>
+        <button className="secondary" onClick={() => set(null)}>取消</button>
         <button className="primary" onClick={commit}>
           应用裁切
         </button>

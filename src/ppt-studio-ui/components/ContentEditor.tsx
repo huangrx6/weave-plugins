@@ -69,20 +69,25 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
       const list = value || [];
       return (
         <div key={k} className="group">
-          <div className="row spread">
+          <div className="row spread group-head">
             <b>{name}</b>
-            <button onClick={() => update([...list, {}])}>
+            <button className="secondary" onClick={() => update([...list, {}])}>
               <Plus />
               添加
             </button>
           </div>
           {list.map((item: any, i: number) => (
             <div className="group-item" key={i}>
-              <div className="row spread">
-                <small>
+              <div className="row spread group-item-head">
+                <span className="group-item-badge">
                   {name} {i + 1}
-                </small>
-                <button title="移除" onClick={() => update(list.filter((_: unknown, j: number) => j !== i))}>
+                </span>
+                <button
+                  className="icon-btn danger"
+                  title="移除"
+                  aria-label="移除"
+                  onClick={() => update(list.filter((_: unknown, j: number) => j !== i))}
+                >
                   <Trash2 />
                 </button>
               </div>

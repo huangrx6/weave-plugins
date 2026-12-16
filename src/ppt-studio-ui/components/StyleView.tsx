@@ -177,6 +177,11 @@ export function StyleView({
                           totalPages={samples.length}
                         />
                       )}
+                      {active && (
+                        <span className="style-thumb-check" aria-hidden="true">
+                          <Check />
+                        </span>
+                      )}
                     </div>
                     <div className="style-thumb-meta">
                       <b>{fam?.name || id}</b>

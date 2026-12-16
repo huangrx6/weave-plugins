@@ -240,29 +240,37 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   if (!slide)
     return (
       <div className="empty">
-        <h2>风格已锁定</h2>
-        <p>{trial ? '先制作 4–6 页代表页，确认后再补全。' : '可按已确认的大纲开始排版。'}</p>
-        <button className="primary" onClick={() => requestPages(deck, snapshot)}>
-          <Sparkles />
-          {trial ? '开始试做' : '制作全稿'}
-        </button>
-        <button
-          onClick={() => {
-            const o = deck.outline[0];
-            const first: SlideEntry = {
-              id: o?.id || 'first',
-              prototype: 'cover',
-              slots: {
-                title: o?.title || deck.title,
-                subtitle: o?.coreMessage || deck.brief.coreMessage || '',
-                meta: deck.author,
-              },
-            };
-            void save([first], 0);
-          }}
-        >
-          从封面手动开始
-        </button>
+        <div className="empty-card">
+          <div className="empty-card-icon">
+            <Sparkles />
+          </div>
+          <h2>风格已锁定，准备开始排版</h2>
+          <p>{trial ? '长文稿建议先试做 4–6 页核心代表页，确认满意后再一键补全。' : '已准备好按确认的大纲与锁定风格开始生成幻灯片。'}</p>
+          <div className="row empty-card-actions">
+            <button className="primary" onClick={() => requestPages(deck, snapshot)}>
+              <Sparkles />
+              {trial ? '开始试做 4–6 页' : '开始制作全稿'}
+            </button>
+            <button
+              className="secondary"
+              onClick={() => {
+                const o = deck.outline[0];
+                const first: SlideEntry = {
+                  id: o?.id || 'first',
+                  prototype: 'cover',
+                  slots: {
+                    title: o?.title || deck.title,
+                    subtitle: o?.coreMessage || deck.brief.coreMessage || '',
+                    meta: deck.author,
+                  },
+                };
+                void save([first], 0);
+              }}
+            >
+              从封面手动开始
+            </button>
+          </div>
+        </div>
       </div>
     );
   const showTopStrip =
@@ -362,19 +370,22 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
           </div>
           {!!panel && !playing && (
             <aside className="inspector" key={slide.id + panel}>
-              <div className="row spread">
+              <div className="row spread inspector-head">
                 <strong>
-                  {pageNumber(index)}　{panel}
+                  <span className="page-index">{pageNumber(index)}</span>
+                  <span>{panel}</span>
                 </strong>
                 <div className="row">
                   <button
+                    className="icon-btn"
+                    title={locked ? '解锁此页' : '锁定此页'}
                     aria-label={locked ? '解锁' : '锁定'}
                     disabled={busy || !!draft}
                     onClick={() => patch({ ...slide, slots: { ...slide.slots, locked: !locked } })}
                   >
                     {locked ? <Lock /> : <Unlock />}
                   </button>
-                  <button aria-label="关闭" onClick={() => toggle(panel)}>
+                  <button className="icon-btn" title="关闭面板" aria-label="关闭" onClick={() => toggle(panel)}>
                     <X />
                   </button>
                 </div>
@@ -466,32 +477,35 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                   {!draft && (
                     <details>
                       <summary>让 AI 修改本页</summary>
-                      <textarea
-                        rows={3}
-                        value={ask}
-                        onChange={(e) => setAsk(e.target.value)}
-                        placeholder="例如，只精简第二条要点"
-                      />
-                      <button
-                        disabled={!ask.trim()}
-                        onClick={() => {
-                          dispatchToAi(
-                            snapshot.conversationId,
-                            '请用 ppt-studio 读取 ' +
-                              deck.code +
-                              ' 的第 ' +
-                              (index + 1) +
-                              ' 页（id ' +
-                              slide.id +
-                              '）详情，只 patch 此页并复检。' +
-                              ask,
-                          );
-                          setAsk('');
-                        }}
-                      >
-                        <Sparkles />
-                        发送修改意见
-                      </button>
+                      <div className="accordion-body">
+                        <textarea
+                          rows={3}
+                          value={ask}
+                          onChange={(e) => setAsk(e.target.value)}
+                          placeholder="例如：只精简第二条要点，或把结论改得更有冲击力"
+                        />
+                        <button
+                          className="accent-btn"
+                          disabled={!ask.trim()}
+                          onClick={() => {
+                            dispatchToAi(
+                              snapshot.conversationId,
+                              '请用 ppt-studio 读取 ' +
+                                deck.code +
+                                ' 的第 ' +
+                                (index + 1) +
+                                ' 页（id ' +
+                                slide.id +
+                                '）详情，只 patch 此页并复检。' +
+                                ask,
+                            );
+                            setAsk('');
+                          }}
+                        >
+                          <Sparkles />
+                          发送修改意见
+                        </button>
+                      </div>
                     </details>
                   )}
                 </fieldset>
@@ -501,7 +515,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                 <div className="savebar">
                   {!!errors.length && <small role="alert">{errors[0]}</small>}
                   <div className="row">
-                    <button onClick={() => edit(null)}>取消</button>
+                    <button className="secondary" onClick={() => edit(null)}>取消</button>
                     <button
                       className="primary"
                       disabled={busy || !!errors.length}

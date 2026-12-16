@@ -406,7 +406,7 @@ export function OutlineView({
                 </button>
               )}
             </>
-          ) : deck.slides.length > 0 && goSlides ? (
+          ) : deck.styleLocked && goSlides ? (
             <button className="secondary" onClick={goSlides}>
               返回幻灯片
             </button>
