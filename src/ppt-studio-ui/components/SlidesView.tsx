@@ -74,6 +74,9 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   const busy = saving || snapshot.building,
     locked = slide?.slots.locked;
   const revision = useRef(deck.revision);
+  const [previous, compare] = useState<SlideEntry[]>();
+  const [target, setTarget] = useState('');
+  const original = previous?.find((old) => old.id === slide?.id);
   const [peek, setPeek] = useState(false);
 
   // Per-slide visual & QA readiness so the user sees pending work without clicking into each slide.
@@ -124,6 +127,8 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
     open('');
     setError('');
     setAsk('');
+    setTarget('');
+    compare(undefined);
   }
   function toggle(k: string) {
     if (draft) {
@@ -140,6 +145,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
         if (playing) switchMode('single');
         else if (!draft) open('');
         setPeek(false);
+        compare(undefined);
       }
       if (e.code === 'Space' && !playing && !board && !(e.target as HTMLElement)?.closest('button')) {
         e.preventDefault();
@@ -228,6 +234,18 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   const canvas = (s: SlideEntry, i: number, large = false, frame = false) => (
     <SlideCanvas
       previewFrames={frame || (large && !playing && (panel === '配图' || panel === '版式'))}
+      directEdit={
+        large && !playing && !draft && !busy && !locked && !previous
+          ? {
+              apply: (next) => void patch(next),
+              suggest: (name) => {
+                setTarget(name);
+                setAsk('');
+                open('局部修改');
+              },
+            }
+          : undefined
+      }
       slide={s}
       style={deck.style}
       pageNum={i + 1}
@@ -245,7 +263,11 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
             <Sparkles />
           </div>
           <h2>风格已锁定，准备开始排版</h2>
-          <p>{trial ? '长文稿建议先试做 4–6 页核心代表页，确认满意后再一键补全。' : '已准备好按确认的大纲与锁定风格开始生成幻灯片。'}</p>
+          <p>
+            {trial
+              ? '长文稿建议先试做 4–6 页核心代表页，确认满意后再一键补全。'
+              : '已准备好按确认的大纲与锁定风格开始生成幻灯片。'}
+          </p>
           <div className="row empty-card-actions">
             <button className="primary" onClick={() => requestPages(deck, snapshot)}>
               <Sparkles />
@@ -273,20 +295,70 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
         </div>
       </div>
     );
-  const showTopStrip =
-    !playing && (trial || remainingPages(deck) > 0 || missingVisualIndices.length > 0);
+  const showTopStrip = !playing && (trial || remainingPages(deck) > 0 || missingVisualIndices.length > 0);
   return (
     <div className={'studio ' + mode + (peek ? ' peek' : '')}>
+      {error && !panel && <small role="alert">{error}</small>}
+      {previous && (
+        <div className="compare-veil">
+          <section role="dialog" aria-label="版本对比" className="compare-pane">
+            <div className="row spread">
+              <h2>第 {index + 1} 页 · 版本对比</h2>
+              <button onClick={() => compare(undefined)} aria-label="关闭对比">
+                <X />
+              </button>
+            </div>
+            <div className="compare-pair">
+              <div>
+                <p>上次 AI 修改前</p>
+                {original ? canvas(original, index) : '此页为新增页面'}
+              </div>
+              <div>
+                <p>当前版本</p>
+                {canvas(slide, index)}
+              </div>
+            </div>
+            <div className="row spread">
+              <div className="row">
+                <button disabled={!index} onClick={() => select(index - 1)}>
+                  上一页
+                </button>
+                <button disabled={index + 1 >= total} onClick={() => select(index + 1)}>
+                  下一页
+                </button>
+              </div>
+              <div className="row">
+                <button
+                  disabled={!original || locked || busy}
+                  onClick={async () => {
+                    if (original && (await patch(original))) compare(undefined);
+                  }}
+                >
+                  恢复此页
+                </button>
+                <button className="primary" onClick={() => compare(undefined)}>
+                  保留当前版本
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
       {showTopStrip && (
         <div className="trial row spread">
           <div className="row trial-status">
-            {trial && <span className="trial-pill">试做 · {total} / {deck.outline.length} 页</span>}
+            {trial && (
+              <span className="trial-pill">
+                试做 · {total} / {deck.outline.length} 页
+              </span>
+            )}
             {!trial && remainingPages(deck) > 0 && (
               <span className="trial-pill">大纲剩余 {remainingPages(deck)} 页</span>
             )}
             {missingVisualIndices.length > 0 && (
               <span className="trial-pill is-warn">
-                {missingVisualIndices.length} 页待配图（第 {missingVisualIndices.map((i) => i + 1).join('、')} 页）
+                {missingVisualIndices.length} 页待配图（第 {missingVisualIndices.map((i) => i + 1).join('、')}{' '}
+                页）
               </span>
             )}
           </div>
@@ -343,7 +415,12 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                   const isNote = name === '备注';
                   const hasNotes = Boolean(slide?.notes?.trim());
                   return (
-                    <button key={name} title={name} aria-pressed={panel === name} onClick={() => toggle(name)}>
+                    <button
+                      key={name}
+                      title={name}
+                      aria-pressed={panel === name}
+                      onClick={() => toggle(name)}
+                    >
                       <Icon />
                       <span>{name}</span>
                       {isVisual && currentVisual.missing > 0 && (
@@ -356,6 +433,32 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                     </button>
                   );
                 })}
+                {snapshot.hasPrevious && (
+                  <button
+                    disabled={busy || !!draft}
+                    onClick={async () => {
+                      try {
+                        compare(await invoke<SlideEntry[]>('previousSlides', { deckId: deck.id }));
+                      } catch (e) {
+                        report(e);
+                      }
+                    }}
+                  >
+                    对比
+                  </button>
+                )}
+                {slide.slots.canvasEdits && (
+                  <button
+                    disabled={busy || !!draft || locked}
+                    onClick={() => {
+                      const slots = { ...slide.slots };
+                      delete slots.canvasEdits;
+                      void patch({ ...slide, slots });
+                    }}
+                  >
+                    重置布局
+                  </button>
+                )}
                 <i />
                 <button
                   title="撤销"
@@ -385,7 +488,12 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                   >
                     {locked ? <Lock /> : <Unlock />}
                   </button>
-                  <button className="icon-btn" title="关闭面板" aria-label="关闭" onClick={() => toggle(panel)}>
+                  <button
+                    className="icon-btn"
+                    title="关闭面板"
+                    aria-label="关闭"
+                    onClick={() => toggle(panel)}
+                  >
                     <X />
                   </button>
                 </div>
@@ -434,11 +542,19 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                   {panel === '更多' && (
                     <>
                       <div className="row">
-                        <button className="secondary" disabled={index === 0} onClick={() => move(index, index - 1)}>
+                        <button
+                          className="secondary"
+                          disabled={index === 0}
+                          onClick={() => move(index, index - 1)}
+                        >
                           <ChevronLeft />
                           前移
                         </button>
-                        <button className="secondary" disabled={index === total - 1} onClick={() => move(index, index + 1)}>
+                        <button
+                          className="secondary"
+                          disabled={index === total - 1}
+                          onClick={() => move(index, index + 1)}
+                        >
                           后移
                           <ChevronRight />
                         </button>
@@ -475,8 +591,18 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                     </>
                   )}
                   {!draft && (
-                    <details>
-                      <summary>让 AI 修改本页</summary>
+                    <details open={panel === '局部修改' || undefined}>
+                      <summary>{panel === '局部修改' ? '让 AI 修改选中元素' : '让 AI 修改本页'}</summary>
+                      {panel === '局部修改' && (
+                        <div className="ai-target">
+                          <p>{target}</p>
+                          {['精简文字', '突出重点', '调整排版'].map((text) => (
+                            <button key={text} onClick={() => setAsk(text)}>
+                              {text}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <div className="accordion-body">
                         <textarea
                           rows={3}
@@ -497,13 +623,16 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                                 ' 页（id ' +
                                 slide.id +
                                 '）详情，只 patch 此页并复检。' +
+                                (panel === '局部修改'
+                                  ? '只修改元素 ' + target + '，保留其余内容不变。'
+                                  : '') +
                                 ask,
                             );
                             setAsk('');
                           }}
                         >
                           <Sparkles />
-                          发送修改意见
+                          {snapshot.conversationId ? '发送修改意见' : '在临时对话中修改'}
                         </button>
                       </div>
                     </details>
@@ -515,7 +644,9 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                 <div className="savebar">
                   {!!errors.length && <small role="alert">{errors[0]}</small>}
                   <div className="row">
-                    <button className="secondary" onClick={() => edit(null)}>取消</button>
+                    <button className="secondary" onClick={() => edit(null)}>
+                      取消
+                    </button>
                     <button
                       className="primary"
                       disabled={busy || !!errors.length}

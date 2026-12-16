@@ -343,12 +343,16 @@ test('a persisted session resumes inside one boot and never across a cold start'
 
 test('invalid persisted options fall back to safe defaults', () => {
   assert.deepEqual(normalizeOptions({
+    lastMinutes: 0,
+    favoriteMinutes: 1500,
     allowDisplaySleep: 'yes',
     screenSaverIdleMinutes: 0,
     onBatteryPolicy: 'explode',
     lowBatteryThreshold: 99,
     stopOnScreenLock: true,
   }), {
+    lastMinutes: 60,
+    favoriteMinutes: 45,
     allowDisplaySleep: true,
     screenSaverEnabled: false,
     screenSaverIdleMinutes: 1,

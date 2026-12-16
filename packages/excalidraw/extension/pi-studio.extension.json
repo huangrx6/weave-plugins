@@ -2,18 +2,18 @@
   "format": 1,
   "id": "studio.excalidraw",
   "name": "Excalidraw",
-  "version": "2.2.1",
+  "version": "3.0.0",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
   "engines": { "piStudio": ">=0.0.13" },
-  "description": "完全独立的实时画布插件，在当前会话工具面板中编辑、绘制和导出图形。",
+  "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
   "permissions": ["agent.tools", "ui.panels", "ui.data", "ui.commands"],
   "runtime": { "durableEntry": "extension.mjs" },
   "contributes": {
     "tools": [
-      { "name": "excalidraw_draw", "description": "画图默认首选：自动打开当前会话工具面板画布并实时逐笔绘制；同一会话新标题会自动建独立画板并支持切换。" },
-      { "name": "excalidraw_read", "description": "查看当前会话的画板清单、活动画板版本、节点及其连线。" }
+      { "name": "excalidraw_draw", "description": "在白板工作台逐笔绘图。根据用户指定的 boardRef 和最新 revision 编辑已有画板，或在聊天中创建新图。" },
+      { "name": "excalidraw_read", "description": "使用 boardRef 读取指定画板，或查看当前会话的画板清单、活动画板版本、节点及其连线。" }
     ],
     "panels": [
       {
@@ -24,7 +24,7 @@
         "view": {
           "entry": "ui/index.html",
           "sourceId": "scene",
-          "scope": "session"
+          "scope": "global"
         }
       }
     ],
@@ -32,7 +32,7 @@
       {
         "id": "excalidraw",
         "title": "打开 Excalidraw 画布",
-        "description": "查看当前聊天的画布",
+        "description": "打开我的画板",
         "placement": "composer",
         "action": { "kind": "openPanel", "panelId": "board" }
       }

@@ -219,6 +219,7 @@ export interface PptSnapshot {
   attachedDeckId: string | null;
   decks: DeckSummary[];
   activeDeck: DeckRecord | null;
+  hasPrevious?: boolean;
   building: boolean;
   env: EnvInfo;
   styleFamilies: StyleFamilyPreset[];

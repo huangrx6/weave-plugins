@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-16T18:02:46.588Z",
+  "updatedAt": "2026-12-16T18:41:49.626Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
       "name": "Excalidraw",
       "publisher": "Weave",
-      "summary": "在聊天旁画出 7 类技术图（含时序图与多阶段流程），接着编辑和导出。",
-      "description": "完全独立的实时画布插件：聊天绘图、手动画布和本地导出。支持架构图、依赖图、流程图、状态图、时序图、拓扑图及思维导图，内置紧凑零交叉布局、多阶段自动折栏与防拖动回弹正交路由。",
+      "summary": "从「我的画板」搜索、收藏和编辑本地白板，也可交给聊天继续画。",
+      "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "category": "productivity",
       "homepage": "https://excalidraw.com/",
       "repository": "https://github.com/huangrx6/weave-plugins",
@@ -49,7 +49,7 @@
           "path": "extension",
           "id": "studio.excalidraw",
           "name": "Excalidraw",
-          "description": "完全独立的实时画布插件，在当前会话工具面板中编辑、绘制和导出图形。",
+          "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
           "tools": [
             "excalidraw_draw",
             "excalidraw_read"
@@ -57,11 +57,11 @@
           "toolDetails": [
             {
               "name": "excalidraw_draw",
-              "description": "画图默认首选：自动打开当前会话工具面板画布并实时逐笔绘制；同一会话新标题会自动建独立画板并支持切换。"
+              "description": "在白板工作台逐笔绘图。根据用户指定的 boardRef 和最新 revision 编辑已有画板，或在聊天中创建新图。"
             },
             {
               "name": "excalidraw_read",
-              "description": "查看当前会话的画板清单、活动画板版本、节点及其连线。"
+              "description": "使用 boardRef 读取指定画板，或查看当前会话的画板清单、活动画板版本、节点及其连线。"
             }
           ],
           "panels": [
@@ -70,14 +70,14 @@
               "title": "Excalidraw",
               "description": "实时画布",
               "slot": "tool.view",
-              "scope": "session"
+              "scope": "global"
             }
           ],
           "commands": [
             {
               "id": "excalidraw",
               "title": "打开 Excalidraw 画布",
-              "description": "查看当前聊天的画布",
+              "description": "打开我的画板",
               "placement": "composer"
             }
           ]
@@ -86,10 +86,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.2.1",
+          "version": "3.0.0",
           "packagePath": "packages/excalidraw",
-          "sha256": "df44d141dc63ed410047e74b18c302b1d8254e62a609ea6bfa849fe966abaa64",
-          "publishedAt": "2026-12-03T00:00:00.000Z"
+          "sha256": "66581e7b4f2cb647041622dfdc4d4bdfbcb9a23bc7a3aa1aac0806374e583d5e",
+          "publishedAt": "2026-12-16T18:40:03.051Z"
         }
       ]
     },
@@ -97,8 +97,8 @@
       "id": "studio.task-board",
       "name": "任务看板",
       "publisher": "Weave",
-      "summary": "跨项目跟踪任务，把本周进展整理成周报。",
-      "description": "按需求、Bug、优化与常规任务分类管理，支持关联单个或多个项目、分列独立滚动与按需加载、进展时间线与归档恢复，并通过工具和技能在临时会话或任意会话中梳理日报与周报。",
+      "summary": "用一句话添加任务，在今日视图跟进进度，批量调整状态、优先级和项目。",
+      "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -138,7 +138,7 @@
           "path": "extension",
           "id": "studio.task-board",
           "name": "任务看板",
-          "description": "完全独立的全局任务看板插件：支持任务类型、多项目关联、进展记录与归档，并向任意会话或临时会话提供统计与日报周报工具。",
+          "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
           "tools": [
             "task_board_list",
             "task_board_get",
@@ -200,10 +200,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.2.1",
+          "version": "2.3.0",
           "packagePath": "packages/task-board",
-          "sha256": "d5052100a08a198cd8c4d251428dab68101a1ccc4100136aea524c3e54eebe26",
-          "publishedAt": "2026-12-09T08:30:00.000Z"
+          "sha256": "4dc37f6afc7c368f2163a9195ce620cc085c139aeecbe9ca05cbeab9defd2551",
+          "publishedAt": "2026-12-16T18:40:03.051Z"
         }
       ]
     },
@@ -311,139 +311,11 @@
       ]
     },
     {
-      "id": "studio.workflow",
-      "name": "规范化开发流",
-      "publisher": "Weave",
-      "summary": "拖拽编排规范化开发流，门禁把关与一键 1-2-3 汇报。",
-      "description": "独立的可视化规范化开发流程引擎：支持 Dify 风格拖拽式流程编排、节点输入输出校验、人类拍板门禁隔离、任意常规/临时会话轻量挂载（≤180 Tokens）以及自动聚合的 1-2-3 领导汇报视图与离线 HTML 导出。",
-      "category": "productivity",
-      "repository": "https://github.com/huangrx6/weave-plugins",
-      "keywords": [
-        "流程",
-        "工作流",
-        "门禁",
-        "蓝图",
-        "架构",
-        "汇报",
-        "workflow",
-        "dag",
-        "dify"
-      ],
-      "media": {
-        "cover": {
-          "dark": "previews/workflow-studio-cover-dark.webp",
-          "light": "previews/workflow-studio-cover-light.webp"
-        },
-        "preview": {
-          "dark": "previews/workflow-studio-preview-dark.webp",
-          "light": "previews/workflow-studio-preview-light.webp"
-        },
-        "alt": "点阵无限画布上的四节点开发流程与驳回返工弧线、悬浮人工拍板审阅抽屉与底部画布控制栏",
-        "example": "用新项目 0-1 标准流帮我发起一个规范化开发流程，先锁定本期边界。"
-      },
-      "provides": {
-        "skills": [
-          "workflow-driver"
-        ],
-        "skillDetails": [
-          {
-            "path": "skills/workflow-driver",
-            "name": "workflow-driver",
-            "description": "配合「规范化开发流（studio.workflow）」插件驱动项目从立项定界、UI原型、架构建模到切片研发与 1-2-3 领导汇报的标准协作规范。当用户要求初始化开发流程、挂载已有流程（如 WF-001）、按节点推进项目或生成 1-2-3 项目汇报时使用。"
-          }
-        ],
-        "extension": true,
-        "extensionDetails": {
-          "path": "extension",
-          "id": "studio.workflow",
-          "name": "规范化开发流",
-          "description": "独立的拖拽式规范化开发流程引擎：全局流程模板编排、节点输入输出门禁校验、人类拍板权隔离与 1-2-3 汇报视图，支持任意常规会话与临时会话轻量挂载。",
-          "tools": [
-            "workflow_list_templates",
-            "workflow_list_runs",
-            "workflow_start_run",
-            "workflow_attach_run",
-            "workflow_get_state",
-            "workflow_submit_artifact",
-            "workflow_advance_node",
-            "workflow_get_overview"
-          ],
-          "toolDetails": [
-            {
-              "name": "workflow_list_templates",
-              "description": "列出所有可用的全局规范化开发流程模板及节点概览。"
-            },
-            {
-              "name": "workflow_list_runs",
-              "description": "查询进行中、阻塞或已完成的独立流程实例（WF-xxx），支持跨会话找回。"
-            },
-            {
-              "name": "workflow_start_run",
-              "description": "按指定模板初始化一个新的流程实例（冻结模板快照），并可选挂载到当前对话。"
-            },
-            {
-              "name": "workflow_attach_run",
-              "description": "将指定流程实例挂载到当前对话（或传 null 卸载），未挂载对话零 Token 注入。"
-            },
-            {
-              "name": "workflow_get_state",
-              "description": "获取流程当前活跃节点的目标、输入要求、输出契约、校验规则与缺失项。"
-            },
-            {
-              "name": "workflow_submit_artifact",
-              "description": "向当前活跃节点提交输入或输出产物，并返回实时声明式校验结果。"
-            },
-            {
-              "name": "workflow_advance_node",
-              "description": "校验当前节点准出门禁并尝试流转至下一节点；缺项或待人工拍板时自动拦截。"
-            },
-            {
-              "name": "workflow_get_overview",
-              "description": "一键汇总流程实例的 1-2-3 全景成果，用于跨会话续接或面向领导汇报。"
-            }
-          ],
-          "panels": [
-            {
-              "id": "studio",
-              "title": "开发流程",
-              "description": "拖拽编排通用开发流、审阅节点产物并人工拍板、查看 1-2-3 汇报大屏。",
-              "slot": "tool.view",
-              "scope": "global"
-            },
-            {
-              "id": "workflow-chip",
-              "title": "当前流程",
-              "description": "显示当前对话挂载的开发流程节点与门禁状态。",
-              "slot": "",
-              "scope": ""
-            }
-          ],
-          "commands": [
-            {
-              "id": "workflow",
-              "title": "打开规范化开发流",
-              "description": "在全局工具面板打开拖拽流程编排与门禁看板。",
-              "placement": "composer"
-            }
-          ]
-        }
-      },
-      "icon": "assets/icon.png",
-      "versions": [
-        {
-          "version": "1.0.2",
-          "packagePath": "packages/workflow-studio",
-          "sha256": "e0bdc2592fb58782673abd5a8e3f83167127d7941fd4b839651cd7baf53ab334",
-          "publishedAt": "2026-12-03T00:00:00.000Z"
-        }
-      ]
-    },
-    {
       "id": "studio.ppt-studio",
       "name": "PPT 工坊",
       "publisher": "Weave",
-      "summary": "逐页排版、全稿总览、配图提示词与本地 PPTX 导出。",
-      "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
+      "summary": "预览十种模板，在画布直接改字、移动元素，对比 AI 修改前后的页面。",
+      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -484,7 +356,7 @@
           "path": "extension",
           "id": "studio.ppt-studio",
           "name": "PPT 工坊",
-          "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
+          "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
           "tools": [
             "ppt_get_state",
             "ppt_create_or_attach",
@@ -558,10 +430,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.5.2",
+          "version": "2.6.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "735533d5d679cd2d76cfca598eed2a29236c53912820fcb7700a19aef64f6d6b",
-          "publishedAt": "2026-12-16T17:33:39.070Z"
+          "sha256": "fdca1b4eac5c4a079e45b144223436a020e87420eac115b2937e32c9791a8b37",
+          "publishedAt": "2026-12-16T18:40:03.051Z"
         }
       ]
     },
@@ -569,8 +441,8 @@
       "id": "studio.keep-awake",
       "name": "防止电脑休眠",
       "publisher": "Weave",
-      "summary": "按时长或指定时刻保持电脑唤醒，拔电、低电量与合盖运行都有安全收尾。",
-      "description": "独立的桌面防休眠插件：支持无限期、快捷时长、自定义时长与直到指定时刻，可让显示器照常熄灭或在闲置后拉起屏幕保护；拔掉充电器、断开扩展坞、电池低电量或锁屏时自动结束或暂停，MacBook 合盖运行带一次性授权与崩溃自恢复。",
+      "summary": "记住常用防休眠时长，也可跟随当前 AI 任务自动结束。",
+      "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
       "category": "utilities",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -602,7 +474,7 @@
           "path": "extension",
           "id": "studio.keep-awake",
           "name": "防止电脑休眠",
-          "description": "无限期 / 定时 / 直到时刻保持唤醒，支持允许显示器睡眠、闲置屏保触发、拔电梯级保护、低电量熔断与 MacBook 合盖运行。",
+          "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
           "tools": [],
           "toolDetails": [],
           "panels": [
@@ -618,7 +490,7 @@
               "title": "防止电脑休眠",
               "description": "",
               "slot": "status.detail",
-              "scope": "global"
+              "scope": "session"
             }
           ],
           "commands": [
@@ -634,10 +506,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.0.1",
+          "version": "1.1.0",
           "packagePath": "packages/keep-awake",
-          "sha256": "647688fb4c3b1229e74cf736ebc0b8288f073e34ae6b8b1f9e7b59f2bba476d3",
-          "publishedAt": "2026-12-10T00:00:00.000Z"
+          "sha256": "cd4fb9c602138d7954425395fa2302cbccd014411065919dc3b5c9b802ef30a9",
+          "publishedAt": "2026-12-16T18:40:03.051Z"
         }
       ]
     }

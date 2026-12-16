@@ -17,12 +17,11 @@ https://huangrx6.github.io/weave-plugins/registry.json
 
 | 插件 | 用途 | 稳定标识 |
 | --- | --- | --- |
-| [规范化开发流](packages/workflow-studio/) | 用依赖图拆分工作，设置需要人工审批的节点，导出进展报告 | `studio.workflow` |
-| [任务看板](packages/task-board/) | 按项目和状态跟进任务，查看时间线、归档与工作报告 | `studio.task-board` |
+| [任务看板](packages/task-board/) | 快速添加与批量更新任务，查看今日进度、归档与工作报告 | `studio.task-board` |
 | [知识库](packages/notes-library/) | 在本地目录中检索、编辑和关联笔记，预览附件 | `studio.notes-library` |
-| [Excalidraw](packages/excalidraw/) | 从对话生成草图，在画布上继续编辑与导出 | `studio.excalidraw` |
-| [PPT 工坊](packages/ppt-studio/) | 分阶段确认大纲、样式与试做页，生成本地演示文稿 | `studio.ppt-studio` |
-| [防止电脑休眠](packages/keep-awake/) | 运行长任务时临时保持唤醒，设置结束时间与退出条件 | `studio.keep-awake` |
+| [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
+| [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
+| [防止电脑休眠](packages/keep-awake/) | 跟随 AI 任务或按常用时长保持唤醒，设置电源保护 | `studio.keep-awake` |
 
 [查看当前发布版本与文件摘要](https://huangrx6.github.io/weave-plugins/registry.json)
 
@@ -38,7 +37,7 @@ npm test
 ```
 
 - `catalog.json` 定义插件目录与预览。`packages/` 保存插件清单、扩展和技能，`src/` 保存界面源码，`previews/` 保存市场预览。
-- 修改界面时先执行 `npm ci`，按需运行 `npm run build:workflow-ui`、`npm run build:notes-ui` 或 `npm run build:ppt-ui`。部分构建脚本会从相邻的 `../weave/node_modules` 解析 Vite 等依赖。
+- 修改界面时先执行 `npm ci`，按需运行 `npm run build:notes-ui` 或 `npm run build:ppt-ui`。部分构建脚本会从相邻的 `../weave/node_modules` 解析 Vite 等依赖。
 - 修改插件内容后同步递增插件及扩展清单版本，重新构建并测试。根目录的 `registry.json` 用于本地源，`site/` 是生成的 Pages 站点。合入 `main` 后，工作流会重建并校验 ZIP、图标、预览与注册表，然后部署。
 
 ## 信任边界

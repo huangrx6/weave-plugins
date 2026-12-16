@@ -1,3 +1,4 @@
+import { trackTasks } from './core/tasks.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { createKeepAwakeEngine } from './core/engine.mjs';
@@ -8,12 +9,6 @@ import { createJsonFileStore } from './core/store.mjs';
 
 const require = createRequire(import.meta.url);
 
-/**
- * Weave adapter.
- *
- * The host only provides a private data directory; every power decision lives in
- * `core/`, which knows nothing about conversations, agents or the harness.
- */
 export function activate({ dataDirectory }) {
   const { powerMonitor, powerSaveBlocker, screen } = require('electron');
   const engine = createKeepAwakeEngine({
@@ -25,21 +20,25 @@ export function activate({ dataDirectory }) {
     lidControl: process.platform === 'darwin' ? createMacLidControl({ powerMonitor }) : undefined,
   });
 
+  const tasks = trackTasks(engine);
+
   function projectSummary(snapshot) {
     return [{ kind: 'text', text: snapshot.chipLabel }];
   }
 
-  function projectControl(snapshot) {
-    return { viewData: snapshot };
+  function projectControl(snapshot, context) {
+    return { viewData: { ...snapshot, ...tasks.status(context) } };
   }
 
   function provider(project) {
     return {
-      read: () => project(engine.snapshot),
+      read: context => project(engine.snapshot, context),
       subscribe(context, publish) {
-        const off = engine.subscribe(snapshot => {
-          if (!context?.signal?.aborted) publish(project(snapshot));
+        const stop = engine.subscribe(snapshot => {
+          if (!context?.signal?.aborted) publish(project(snapshot, context));
         });
+        const detach = tasks.subscribe(() => publish(project(engine.snapshot, context)));
+        const off = () => { stop(); detach(); };
         context?.signal?.addEventListener('abort', off, { once: true });
         return () => {
           context?.signal?.removeEventListener('abort', off);
@@ -50,17 +49,20 @@ export function activate({ dataDirectory }) {
   }
 
   return {
+    durableExtension: { name: 'studio.keep-awake', hooks: [tasks.hook] },
     dataSources: {
       summary: provider(projectSummary),
       state: {
         ...provider(projectControl),
-        invoke(context, method, params = {}) {
+        async invoke(context, method, params = {}) {
           context?.signal?.throwIfAborted();
-          return engine.invoke(method, params);
+          await tasks.invoke(context, method, params);
+          return projectControl(engine.snapshot, context).viewData;
         },
       },
     },
     cleanup() {
+      tasks.close();
       engine.close();
     },
   };

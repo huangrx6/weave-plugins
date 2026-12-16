@@ -419,3 +419,37 @@ test('illustrated slides export their art, editable content and native diagrams 
     }
   }
 });
+
+test('manual canvas edits reach the PowerPoint build and survive a subsequent AI patch in history', async (t) => {
+  const { directory, store } = fixture(t);
+  const { id } = store.createDeck({ title: '画布编辑' });
+  store.setOutline(id, {
+    outline: [{ id: points.id, prototype: points.prototype, title: points.slots.title }],
+  });
+  store.confirmGate(id, { gate: 'outline' });
+  store.confirmGate(id, { gate: 'style', style });
+  const plan = compileSlide(points, style);
+  const target = plan.elements.find((e) => e.type === 'text' && e.data === points.slots.title);
+  const item = { from: target.data, text: '手动修改的标题', x: 1, y: 0.7, w: 6, h: 0.6 };
+  const canvasEdits = { layout: plan.layout, items: { [target.options.objectName]: item } };
+  const entry = { ...points, slots: { ...points.slots, canvasEdits } };
+  const deck = store.upsertSlides(id, { slides: [entry] });
+  const edited = compileSlide(deck.slides[0], style).elements.find(
+    (e) => e.options.objectName === target.options.objectName,
+  );
+  assert.equal(edited.data, item.text);
+  assert.equal(edited.options.x, item.x);
+  assert.equal(store.hasPrevious(id), false);
+  const built = await runBuildAndQa({ slides: deck.slides, style, revision: deck.revision }, directory, {
+    renderVisual: false,
+  });
+  assert.ok(built.buildMeta.pptxBytes > 10000);
+  if (built.qa.structure.available) assert.match(built.qa.structure.rawText, /手动修改的标题/);
+  const updated = store.upsertSlides(id, {
+    mode: 'patch',
+    byAgent: true,
+    slides: [{ id: 'p1', slots: { title: '重新生成的标题' } }],
+  });
+  assert.deepEqual(store.previousSlides(id), deck.slides);
+  assert.ok(compileSlide(updated.slides[0], style).elements.some((e) => e.data === '重新生成的标题'));
+});

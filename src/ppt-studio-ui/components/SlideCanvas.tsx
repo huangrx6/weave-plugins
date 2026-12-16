@@ -1,3 +1,4 @@
+import { CanvasHandles, type DirectEdit } from './CanvasHandles';
 import { compileSlide } from '../model';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -481,6 +482,7 @@ export function SlideCanvas({
   showQaOverlay = false,
   onClick,
   previewFrames = false,
+  directEdit,
   className = '',
 }: {
   slide: SlideEntry;
@@ -492,6 +494,7 @@ export function SlideCanvas({
   showQaOverlay?: boolean;
   onClick?: () => void;
   previewFrames?: boolean;
+  directEdit?: DirectEdit;
   className?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -537,6 +540,7 @@ export function SlideCanvas({
           {plan.elements.map((element: any, k: number) => (
             <Element key={k} element={element} deckId={deckId} slide={slide} style={style} />
           ))}
+          {directEdit && <CanvasHandles key={slide.id} elements={plan.elements} layout={plan.layout} scale={scale} slide={slide} edit={directEdit}/>}
           {showQaOverlay &&
             qaIssues?.map(
               (issue, i) =>

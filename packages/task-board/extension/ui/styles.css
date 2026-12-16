@@ -51,9 +51,9 @@ html, body {
     pointer-events: none;
     background: radial-gradient(circle, var(--muted) 0.75px, transparent 1.2px) 0 0 / 18px 18px;
     mask-image: radial-gradient(ellipse at center, currentColor 12%, transparent 86%);
-    opacity: 0.18;
+    opacity: 0.055;
   }
-  :root[data-theme="dark"] body::before { opacity: 0.34; }
+  :root[data-theme="dark"] body::before { opacity: 0.08; }
 }
 
 button, input, select, textarea {
@@ -1992,4 +1992,49 @@ dialog.tb-dialog::backdrop {
   .tb-new-label { display: none; }
   .tb-header-right > .tb-primary-btn { width: var(--tb-control-h); justify-content: center; padding: 0; }
   .tb-view-switch > button { padding-inline: 6px; }
+}
+
+.tb-shortcuts, .tb-quick { display:flex; align-items:center; gap:6px; flex:none; min-width:0; }
+.tb-shortcuts { flex-wrap:wrap; font-size:12px; color:var(--muted); }
+.tb-shortcuts select, .tb-shortcuts button, #bulk-new, .tb-quick {
+  padding:5px 9px; border:1px solid var(--border); border-radius:7px;
+  color:inherit; background:var(--surface-raised); cursor:pointer;
+}
+.tb-shortcuts select { max-width:min(48%,200px); }
+.tb-shortcuts button:last-child { margin-left:auto }
+.tb-shortcuts button:hover, .tb-shortcuts button[aria-pressed="true"], .tb-card:has([data-pick]:checked),
+.tb-list-row:has([data-pick]:checked) { color:var(--text); background:var(--accent-soft); border-color:var(--accent-border) }
+.tb-quick { flex-wrap:wrap; gap:0; padding:3px 6px 3px 10px; cursor:text; }
+.tb-quick:focus-within { border-color:var(--accent) }
+.tb-quick input { background:transparent; color:inherit; border:none; outline:none; flex:1; min-width:0; font-size:13px; padding:5px 0; }
+.tb-quick small { width:100%; font-size:11px; color:var(--muted); }
+.tb-quick small:empty { display:none }
+.tb-empty .tb-quick { margin:14px auto; width:min(340px,100%) }
+.tb-column > .tb-quick { margin:6px }
+[data-pick] { accent-color:var(--accent); cursor:pointer }
+@container tb (max-width: 840px) {
+  .tb-header-right { width:100%; margin:0; }
+  .tb-header-search { display:inline-flex; flex:1; min-width:0; }
+  .tb-search-input { min-width:0 }
+  .tb-header-right .tb-action-label { display:none }
+  .tb-badge-count { display:none }
+  .tb-view-switch { max-width:100%; overflow:auto }
+}
+@container tb (max-width: 440px) {
+  .tb-nav-icon,.tb-new-label { display:none }
+  .tb-view-switch > button { padding-inline:8px }
+  .tb-shortcuts { gap:4px }
+  .tb-shortcuts button,.tb-shortcuts select { padding:4px 6px; font-size:11px }
+}
+
+#bulk-new { width:112px }
+
+@media (max-height: 550px), (max-width: 520px) {
+  .tb-overview { grid-template-columns: repeat(2, minmax(0,1fr)); gap:4px; }
+  .tb-metric-tile { flex-direction:row; align-items:center; justify-content:space-between; padding:5px 9px; }
+  .tb-metric-pct, .tb-metric-bar, .tb-metric-sub { display:none }
+  .tb-metric-value { font-size:13px }
+}
+@media (max-height: 550px) and (min-width: 560px) {
+  .tb-overview { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }

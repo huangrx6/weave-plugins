@@ -19,18 +19,18 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "15bf97bdf04f78fe7422472b5d3bbf3d6e83813e1da6d757a0ea8f0ed50da54a",
-      "size": 44296
+      "sha256": "2eaef6a12ccec9a4f1dc8b681d9d7d8d334ad1063f5bc66b82ce9f31ce4052d6",
+      "size": 44604
     },
     {
       "path": "layout.mjs",
-      "sha256": "28d450f026fb1632b570355316c9c8ad61f4d62954f578da0635fc3af03f21f2",
-      "size": 27072
+      "sha256": "1e9772d6d4fe3cac86defa87e71636b36731764f62eb121438c0481db5aede26",
+      "size": 27743
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "45ba30150867001814ba89ceaca31b368fcfbaf8769c1a89028db6f088ccca91",
-      "size": 3914
+      "sha256": "a3eb61c60d8ea79ff670a80478ffadbe6d08aa5596d9824f7688dce489f83b0a",
+      "size": 3966
     },
     {
       "path": "presets.mjs",
@@ -89,8 +89,8 @@
     },
     {
       "path": "store.mjs",
-      "sha256": "2ba61c998ea8c32046ea4fa687f874dd6bb974a5e0822e4729b5193f9c877ed4",
-      "size": 34865
+      "sha256": "ed9f6ba02a7f81325163494f9cb68a39cc24617317c51270a1935c674b9e52b4",
+      "size": 35565
     },
     {
       "path": "templates.mjs",
@@ -128,18 +128,18 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index--D2mw8C3.css",
-      "sha256": "3628b798ec7675535929f612edf137aa0a97179da29009720de8b30de19946c1",
-      "size": 41252
+      "path": "ui/assets/index-BvVDXZQv.css",
+      "sha256": "2018d8b8fcb4dd61aaff5c5dcd20983d2bf824e24e922da8e58f19215ee0ac5c",
+      "size": 41636
     },
     {
-      "path": "ui/assets/index-BcWRFYt5.js",
-      "sha256": "289cb3f8b0b59c478d2de018bd23f61dacf04666de970555e59c05b28aaa7c15",
-      "size": 288288
+      "path": "ui/assets/index-C6hcejlW.js",
+      "sha256": "59c66793b741199fb8a8ae55756193cd8db3addcaee3ed5c7073896fd518926f",
+      "size": 293496
     },
     {
       "path": "ui/index.html",
-      "sha256": "6355a67883c00478f866c9e2d91756ebecc68a7c453a72cb83c305905ec1ed0b",
+      "sha256": "23155f7bc13136f58b67619f793cf78b1e2cfd4f83db5fdcf7014af81121bd26",
       "size": 400
     },
     {

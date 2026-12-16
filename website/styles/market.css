@@ -771,7 +771,7 @@ html[data-theme="dark"] .sp-btn-white .sp-circle { background: var(--cyan-bright
 
 .demo-attach { display: flex; align-items: center; gap: 8px; font: 600 11px/1 var(--mono); }
 .da-off { padding: 7px 10px; border-radius: 999px; background: var(--surface-card); border: 1px solid var(--rule); color: var(--muted); }
-.da-on { padding: 7px 10px; border-radius: 999px; background: var(--ink); color: #97b9ff; transition: transform 0.3s ease; }
+.da-on { padding: 7px 10px; border-radius: 999px; background: var(--ink); color: var(--bg); transition: transform 0.3s ease; }
 .da-arrow { font-size: 16px; color: var(--cyan-bright); }
 .feat-card:hover .da-on { transform: scale(1.08); }
 
@@ -844,6 +844,7 @@ html[data-theme="dark"] .sp-btn-white .sp-circle { background: var(--cyan-bright
 .marquee-track {
   display: flex;
   gap: 20px;
+  padding-right: 20px;
   width: max-content;
   animation: marqueeGlide 44s linear infinite;
 }

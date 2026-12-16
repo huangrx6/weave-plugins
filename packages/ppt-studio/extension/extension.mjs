@@ -852,6 +852,7 @@ export function activate(context) {
         attachedDeckId: attachedId,
         decks,
         activeDeck,
+        hasPrevious: !!activeDeck && store.hasPrevious(activeDeck.id),
         building: activeDeck ? buildingDecks.has(activeDeck.id) : false,
         env: envSnapshot || {
           recommendedFont: process.platform === 'darwin' ? 'PingFang SC' : 'Microsoft YaHei',
@@ -913,9 +914,10 @@ export function activate(context) {
         notifyAll,
         setHint: (convId, hint, open = false) => {
           const key = convId || '__global__';
+          const next = { deckId: hint?.deckId ?? null, hint };
           const panel = panels.get(key);
-          if (!open && panel && panel.deckId !== hint.deckId) return;
-          panels.set(key, { deckId: hint?.deckId ?? null, hint });
+          if (open || !panel || panel.deckId === next.deckId) panels.set(key, next);
+          if (open || panels.get('__global__')?.deckId === next.deckId) panels.set('__global__', next);
         },
         getBuilding: (id) => buildingDecks.has(id),
         setBuilding: (id, flag) => {
@@ -963,6 +965,7 @@ export function activate(context) {
                 brief: params.brief || {},
                 recommendedFont: env.recommendedFont,
                 conversationId: convId,
+                familyId: params.familyId,
                 sample: Boolean(params.sample),
               });
               const hint = {
@@ -1036,6 +1039,7 @@ export function activate(context) {
               notifyAll();
               return updated;
             }
+            case 'previousSlides': return store.previousSlides(params.deckId);
             case 'upsertSlides': {
               const updated = store.upsertSlides(params.deckId, { ...params, byAgent: false }, convId);
               notifyAll();

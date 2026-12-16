@@ -42,7 +42,7 @@
   }
 
   let plugins = [];
-  let heroPluginId = 'studio.workflow';
+  let heroPluginId = 'studio.task-board';
   let heroMediaKind = 'preview';
   let activeToolkitIdx = 0;
 
@@ -180,14 +180,14 @@
   });
 
   document.getElementById('heroOpenDetailBtn')?.addEventListener('click', () => openDrawer(heroPluginId));
-  document.getElementById('aiInspectWorkflowBtn')?.addEventListener('click', () => openDrawer('studio.workflow'));
+  document.getElementById('aiInspectPptBtn')?.addEventListener('click', () => openDrawer('studio.ppt-studio'));
 
   // AI Live Interactive Prompt Terminal
   const AI_DEMOS = [
-    `> workflow_start_run({ templateRef: "new-project-0-1", title: "支付网关重构" })\n✓ 已创建 WF-001（冻结模板 v1 快照）并挂载至当前对话\n> workflow_advance_node({ runRef: "WF-001", nodeKey: "ui_proto" })\n[GATE] AWAITING_HUMAN_APPROVAL · 机器校验全绿，等待用户在面板人工拍板`,
+    `> ppt_create_or_attach({ title: "季度复盘", brief: { audience: "项目团队", durationOrPages: "8 页" } })\n✓ 已创建「季度复盘」并关联当前对话\n✓ 已打开 PPT 工坊，可继续整理大纲`,
     `> task_board_summary({ from: "2026-11-30", to: "today" })\n✓ 已汇总 14 项已完成、3 项跨天推进、1 项阻塞风险\n✓ 输出结构化周报（含项目归属与下周排期建议）`,
-    `> notes_library_search({ query: "沙箱权限与隔离架构", section: "01 Projects" })\n✓ 命中 4 篇本地 PARA 笔记（零云端上传）\n> notes_library_read({ path: "01 Projects/05 Weave/20-规范化开发流.md" })`,
-    `> excalidraw_draw({ title: "库存校验架构拓扑", elements: 18 })\n✓ 已自动打开当前会话画布并逐笔绘制节点与分支连线\n✓ 画板已保存至本机 sessions 目录`,
+    `> notes_library_search({ query: "沙箱权限与隔离架构", section: "01 Projects" })\n✓ 命中 4 篇本地 PARA 笔记（零云端上传）\n> notes_library_read({ path: "01 Projects/05 Weave/20-沙箱权限与隔离架构.md" })`,
+    `> excalidraw_draw({ title: "库存校验流程", nodes: [{id:"check",label:"检查库存"}] })\n✓ 已打开白板工作台并绘制库存校验节点\n✓ 已保存至「我的画板」`,
   ];
   const aiTerminal = document.getElementById('aiTerminal');
   let typeTimer = null;
@@ -293,7 +293,7 @@
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
   function renderAll(registry) {
-    const order = ['studio.workflow', 'studio.task-board', 'studio.notes-library', 'studio.excalidraw'];
+    const order = ['studio.task-board', 'studio.notes-library', 'studio.excalidraw'];
     plugins = [...(registry.plugins || [])].sort((a, b) => {
       const ia = order.indexOf(a.id);
       const ib = order.indexOf(b.id);
@@ -370,12 +370,11 @@
     const marqueeTrack = document.getElementById('marqueeTrack');
     if (marqueeTrack) {
       const cards = [
-        { cls: 'mq-cyan', quote: '“先用规范化开发流锁死范围边界和 UI 原型，再让 AI 切片编码，再也不怕越做越散。”', who: 'studio.workflow · /workflow' },
         { cls: 'mq-sky', quote: '“周五下午开一个临时对话，一句口语就能把本周跨项目任务看板整理成带进度与风险的周报。”', who: 'studio.task-board · /taskboard' },
         { cls: 'mq-lime', quote: '“所有技术方案、PDF 规范和交互原型全收口在本地 PARA 知识库，AI 随问随查且零上云。”', who: 'studio.notes-library · /notes' },
         { cls: 'mq-gray', quote: '“讨论复杂状态机时，模型直接在右侧 Excalidraw 画布逐笔画出分支拓扑，边聊边改。”', who: 'studio.excalidraw · /excalidraw' },
-        { cls: 'mq-cyan', quote: '“模型无权自己通过人工拍板门禁，每个关键阶段都由我在面板亲自审阅放行，真正可控。”', who: 'Privilege Separation · Gatekeeper' },
-        { cls: 'mq-sky', quote: '“未挂载流程的普通问答 0 Token 注入，挂载后也严格控制在 180 Tokens 内，快且省钱。”', who: 'Zero-Overhead Section Projector' },
+        { cls: 'mq-cyan', quote: '“帮我把季度复盘整理成 8 页演示文稿。先列出每页的结论，确认后再排版。”', who: 'studio.ppt-studio · /ppt' },
+        { cls: 'mq-sky', quote: '构建需要两个小时？选择 2h 并允许显示器睡眠，屏幕熄灭后电脑仍会继续工作。', who: 'studio.keep-awake · /keepawake' },
       ];
       const markup = cards.map((c) => `
         <article class="mq-card ${c.cls}">

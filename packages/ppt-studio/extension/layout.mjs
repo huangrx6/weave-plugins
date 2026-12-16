@@ -772,5 +772,19 @@ const layouts = {
 export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previewFrames = false) {
   const ctx = pageContext(entry, normalizeStyle(rawStyle), pageNum, totalPages, previewFrames);
   if (!applyTemplate(ctx)) layouts[ctx.proto](ctx);
+  const edits = entry.slots?.canvasEdits;
+  if (edits?.items && edits.layout === ctx.plan.layout) {
+    for (const element of ctx.plan.elements) {
+      const box = element.options;
+      const change = edits.items[box.objectName];
+      if (!change || typeof change !== 'object') continue;
+      if (element.type === 'text' && typeof change.text === 'string' && change.from === element.data) {
+        element.data = change.text.slice(0, 2000);
+      }
+      const { x, y, w, h } = change;
+      if ([x,y,w,h].every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 &&
+          x+w <= 1280/96 + 0.001 && y+h <= 7.501) Object.assign(box, { x, y, w, h });
+    }
+  }
   return ctx.plan;
 }

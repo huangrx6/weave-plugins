@@ -164,6 +164,10 @@ export function openPptStore(dataDirectory) {
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS previous_slides (
+      deck_id TEXT PRIMARY KEY,
+      slides_json TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS session_bindings (
       conversation_id TEXT PRIMARY KEY,
       deck_id TEXT NOT NULL,
@@ -285,6 +289,7 @@ export function openPptStore(dataDirectory) {
     brief = {},
     recommendedFont = 'PingFang SC',
     conversationId = null,
+    familyId = 'business',
     sample = false,
   } = {}) {
     const now = Date.now();
@@ -327,7 +332,7 @@ export function openPptStore(dataDirectory) {
         String(title || '未命名演示文稿')
           .trim()
           .slice(0, 120) || '未命名演示文稿';
-      const defaultStyle = buildDefaultStyle(recommendedFont, 'business');
+      const defaultStyle = buildDefaultStyle(recommendedFont, familyId);
       db.prepare(
         `
         INSERT INTO decks (
@@ -375,6 +380,7 @@ export function openPptStore(dataDirectory) {
     const deck = getDeck(deckRef);
     if (!deck) throw new Error(`未找到演示文稿：${deckRef}`);
     db.prepare(`DELETE FROM session_bindings WHERE deck_id = ?`).run(deck.id);
+    db.prepare(`DELETE FROM previous_slides WHERE deck_id = ?`).run(deck.id);
     db.prepare(`DELETE FROM decks WHERE id = ?`).run(deck.id);
     fs.rmSync(path.join(decksRoot, sanitizeSlug(deck.id)), { recursive: true, force: true });
     return { deletedId: deck.id, code: deck.code };
@@ -794,6 +800,9 @@ export function openPptStore(dataDirectory) {
       }
     }
 
+    if (byAgent && current.length && JSON.stringify(current) !== JSON.stringify(nextSlides)) {
+      db.prepare('INSERT OR REPLACE INTO previous_slides(deck_id, slides_json) VALUES (?, ?)').run(deck.id, JSON.stringify(current));
+    }
     const now = Date.now();
     db.prepare(
       `
@@ -911,6 +920,8 @@ export function openPptStore(dataDirectory) {
     setOutline,
     confirmGate,
     setStyle,
+    previousSlides: id => safeJsonParse(db.prepare('SELECT slides_json FROM previous_slides WHERE deck_id = ?').get(id)?.slides_json, []),
+    hasPrevious: id => Boolean(db.prepare('SELECT 1 FROM previous_slides WHERE deck_id = ?').get(id)),
     upsertSlides,
     saveBuildAndQa,
     saveAsset,

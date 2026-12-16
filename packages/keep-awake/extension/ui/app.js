@@ -147,7 +147,7 @@ function renderHero(error) {
     els.heroValue.textContent = '未开启';
     els.heroTag.hidden = true;
     els.heroSub.textContent = error || '允许电脑按系统设置休眠';
-    els.primaryToggle.textContent = '保持唤醒';
+    els.primaryToggle.textContent = '开启 ' + durationLabel(state.options.lastMinutes || 60);
     els.primaryToggle.classList.remove('is-stop');
     els.progressWrap.hidden = true;
     return;
@@ -161,12 +161,17 @@ function renderHero(error) {
 
   if (isTimed) {
     updateLiveTimer();
+    const end = new Date(state.endsAt);
+    const when = (end.toDateString() === new Date().toDateString() ? '' : '明天 ') +
+      end.toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit', hour12:false });
     els.heroSub.textContent = error
       || (state.paused
         ? '电池供电已暂停 · 插电后自动恢复'
         : state.untilLabel
           ? `直到 ${state.untilLabel} 自动结束`
-          : '定时唤醒进行中');
+          : state.tracking
+            ? (state.trackingHere ? '本次任务' : '其他聊天任务') + '完成即停止 · 最晚 ' + when
+            : when + ' 结束');
   } else {
     els.heroValue.textContent = '无限期';
     els.heroSub.textContent = error
@@ -176,7 +181,17 @@ function renderHero(error) {
   }
 }
 
+function durationLabel(minutes) {
+  return minutes % 60 ? minutes + 'm' : minutes / 60 + 'h';
+}
+
 function renderPresets() {
+  const favorite = state?.options?.favoriteMinutes || 45;
+  const minutes = [15,30,60,120,240].includes(favorite) ? 45 : favorite;
+  $('#favorite-option button').hidden = favorite === 480;
+  $('#favorite').dataset.minutes = String(minutes);
+  $('#favorite').textContent = durationLabel(minutes);
+  $('#follow-task').hidden = !state?.taskRunning || state.trackingHere;
   const mode = state?.mode;
   const totalMinutes = state?.startedAt && state?.endsAt
     ? Math.round((state.endsAt - state.startedAt) / 60_000)
@@ -247,6 +262,12 @@ function render() {
   if (state?.lid) {
     els.lidSwitch.disabled = disabled || state.lid.phase === 'stopping';
   }
+  if (!els.custom.dataset.initialized && state) {
+    const minutes = state.options.lastMinutes || 60;
+    els.inputHours.value = Math.floor(minutes / 60);
+    els.inputMinutes.value = minutes % 60;
+    els.custom.dataset.initialized = '1';
+  }
   els.dismiss.disabled = disabled;
   els.retry.disabled = busy;
   reportHeight();
@@ -298,6 +319,7 @@ function selectTab(until) {
   els.tabUntil.setAttribute('aria-selected', String(until));
   els.formDuration.hidden = until;
   els.formUntil.hidden = !until;
+  $('#favorite-option').hidden = until;
   (until ? els.inputUntil : els.inputHours).focus({ preventScroll: true });
   reportHeight();
 }
@@ -305,8 +327,9 @@ function selectTab(until) {
 els.primaryToggle.addEventListener('click', () => {
   setCustomOpen(false);
   if (state && state.mode !== 'off') void run('stop');
-  else void run('startIndefinite');
+  else void run('startDuration', { minutes: state.options.lastMinutes || 60 });
 });
+$('#follow-task').addEventListener('click', () => void run('followTask'));
 els.extend15.addEventListener('click', () => void run('extend', { minutes: 15 }));
 els.extend60.addEventListener('click', () => void run('extend', { minutes: 60 }));
 els.dismiss.addEventListener('click', () => void run('dismissNotice'));
@@ -349,8 +372,18 @@ document.addEventListener('click', event => {
   }
 });
 
-els.formDuration.addEventListener('submit', event => {
-  event.preventDefault();
+// The host sandbox disallows native form submission.
+function bindStart(form, start) {
+  const activate = () => { if (form.reportValidity()) start(); };
+  form.querySelector('button').addEventListener('click', activate);
+  form.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    activate();
+  });
+}
+
+bindStart(els.formDuration, () => {
   const hoursRaw = els.inputHours.value.trim();
   const minsRaw = els.inputMinutes.value.trim();
   const hours = hoursRaw === '' ? 0 : Number(hoursRaw);
@@ -367,11 +400,11 @@ els.formDuration.addEventListener('submit', event => {
     return;
   }
   setCustomOpen(false);
-  void run('startDuration', { minutes });
+  void run('startDuration', { minutes, pin: $('#pin-duration').checked });
+  $('#pin-duration').checked = false;
 });
 
-els.formUntil.addEventListener('submit', event => {
-  event.preventDefault();
+bindStart(els.formUntil, () => {
   const [hour, minute] = String(els.inputUntil.value || '').split(':').map(Number);
   if (!Number.isInteger(hour) || !Number.isInteger(minute)) return;
   setCustomOpen(false);

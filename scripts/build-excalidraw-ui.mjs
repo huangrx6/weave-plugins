@@ -5,16 +5,14 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const require = createRequire(import.meta.url);
 const rootDir = fileURLToPath(new URL('../src/excalidraw-ui', import.meta.url));
 const outDir = fileURLToPath(new URL('../packages/excalidraw/extension/ui', import.meta.url));
-const excalidrawPkgDir = path.dirname(require.resolve('@excalidraw/excalidraw/package.json'));
+const excalidrawPkgDir = path.resolve(rootDir, '../../node_modules/@excalidraw/excalidraw');
 const fontsDir = path.join(excalidrawPkgDir, 'dist/prod/fonts');
 const excalidrawModule = /[/\\]@excalidraw[/\\]excalidraw[/\\]dist[/\\].+\.js$/;
 const desktopCloseGuard = /\b\w+\s*&&\s*((?:\/\* @__PURE__ \*\/\s*)?\w+\(\s*"button",\s*\{\s*className:\s*"Dialog__close")/;

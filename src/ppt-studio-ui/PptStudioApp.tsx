@@ -56,66 +56,8 @@ export function PptStudioApp() {
       </div>
     );
   const d = snapshot.activeDeck;
-  if (!d && snapshot.decks.length) return <DeckLibrary snapshot={snapshot} />;
-  if (!d) return <Welcome conversationId={snapshot.conversationId} />;
+  if (!d) return <DeckLibrary snapshot={snapshot} />;
   return <Studio key={d.id} snapshot={snapshot} deck={d as EditorDeck} />;
-}
-
-function Welcome({ conversationId }: Pick<PptSnapshot, 'conversationId'>) {
-  const [creating, setCreating] = useState(false);
-
-  async function start(sample = false) {
-    if (creating) return;
-    setCreating(true);
-    try {
-      await create(sample);
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  return (
-    <main className="welcome" aria-label="PPT 工坊">
-      <div className="welcome-card" aria-busy={creating}>
-        <div className="welcome-slides" aria-hidden="true">
-          <div className="welcome-cover" />
-        </div>
-        <div className="welcome-copy">
-          <h1>PPT 工坊</h1>
-          <p>与 AI 协作规划结构、锁定独立构图风格，实时预览并导出可编辑 PowerPoint。</p>
-        </div>
-        <div className="welcome-steps" aria-hidden="true">
-          <span><b>01</b> 规划大纲</span>
-          <i>→</i>
-          <span><b>02</b> 锁定风格</span>
-          <i>→</i>
-          <span><b>03</b> 排版与交付</span>
-        </div>
-        <div className="welcome-cta-row">
-          <button className="primary" disabled={creating} onClick={() => start()}>
-            <Plus aria-hidden="true" />
-            新建演示文稿
-          </button>
-          <button
-            className="accent-btn"
-            disabled={creating}
-            onClick={() =>
-              dispatchToAi(
-                conversationId,
-                '请用 ppt-studio 帮我规划一份演示文稿，先了解材料与受众，确认大纲后再制作。',
-              )
-            }
-          >
-            <Sparkles aria-hidden="true" />
-            从对话开始
-          </button>
-        </div>
-        <button className="welcome-sample-btn" disabled={creating} onClick={() => start(true)}>
-          浏览示例文稿
-        </button>
-      </div>
-    </main>
-  );
 }
 
 function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot }) {

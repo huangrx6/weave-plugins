@@ -29,33 +29,38 @@
     },
     {
       "path": "core/store.mjs",
-      "sha256": "720de82193c3b8f7824dee35299315a86d1d70e9b51aa200a72b74a787e5f35d",
-      "size": 4619
+      "sha256": "e88a0cb036484d2296efe35953884c33b50805c571a1cf769784a6f48ca52206",
+      "size": 4891
+    },
+    {
+      "path": "core/tasks.mjs",
+      "sha256": "24f70d5c14e2b8d1efcb92b947f0ab6aefb1fd9c82c4e3b0ebe0056ce6ef3031",
+      "size": 3189
     },
     {
       "path": "extension.mjs",
-      "sha256": "590c47cd3c6b0d32b81eba14c03a645a9b17da0858550658e1365c14002e087c",
-      "size": 2110
+      "sha256": "3ea75f1105df03e44076a187d3985221b2817b3321a790f4d6d16f9ce14af3f9",
+      "size": 2388
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "78137be986743a7e8d61ac451b7081a3015310de247f0832d6a4b7a82ce29908",
-      "size": 1884
+      "sha256": "1ea2d36dc3531624648397e64cec14908f519c6370fcab2c5ba1b2dd6b79724a",
+      "size": 1944
     },
     {
       "path": "ui/app.js",
-      "sha256": "a768e831bb5f8035f9b9689833897cc1bed777b740776ac21ee22a6eaa3fbd5b",
-      "size": 14332
+      "sha256": "ac1c333946d5a8e210c80bba2244225792b8988348b88692e5bb7ce3a2b73ea5",
+      "size": 15960
     },
     {
       "path": "ui/index.html",
-      "sha256": "0e84639e181b9333f85d48d8cbcdd2b3e983955b96db6c5255903d1d61137904",
-      "size": 8759
+      "sha256": "f633c782cf9a1d999ffc455a963f62d1fd9acae66925244a2220aad98227f38d",
+      "size": 9080
     },
     {
       "path": "ui/styles.css",
-      "sha256": "60fab32f9584095f0fd3632e5920f0853bf84bd34bf2678018935f47ff06461c",
-      "size": 15747
+      "sha256": "ed7279817bfa22b2ac94efddbff5cf3d83b5bc0a2cd39278c1acb8809e1a5dc6",
+      "size": 16501
     },
     {
       "path": "ui/transport.js",

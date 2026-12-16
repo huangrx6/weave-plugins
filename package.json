@@ -16,13 +16,14 @@
     "build": "node scripts/build-registry.mjs",
     "build:notes-ui": "node scripts/build-notes-ui.mjs",
     "build:ppt-ui": "node scripts/build-ppt-studio-ui.mjs",
-    "build:workflow-ui": "node scripts/build-workflow-ui.mjs",
-    "test": "node scripts/test-plugins.mjs && node --test tests/*.test.mjs"
+    "test": "node scripts/test-plugins.mjs && node --test tests/*.test.mjs",
+    "build:excalidraw-ui": "node scripts/build-excalidraw-ui.mjs"
   },
   "devDependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
     "@docx-editor.dev/core": "^2.44.0",
     "@docx-editor.dev/react": "^2.44.0",
+    "@excalidraw/excalidraw": "0.18.1",
     "@pptx-editor.dev/core": "^0.9.1",
     "@pptx-editor.dev/react": "^0.9.1",
     "@radix-ui/react-context-menu": "^2.4.4",
@@ -36,8 +37,11 @@
     "@tiptap/starter-kit": "^3.35.1",
     "@univerjs/preset-sheets-core": "^1.6.3",
     "@univerjs/presets": "^1.6.3",
+    "@vitejs/plugin-react": "4.7.0",
+    "lucide-react": "0.468.0",
     "mermaid": "11.17.2",
     "pdf-lib": "^1.17.1",
-    "react-zoom-pan-pinch": "^4.4.0"
+    "react-zoom-pan-pinch": "^4.4.0",
+    "vite": "6.4.6"
   }
 }

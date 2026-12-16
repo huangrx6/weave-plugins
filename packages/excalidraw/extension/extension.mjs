@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import { openLibrary } from './library.mjs';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, lstatSync } from 'node:fs';
@@ -9,8 +11,9 @@ import { MAX_ELEMENTS, MAX_SCENE_BYTES, normalizeCanvasScene } from './scene.mjs
 
 const idSchema = { type: 'string', pattern: '^[a-zA-Z0-9_.:-]{1,100}$' };
 const boardIdSchema = { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,64}$' };
+const refSchema = { type: 'string', pattern: '^[a-f0-9]{32}$', description: 'Use the boardRef explicitly supplied by the user for a shared board. Pass it again when editing.' };
 const DEFAULT_BOARD_ID = 'default';
-const MAX_BOARDS_PER_SESSION = 24;
+const MAX_BOARDS_PER_SESSION = 500;
 const coordinate = { type: 'number', minimum: -100_000, maximum: 100_000 };
 const stores = new Map();
 
@@ -82,7 +85,7 @@ function openBoards(directory) {
   }
 
   function readIndex(id) {
-    const raw = readJsonFile(indexFilename(id), 128 * 1024);
+    const raw = readJsonFile(indexFilename(id), 1024 * 1024);
     if (raw && Array.isArray(raw.boards) && raw.boards.length > 0) {
       const boards = [];
       const seen = new Set();
@@ -109,6 +112,7 @@ function openBoards(directory) {
 
   function saveIndex(id, index) {
     writeAtomic(indexFilename(id), JSON.stringify(index));
+    store.library.invalidate(id);
     return index;
   }
 
@@ -116,11 +120,16 @@ function openBoards(directory) {
     return live.get(liveKey(id, boardId)) ?? readSavedBoard(id, boardId);
   }
 
+  // Keep only counts and revisions, never retain the full scene for inactive boards.
+  const summaries = new Map();
   function summarizeBoards(id, index) {
     return index.boards.map((entry) => {
+      const key = liveKey(id,entry.id);
+      const cached = summaries.get(key);
+      if (cached && !live.has(key)) return cached;
       const state = readBoardState(id, entry.id);
       const elements = Array.isArray(state.scene?.elements) ? state.scene.elements : [];
-      return {
+      const summary = {
         id: entry.id,
         title: typeof state.title === 'string' && state.title ? state.title : entry.title || '',
         revision: Number.isSafeInteger(state.revision) ? state.revision : 0,
@@ -128,6 +137,8 @@ function openBoards(directory) {
         updatedAt: entry.updatedAt || 0,
         drawing: Boolean(state.drawing),
       };
+      if (!summary.drawing) summaries.set(key,summary);
+      return summary;
     });
   }
 
@@ -161,6 +172,14 @@ function openBoards(directory) {
 
   function publish(id, payload = read(id)) {
     listeners.emit(id, { viewData: payload });
+    if (!payload.drawing && (store.playing?.id !== id || (store.playing.boardId !== payload.boardId && live.has(liveKey(id,store.playing.boardId))))) return;
+    if (payload.drawing) {
+      const ref = store.library.refFor(id, payload.boardId);
+      if (store.playing?.id !== id) store.library.update(ref, { opened: Date.now() });
+      store.playing = { id, boardId: payload.boardId };
+    }
+    if (store.playing?.id === id && !payload.drawing) store.playing = null;
+    if (listeners.listenerCount('gallery')) listeners.emit('gallery', { viewData: store.library.project(id, payload) });
   }
 
   function setLive(id, boardId, board, activate = true) {
@@ -202,6 +221,7 @@ function openBoards(directory) {
       throw new Error('画布超出大小上限，请拆分图形或压缩图片后再保存');
     }
     writeAtomic(boardFilename(id, targetBoardId), value);
+    summaries.delete(liveKey(id,targetBoardId));
     const index = readIndex(id);
     const exists = index.boards.some((entry) => entry.id === targetBoardId);
     const now = Date.now();
@@ -216,40 +236,6 @@ function openBoards(directory) {
     return read(id, activate ? targetBoardId : undefined);
   }
 
-  function selectBoard(id, boardId) {
-    const targetBoardId = sanitizeBoardId(boardId);
-    const index = readIndex(id);
-    if (!index.boards.some((entry) => entry.id === targetBoardId)) {
-      throw new Error('目标画布不存在');
-    }
-    saveIndex(id, { ...index, activeBoardId: targetBoardId });
-    const view = read(id, targetBoardId);
-    publish(id, view);
-    return view;
-  }
-
-  function createBoard(id, { title = '', boardId, activate = true } = {}) {
-    const index = readIndex(id);
-    if (index.boards.length >= MAX_BOARDS_PER_SESSION) {
-      throw new Error(`单个会话最多创建 ${MAX_BOARDS_PER_SESSION} 个画布，请删除旧画布后再试`);
-    }
-    const targetBoardId = boardId ? sanitizeBoardId(boardId) : randomUUID();
-    if (index.boards.some((entry) => entry.id === targetBoardId)) {
-      throw new Error('目标画布已存在');
-    }
-    const cleanTitle = String(title ?? '').trim().slice(0, 120);
-    const initial = emptyBoard(cleanTitle);
-    writeAtomic(boardFilename(id, targetBoardId), JSON.stringify(initial));
-    const nextIndex = {
-      activeBoardId: activate ? targetBoardId : index.activeBoardId,
-      boards: [...index.boards, { id: targetBoardId, title: cleanTitle, updatedAt: Date.now() }],
-    };
-    saveIndex(id, nextIndex);
-    const view = read(id, nextIndex.activeBoardId);
-    publish(id, view);
-    return view;
-  }
-
   function renameBoard(id, boardId, title) {
     const targetBoardId = sanitizeBoardId(boardId);
     const index = readIndex(id);
@@ -258,6 +244,7 @@ function openBoards(directory) {
     }
     const cleanTitle = String(title ?? '').trim().slice(0, 120);
     const current = readSavedBoard(id, targetBoardId);
+    summaries.delete(liveKey(id,targetBoardId));
     const updated = { ...current, title: cleanTitle };
     writeAtomic(boardFilename(id, targetBoardId), JSON.stringify(updated));
     const liveEntry = live.get(liveKey(id, targetBoardId));
@@ -278,6 +265,7 @@ function openBoards(directory) {
     if (pos === -1) throw new Error('目标画布不存在');
     const state = readBoardState(id, targetBoardId);
     if (state.drawing) throw new Error('画布正在绘制中，暂时无法删除');
+    summaries.delete(liveKey(id,targetBoardId));
     if (index.boards.length === 1) {
       const current = readSavedBoard(id, targetBoardId);
       const reset = { revision: (current.revision ?? 0) + 1, drawing: false, title: '', scene: { elements: [], files: {} } };
@@ -334,6 +322,7 @@ function openBoards(directory) {
   }
 
   const store = {
+    readBoardState, normalize: normalizeCanvasScene,
     live,
     listeners,
     read,
@@ -343,12 +332,11 @@ function openBoards(directory) {
     setLive,
     clearLive,
     save,
-    selectBoard,
-    createBoard,
     renameBoard,
     deleteBoard,
     waitForSubscriber,
   };
+  store.library = openLibrary(directory, store, readJsonFile, writeAtomic);
   stores.set(directory, store);
   return store;
 }
@@ -363,7 +351,7 @@ function drawTool(boards, { revealPanel }) {
       additionalProperties: false,
       properties: {
         ...authoringParameters,
-        boardId: boardIdSchema,
+        boardId: boardIdSchema, boardRef: refSchema,
         title: { type: 'string', maxLength: 120 },
         mode: { enum: ['append', 'replace', 'new'] },
         revision: { type: 'integer', minimum: 0 },
@@ -395,14 +383,18 @@ function drawTool(boards, { revealPanel }) {
       },
     },
     async execute(args, api, context) {
-      const id = durableKey(api.conversationId);
-      if (!id) throw new Error('Open a conversation before drawing.');
+      const conversation = durableKey(api.conversationId);
+      const shared = args.boardRef ? boards.library.resolve(args.boardRef) : null;
+      const id = shared?.id || conversation;
+      if (shared && args.mode === 'new') throw new Error('新建画板时请省略 boardRef');
+      if (shared && !Number.isSafeInteger(args.revision)) throw new Error('请先读取引用画板的最新版本');
+      if (!conversation) throw new Error('Open a conversation before drawing.');
       const sessionView = boards.read(id);
       if (sessionView.boards.some((entry) => entry.drawing)) {
         throw new Error('The canvas already has a drawing in progress.');
       }
       const explicitTitle = args.spec?.title?.trim() || args.title?.trim() || '';
-      const requestedBoardId = args.boardId ? sanitizeBoardId(args.boardId) : '';
+      const requestedBoardId = shared?.boardId || (args.boardId ? sanitizeBoardId(args.boardId) : '');
       let targetBoardId = requestedBoardId || sessionView.activeBoardId || DEFAULT_BOARD_ID;
       let isCreating = false;
       if (args.mode === 'new') {
@@ -441,12 +433,12 @@ function drawTool(boards, { revealPanel }) {
       const board = { revision: before.revision, drawing: true, title, scene: before.scene };
       const signal = context?.abortSignal;
       signal?.throwIfAborted();
-      boards.setLive(id, targetBoardId, board, true);
+      boards.setLive(id, targetBoardId, board, !shared);
       try {
-        const hadSubscriber = boards.listeners.listenerCount(id) > 0;
-        const subscriberWait = hadSubscriber ? Promise.resolve(false) : boards.waitForSubscriber(id, signal, 1_400);
-        revealPanel?.('board', Number(id));
-        boards.publish(id);
+        const hadSubscriber = boards.listeners.listenerCount('gallery') > 0;
+        const subscriberWait = hadSubscriber ? Promise.resolve(false) : boards.waitForSubscriber('gallery', signal, 1_400);
+        revealPanel?.('board', Number(conversation));
+        boards.publish(id, boards.read(id, targetBoardId));
 
         const legacyGroups = args.spec ? undefined : planDiagram(args, scene.elements);
         const generated = args.spec
@@ -466,22 +458,27 @@ function drawTool(boards, { revealPanel }) {
           const durationMs = Math.min(16_000, Math.max(1_650, added * 390));
           const playback = { startAt: Date.now() + leadInMs, durationMs, firstElement };
           const live = { ...board, scene: target, playback };
-          boards.setLive(id, targetBoardId, live, true);
-          boards.publish(id);
+          boards.setLive(id, targetBoardId, live, !shared);
+          boards.publish(id, boards.read(id, targetBoardId));
           await delay(leadInMs + durationMs + 120, undefined, { signal });
         }
 
         signal?.throwIfAborted();
-        const saved = boards.save(id, targetBoardId, {
+        boards.library.snapshot(id, targetBoardId, before);
+        boards.save(id, targetBoardId, {
           ...board, revision: before.revision + 1, drawing: false, scene: target,
-        }, { activate: true });
+        }, { activate: !shared });
+        boards.library.update(boards.library.refFor(id, targetBoardId), { hidden: false });
+        const saved = boards.read(id, targetBoardId);
         boards.publish(id, saved);
         const { nodes = [], edges = [] } = args.spec ?? args;
-        return result(`Excalidraw canvas "${saved.title || saved.boardId}" updated (boardId: ${saved.boardId}, revision ${saved.revision}). ${nodes.length} nodes and ${edges.length} connections drawn. Total boards in session: ${saved.boards.length}.`);
+        return result(`Excalidraw canvas "${saved.title || saved.boardId}" updated (${shared ? "boardRef: " + args.boardRef : "boardId: " + saved.boardId}, revision ${saved.revision}). ${nodes.length} nodes and ${edges.length} connections drawn. ${shared ? "" : "Total boards in session: " + saved.boards.length + "."}`);
       } finally {
         if (boards.clearLive(id, targetBoardId)) {
-          boards.saveIndex(id, previousIndex);
-          boards.publish(id);
+          const latest = boards.readIndex(id);
+          boards.saveIndex(id, { ...latest, activeBoardId: previousIndex.activeBoardId,
+            boards: latest.boards.flatMap(b => b.id !== targetBoardId ? [b] : previousIndex.boards.filter(p => p.id === targetBoardId)) });
+          boards.publish(id, boards.read(id, isCreating ? undefined : targetBoardId));
         }
       }
     },
@@ -495,18 +492,17 @@ function readTool(boards) {
     replay: 'safe',
     parameters: {
       type: 'object',
-      properties: { boardId: boardIdSchema },
+      properties: { boardId: boardIdSchema, boardRef: refSchema },
       additionalProperties: false,
     },
     async execute(args, api) {
-      const board = boards.read(durableKey(api.conversationId), args?.boardId);
+      const shared = args?.boardRef ? boards.library.resolve(args.boardRef) : null;
+      const board = shared ? boards.read(shared.id, shared.boardId) : boards.read(durableKey(api.conversationId), args?.boardId);
       const elements = board.scene.elements.filter(element => !element.isDeleted);
       const textByContainer = new Map(elements.filter(element => element.type === 'text' && element.containerId)
         .map(element => [element.containerId, element.text]));
       return result(JSON.stringify({
-        boardId: board.boardId,
-        activeBoardId: board.activeBoardId,
-        boards: board.boards,
+        ...(shared ? { boardRef: args.boardRef } : { boardId: board.boardId, activeBoardId: board.activeBoardId, boards: board.boards }),
         title: board.title,
         revision: board.revision,
         drawing: board.drawing,
@@ -530,44 +526,27 @@ export function activate(context) {
     durableExtension: { name: 'studio.excalidraw', tools: [drawTool(boards, context), readTool(boards)] },
     dataSources: {
       scene: {
-        read: ({ durableSessionId }) => ({ viewData: boards.read(durableKey(durableSessionId)) }),
-        subscribe({ durableSessionId }, publish) {
-          const id = durableKey(durableSessionId);
-          if (!id) return;
-          const board = boards.read(id);
-          boards.listeners.on(id, publish);
-          publish({ viewData: board });
-          return () => boards.listeners.off(id, publish);
+        read() {
+          const live = boards.playing;
+          return { viewData: live ? boards.library.project(live.id, boards.read(live.id, live.boardId)) : { home: true } };
         },
-        invoke({ durableSessionId, signal }, method, params) {
+        subscribe(_, publish) {
+          boards.listeners.on('gallery', publish);
+          return () => boards.listeners.off('gallery', publish);
+        },
+        invoke({ signal }, method, params = {}) {
           signal?.throwIfAborted();
-          const id = durableKey(durableSessionId);
-          if (!id) throw new Error('请先打开一个聊天');
-          if (method === 'save') {
-            const revision = params?.revision;
-            if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('画布版本无效');
-            const targetBoardId = params?.boardId
-              ? sanitizeBoardId(params.boardId)
-              : boards.readIndex(id).activeBoardId;
-            const scene = normalizeCanvasScene(params?.scene);
-            const before = boards.read(id, targetBoardId);
-            if (before.drawing || before.revision !== revision) throw new Error('画布正在更新，请读取最新版本后重试');
-            const title = typeof params?.title === 'string' ? params.title.trim().slice(0, 120) : before.title;
-            const saved = boards.save(id, targetBoardId, { ...before, title, revision: revision + 1, scene }, {
-              activate: targetBoardId === boards.readIndex(id).activeBoardId,
-            });
-            boards.publish(id);
-            return saved;
+          if (method === 'copyImage') {
+            if (typeof params.png !== 'string' || params.png.length > 14_000_000 || !params.png.startsWith('data:image/png;base64,')) {
+              throw new Error('图片过大，请导出 PNG');
+            }
+            const { clipboard, nativeImage } = createRequire(import.meta.url)('electron');
+            const image = nativeImage.createFromDataURL(params.png);
+            if (image.isEmpty()) throw new Error('图片无效');
+            clipboard.writeImage(image);
+            return true;
           }
-          if (method === 'selectBoard') return boards.selectBoard(id, params?.boardId);
-          if (method === 'createBoard') return boards.createBoard(id, {
-            title: params?.title,
-            boardId: params?.boardId,
-            activate: params?.activate !== false,
-          });
-          if (method === 'renameBoard') return boards.renameBoard(id, params?.boardId, params?.title);
-          if (method === 'deleteBoard') return boards.deleteBoard(id, params?.boardId);
-          throw new Error(`未知画布操作：${method}`);
+          return boards.library.invoke(method, params);
         },
       },
     },

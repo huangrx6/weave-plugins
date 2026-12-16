@@ -21,7 +21,7 @@
         </div>
       </div>
       <div class="hero-cta">
-        <button id="btn-primary-toggle" class="cta-btn" type="button">保持唤醒</button>
+        <button id="btn-primary-toggle" class="cta-btn" type="button">开启 1h</button>
         <button id="retry" class="cta-btn is-subtle" type="button" hidden>重试</button>
       </div>
     </div>
@@ -46,14 +46,15 @@
     <div class="preset-grid">
       <button class="preset" data-minutes="15" type="button">15m</button>
       <button class="preset" data-minutes="30" type="button">30m</button>
+      <button class="preset" id="favorite" data-minutes="45" type="button">45m</button>
       <button class="preset" data-minutes="60" type="button">1h</button>
       <button class="preset" data-minutes="120" type="button">2h</button>
       <button class="preset" data-minutes="240" type="button">4h</button>
-      <button class="preset" data-minutes="480" type="button">8h</button>
       <button class="preset" data-action="indefinite" type="button">无限期</button>
       <button id="custom-toggle" class="preset" type="button" aria-expanded="false" aria-controls="custom">自定义</button>
     </div>
 
+    <button type="button" id="follow-task" class="preset" hidden>跟随本次 AI 任务 · 最长 2 小时</button>
     <div id="custom" class="custom" hidden>
       <div class="seg" role="tablist" aria-label="自定义方式">
         <button id="tab-duration" class="seg-item is-active" type="button" role="tab" aria-selected="true" aria-controls="form-duration">按时长</button>
@@ -68,11 +69,12 @@
           <input id="input-minutes" type="number" min="0" max="59" value="30" inputmode="numeric" aria-label="分钟">
           <span>分钟</span>
         </div>
-        <button class="submit-btn" type="submit">开启</button>
+        <button class="submit-btn" type="button">开启</button>
       </form>
+      <div id="favorite-option"><button type="button" class="preset" data-minutes="480">8h</button> <label><input type="checkbox" id="pin-duration"> 设为常用时长</label></div>
       <form id="form-until" class="custom-form" hidden>
         <input id="input-until" class="time-field" type="time" value="22:00" required aria-label="结束时刻">
-        <button class="submit-btn" type="submit">开启</button>
+        <button class="submit-btn" type="button">开启</button>
       </form>
     </div>
   </section>
@@ -86,6 +88,20 @@
       <input id="opt-display-sleep" class="switch" type="checkbox" role="switch">
     </label>
 
+  </section>
+
+  <section id="guard-card" class="group-card guard-card" aria-label="高级设置与电源保护">
+    <button id="guard-toggle" class="guard-head" type="button" aria-expanded="false" aria-controls="guard-body">
+      <span class="guard-title">高级设置与电源保护</span>
+      <span class="guard-meta">
+        <span id="guard-summary" class="guard-summary">拔电结束 · ≤20%</span>
+        <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4.5 6.25 8 9.75l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </button>
+
+    <div id="guard-body" class="guard-body" hidden>
     <div id="screensaver-row" class="setting-row is-composite">
       <div class="setting-copy">
         <span class="setting-title">闲置后运行屏保</span>
@@ -111,20 +127,6 @@
         <input id="opt-lid" class="switch" type="checkbox" role="switch" aria-describedby="lid-status">
       </label>
     </div>
-  </section>
-
-  <section id="guard-card" class="group-card guard-card" aria-label="离席与电源保护">
-    <button id="guard-toggle" class="guard-head" type="button" aria-expanded="false" aria-controls="guard-body">
-      <span class="guard-title">离席与电源保护</span>
-      <span class="guard-meta">
-        <span id="guard-summary" class="guard-summary">拔电结束 · ≤20%</span>
-        <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M4.5 6.25 8 9.75l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-    </button>
-
-    <div id="guard-body" class="guard-body" hidden>
       <div id="battery-row" class="guard-stack">
         <div class="guard-label-row">
           <span class="setting-title">拔掉充电器后</span>

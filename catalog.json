@@ -4,11 +4,11 @@
   "plugins": {
     "studio.excalidraw": {
       "packageDir": "packages/excalidraw",
-      "summary": "在聊天旁画出 7 类技术图（含时序图与多阶段流程），接着编辑和导出。",
-      "description": "完全独立的实时画布插件：聊天绘图、手动画布和本地导出。支持架构图、依赖图、流程图、状态图、时序图、拓扑图及思维导图，内置紧凑零交叉布局、多阶段自动折栏与防拖动回弹正交路由。",
+      "summary": "从「我的画板」搜索、收藏和编辑本地白板，也可交给聊天继续画。",
+      "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "homepage": "https://excalidraw.com/",
       "keywords": ["画布", "绘图", "diagram", "mermaid", "excalidraw", "sequence", "时序图"],
-      "publishedAt": "2026-12-03T00:00:00.000Z",
+      "publishedAt": "2026-12-16T18:40:03.051Z",
       "media": {
         "cover": {
           "dark": "previews/excalidraw-cover-dark.webp",
@@ -24,10 +24,10 @@
     },
     "studio.task-board": {
       "packageDir": "packages/task-board",
-      "summary": "跨项目跟踪任务，把本周进展整理成周报。",
-      "description": "按需求、Bug、优化与常规任务分类管理，支持关联单个或多个项目、分列独立滚动与按需加载、进展时间线与归档恢复，并通过工具和技能在临时会话或任意会话中梳理日报与周报。",
+      "summary": "用一句话添加任务，在今日视图跟进进度，批量调整状态、优先级和项目。",
+      "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
       "keywords": ["任务", "看板", "计划", "日报", "周报", "kanban", "tasks"],
-      "publishedAt": "2026-12-09T08:30:00.000Z",
+      "publishedAt": "2026-12-16T18:40:03.051Z",
       "media": {
         "cover": {
           "dark": "previews/task-board-cover-dark.webp",
@@ -60,31 +60,12 @@
         "example": "在知识库中查找关于推理模型的笔记。"
       }
     },
-    "studio.workflow": {
-      "packageDir": "packages/workflow-studio",
-      "summary": "拖拽编排规范化开发流，门禁把关与一键 1-2-3 汇报。",
-      "description": "独立的可视化规范化开发流程引擎：支持 Dify 风格拖拽式流程编排、节点输入输出校验、人类拍板门禁隔离、任意常规/临时会话轻量挂载（≤180 Tokens）以及自动聚合的 1-2-3 领导汇报视图与离线 HTML 导出。",
-      "keywords": ["流程", "工作流", "门禁", "蓝图", "架构", "汇报", "workflow", "dag", "dify"],
-      "publishedAt": "2026-12-03T00:00:00.000Z",
-      "media": {
-        "cover": {
-          "dark": "previews/workflow-studio-cover-dark.webp",
-          "light": "previews/workflow-studio-cover-light.webp"
-        },
-        "preview": {
-          "dark": "previews/workflow-studio-preview-dark.webp",
-          "light": "previews/workflow-studio-preview-light.webp"
-        },
-        "alt": "点阵无限画布上的四节点开发流程与驳回返工弧线、悬浮人工拍板审阅抽屉与底部画布控制栏",
-        "example": "用新项目 0-1 标准流帮我发起一个规范化开发流程，先锁定本期边界。"
-      }
-    },
     "studio.ppt-studio": {
       "packageDir": "packages/ppt-studio",
-      "summary": "逐页排版、全稿总览、配图提示词与本地 PPTX 导出。",
-      "description": "独立的 PPT 工坊。按大纲、风格和试做逐步确认，单页与整稿总览切换，自动排版并生成逐图提示词，支持本地质检与可编辑 PowerPoint 导出。",
+      "summary": "预览十种模板，在画布直接改字、移动元素，对比 AI 修改前后的页面。",
+      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
       "keywords": ["PPT", "幻灯片", "演示文稿", "路演", "汇报", "pptx", "slides", "presentation"],
-      "publishedAt": "2026-12-16T17:33:39.070Z",
+      "publishedAt": "2026-12-16T18:40:03.051Z",
       "media": {
         "cover": {
           "dark": "previews/ppt-studio-cover-dark.webp",
@@ -100,10 +81,10 @@
     },
     "studio.keep-awake": {
       "packageDir": "packages/keep-awake",
-      "summary": "按时长或指定时刻保持电脑唤醒，拔电、低电量与合盖运行都有安全收尾。",
-      "description": "独立的桌面防休眠插件：支持无限期、快捷时长、自定义时长与直到指定时刻，可让显示器照常熄灭或在闲置后拉起屏幕保护；拔掉充电器、断开扩展坞、电池低电量或锁屏时自动结束或暂停，MacBook 合盖运行带一次性授权与崩溃自恢复。",
+      "summary": "记住常用防休眠时长，也可跟随当前 AI 任务自动结束。",
+      "description": "可按时长、指定时刻或当前 AI 任务保持电脑唤醒。任务跟随默认最多两小时，支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
       "keywords": ["防休眠", "保持唤醒", "屏幕保护", "电源", "合盖运行", "咖啡因", "amphetamine", "keep awake", "caffeine"],
-      "publishedAt": "2026-12-10T00:00:00.000Z",
+      "publishedAt": "2026-12-16T18:40:03.051Z",
       "media": {
         "cover": {
           "dark": "previews/keep-awake-cover-dark.webp",

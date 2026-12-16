@@ -639,6 +639,9 @@ export function activate({ dataDirectory, now }) {
             case 'createTask':
               result = store.createTask(params);
               break;
+            case 'batchUpdate':
+              result = store.batchUpdate(params);
+              break;
             case 'updateTask':
               result = store.updateTask(params);
               break;

@@ -390,6 +390,15 @@ export function openTaskStore(directory, now = () => new Date()) {
     if (archived === 'active') baseConditions.push('t.archived_at IS NULL');
     else if (archived === 'archived') baseConditions.push('t.archived_at IS NOT NULL');
 
+    if (raw.today) {
+      baseConditions.push("t.status != 'done' AND (t.status = 'in_progress' OR t.planned_end_at < ?)");
+      baseValues.push(dateBoundary('today', localDay(now()), true));
+    }
+    if (raw.focus === 'overdue') {
+      baseConditions.push("t.status != 'done' AND t.planned_end_at < ?");
+      baseValues.push(now().toISOString());
+    }
+    if (raw.focus === 'important') baseConditions.push("t.priority IN ('urgent','high')");
     if (priority) {
       baseConditions.push('t.priority = ?');
       baseValues.push(priority);
@@ -579,6 +588,26 @@ export function openTaskStore(directory, now = () => new Date()) {
   }
 
   function updateTask(input) {
+    return inTransaction(() => updateOne(input));
+  }
+
+  function batchUpdate({ items, field, value }) {
+    if (!Array.isArray(items) || !items.length || items.length > 500) throw new Error('一次请选择 1–500 项任务');
+    if (!['priority', 'status', 'addProject'].includes(field)) throw new Error('批量字段无效');
+    return inTransaction(() => {
+      for (const { id, revision } of items) {
+        const task = findTask(normalizeTaskId(id));
+        if (!task || task.archivedAt || task.revision !== revision) throw new Error('任务已变化，请重新选择');
+        const fields = field === 'addProject'
+          ? { projects: [...new Set([...task.projects, text(value, '项目', 80)])] }
+          : { [field]: value };
+        updateOne({ id, revision, fields });
+      }
+      return { updated: items.length };
+    });
+  }
+
+  function updateOne(input) {
     const source = object(input, '更新任务');
     const id = normalizeTaskId(source.id);
     const rawFields = source.fields ?? source;
@@ -591,27 +620,26 @@ export function openTaskStore(directory, now = () => new Date()) {
       ? null
       : integer(source.revision, 1, Number.MAX_SAFE_INTEGER, '任务版本');
     const time = now().toISOString();
-    return inTransaction(() => {
-      const current = findTask(id);
-      if (!current) throw new Error('任务不存在');
-      const targetRevision = expectedRevision ?? current.revision;
-      if (current.revision !== targetRevision) throw new Error('任务已被更新，请重新打开任务后再保存');
-      const next = autoAdjustTimestamps(current, fields, time);
-      const schedule = scheduleValues(next);
-      const result = updateTaskStmt.run(
-        next.title, next.details, next.status, next.priority, next.type,
-        JSON.stringify(next.projects),
-        ...schedule, time, id, targetRevision,
-      );
-      if (result.changes === 0) throw new Error('任务已被更新，请重新打开任务后再保存');
-      if (next.status !== current.status) {
-        insertActivityStmt.run(randomUUID(), id, 'status_changed', current.status, next.status, '', time);
-      }
-      if (noteBody) {
-        insertActivityStmt.run(randomUUID(), id, 'note', null, null, noteBody, time);
-      }
-      return findTask(id);
-    });
+    const current = findTask(id);
+    if (!current) throw new Error('任务不存在');
+    const targetRevision = expectedRevision ?? current.revision;
+    if (current.revision !== targetRevision) throw new Error('任务已被更新，请重新打开任务后再保存');
+    const next = autoAdjustTimestamps(current, fields, time);
+    const schedule = scheduleValues(next);
+    const result = updateTaskStmt.run(
+      next.title, next.details, next.status, next.priority, next.type,
+      JSON.stringify(next.projects),
+      ...schedule, time, id, targetRevision,
+    );
+    if (result.changes === 0) throw new Error('任务已被更新，请重新打开任务后再保存');
+    if (next.status !== current.status) {
+      insertActivityStmt.run(randomUUID(), id, 'status_changed', current.status, next.status, '', time);
+    }
+    if (noteBody) {
+      insertActivityStmt.run(randomUUID(), id, 'note', null, null, noteBody, time);
+    }
+    return findTask(id);
+
   }
 
   function getDetail(id, options) {
@@ -1062,6 +1090,7 @@ export function openTaskStore(directory, now = () => new Date()) {
     createTask,
     createTasks,
     updateTask,
+    batchUpdate,
     deleteTask,
     addNote,
     deleteNote,

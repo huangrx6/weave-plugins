@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#386cd6" />
   <title>Weave Plugins（织序插件）· 织散为序，延展其器</title>
-  <meta name="description" content="Weave（织序）官方插件目录——织散为序，延展其器。浏览开发流、任务看板、知识库、Excalidraw、PPT 工坊与防休眠，查看预览与插件源。"/>
+  <meta name="description" content="Weave（织序）官方插件目录——织散为序，延展其器。浏览任务看板、知识库、Excalidraw、PPT 工坊与防休眠，查看预览与插件源。"/>
   <link rel="icon" type="image/svg+xml" href="./assets/weave-mark.svg" />
   <link rel="stylesheet" href="./styles/market.css" />
   <script>
@@ -51,7 +51,7 @@
 
         <h1 id="hero-title">Weave 插件库</h1>
         <p class="hero-sub">
-          织散为序，延展其器。用开发流组织任务，在白板上推演方案，把结论存进笔记、做成演示。六款官方插件，按需安装。
+          织散为序，延展其器。用看板跟进任务，在白板上推演方案，把结论存进笔记、做成演示。五款官方插件，按需安装。
         </p>
 
         <div class="hero-actions">
@@ -73,7 +73,7 @@
           <div class="hero-browser">
             <div class="hero-browser-bar">
               <div class="hb-dots"><i></i><i></i><i></i></div>
-              <div class="hb-url" id="heroStageUrl">pi-ext://view/user/studio.workflow/ui/index.html</div>
+              <div class="hb-url" id="heroStageUrl">pi-ext://view/user/studio.task-board/ui/index.html</div>
               <span class="hb-pill">UI · LIVE</span>
             </div>
             <div class="hero-browser-media">
@@ -93,7 +93,7 @@
             </div>
             <div class="hfp-list" id="heroSwitchList"></div>
             <div class="hfp-foot">
-              <span id="heroFloatStat">6 款已校验</span>
+              <span id="heroFloatStat">5 款已校验</span>
               <button type="button" class="hfp-btn" id="heroOpenDetailBtn">查看工具 API ↗</button>
             </div>
           </aside>
@@ -105,7 +105,7 @@
     <section class="toolkit-section" id="toolkit" aria-labelledby="toolkit-title">
       <div class="wrap">
         <div class="center-head" data-reveal>
-          <h2 id="toolkit-title">专为本地研发打造的<br>六款官方插件。</h2>
+          <h2 id="toolkit-title">专为本地研发打造的<br>五款官方插件。</h2>
           <p>在能力中心查看工具和权限。插件界面跟随 Weave 主题，扩展代码在桌面主进程运行，请只安装可信来源。</p>
           <div style="margin-top:22px">
             <a class="sp-btn sp-btn-black" href="#install-cta">
@@ -143,14 +143,14 @@
           <div class="ai-card">
             <div class="ai-card-top">
               <span class="ai-pill-switch"><b>插件工具</b><span>模型原生调用</span></span>
-              <span class="ai-token-tag">未挂载 0 Tokens · 已挂载 ≤180 Tokens</span>
+              <span class="ai-token-tag">工具调用示例</span>
             </div>
             <div class="ai-orb-wrap">
               <div class="ai-orb" aria-hidden="true"></div>
-              <p class="ai-prompt-title">在任意对话或临时会话中直接驱动插件</p>
+              <p class="ai-prompt-title">选择一个例子，查看插件如何响应</p>
             </div>
             <div class="ai-chips" id="aiChips">
-              <button type="button" class="active" data-ai-idx="0">用 0-1 标准流发起新项目</button>
+              <button type="button" class="active" data-ai-idx="0">为季度复盘新建演示文稿</button>
               <button type="button" data-ai-idx="1">汇总本周任务看板周报</button>
               <button type="button" data-ai-idx="2">检索 PARA 知识库架构笔记</button>
               <button type="button" data-ai-idx="3">用 Excalidraw 画出系统拓扑</button>
@@ -161,14 +161,14 @@
 
         <div class="ai-copy" data-reveal>
           <span class="eyebrow-pill">AI-NATIVE TOOLS &amp; SKILLS</span>
-          <h2 id="ai-title">直接用自然语言，<br>跨会话驱动每个插件。</h2>
+          <h2 id="ai-title">用一句话，<br>让插件帮你动手。</h2>
           <p>
-            插件不只是静态侧边栏——每个官方插件都内置正交的 <code>agent.tools</code> 与按需激活技能。无论你在项目主会话还是无目录的临时对话里，一句口语就能初始化开发流程、校验准出门禁、梳理周报或绘制架构图。
+            让 AI 从本地笔记里找出项目背景，汇总看板上的本周进展，再交给 PPT 工坊整理成演示大纲。你可以在面板里逐页调整，最后导出 PowerPoint。
           </p>
           <div style="margin-top:24px">
-            <button type="button" class="sp-btn sp-btn-black" id="aiInspectWorkflowBtn">
+            <button type="button" class="sp-btn sp-btn-black" id="aiInspectPptBtn">
               <span class="sp-circle sp-left" aria-hidden="true">↗</span>
-              <span class="sp-label">查看规范化开发流 8 个 API</span>
+              <span class="sp-label">查看 PPT 工坊工具</span>
               <span class="sp-circle sp-right" aria-hidden="true">↗</span>
             </button>
           </div>
@@ -181,7 +181,7 @@
       <div class="wrap fill-inner">
         <h2 class="fill-heading" id="fill-title" data-scroll-fill>
           <span class="fill-line">一个插件源。</span>
-          <span class="fill-line">六款官方插件，</span>
+          <span class="fill-line">五款官方插件，</span>
           <span class="fill-line">从计划到交付。</span>
         </h2>
         <p class="fill-sub" data-reveal>
@@ -198,52 +198,52 @@
           <article class="feat-card" data-reveal>
             <div class="feat-media fm-dag">
               <div class="demo-dag">
-                <span class="dn dn-1">定界</span>
+                <span class="dn dn-1">大纲</span>
                 <span class="de"></span>
-                <span class="dn dn-2">原型 <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                <span class="dn dn-2">试做 <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
                 <span class="de"></span>
-                <span class="dn dn-3">架构</span>
+                <span class="dn dn-3">导出</span>
               </div>
             </div>
-            <h3>Dify 风格拖拽编排</h3>
-            <p>基于 React Flow 与 Dagre 自动排版，自由拖拽连线、右键菜单与 DAG 环路拦截。</p>
+            <h3>PPT 工坊分步制稿</h3>
+            <p>预览十种模板，双击改字，拖动调整布局。可对比 AI 修改前后的页面并导出可编辑的 PPTX。</p>
           </article>
 
           <!-- 2 -->
           <article class="feat-card" data-reveal>
             <div class="feat-media fm-gate">
               <div class="demo-gate">
-                <span class="dg-badge">AI 提交产物 ✓</span>
-                <span class="dg-lock"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>等待人工拍板放行</span>
+                <span class="dg-badge">第 3 页 · 已确认</span>
+                <span class="dg-lock"><svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>已锁定此页</span>
               </div>
             </div>
-            <h3>审批留给负责人</h3>
-            <p>节点审批与驳回仅限沙箱 UI 特权触发，绝不暴露给模型，杜绝 AI 自审自批。</p>
+            <h3>锁定已定稿的页面</h3>
+            <p>锁定满意的幻灯片，继续让 AI 修改其他页面，保留已经确认的内容。</p>
           </article>
 
           <!-- 3 -->
           <article class="feat-card" data-reveal>
             <div class="feat-media fm-loop">
               <div class="demo-loop">
-                <span>一个流程</span>
-                <b class="loop-words"><i>蓝图清晰</i><i>边界锁定</i><i>架构可视</i><i>汇报123</i></b>
+                <span>任务回顾</span>
+                <b class="loop-words"><i>按日汇总</i><i>按周汇总</i><i>跨项目查看</i><i>自选时间段</i></b>
               </div>
             </div>
-            <h3>1-2-3 领导汇报视图</h3>
-            <p>自动聚合已验收节点产出为蓝图、功能边界与 3 分钟演示剧本，支持离线导出 HTML。</p>
+            <h3>从进展记录生成周报</h3>
+            <p>指定时间段，让 AI 从任务状态和进展记录中整理工作小结，归档的任务也能查到。</p>
           </article>
 
           <!-- 4 -->
           <article class="feat-card" data-reveal>
             <div class="feat-media fm-attach">
               <div class="demo-attach">
-                <span class="da-off">未挂载 · 0 Tokens</span>
-                <span class="da-arrow">⇄</span>
-                <span class="da-on">WF-001 · ≤180 Tokens</span>
+                <span class="da-off">屏幕可熄灭</span>
+                <span class="da-arrow">＋</span>
+                <span class="da-on">系统保持唤醒</span>
               </div>
             </div>
-            <h3>跨会话轻量挂载</h3>
-            <p>不强绑定任何代码仓库；常规会话与临时对话均可按需挂载续接上下文，零浪费。</p>
+            <h3>定时防止电脑休眠</h3>
+            <p>可跟随当前 AI 任务保持唤醒，任务结束时自动停止。也可按常用时长开启，允许屏幕正常熄灭。</p>
           </article>
 
           <!-- 5 -->
@@ -295,7 +295,7 @@
               </svg>
             </div>
             <h3>Excalidraw 实时白板</h3>
-            <p>对话中自动唤起画布逐笔绘制流程图与架构拓扑，按会话本机留存并支持随时导出。</p>
+            <p>在「我的画板」搜索和收藏白板，直接编辑，或选一张交给聊天继续画。</p>
           </article>
 
           <!-- 9 -->
@@ -398,16 +398,16 @@
                 <span class="faq-plus">+</span>
               </button>
               <div class="faq-a">
-                <p>完全支持。包括「规范化开发流」、「任务看板」和「知识库」在内的全局插件均支持在临时会话中直接调用工具、挂载流程单号、梳理周报或检索笔记。</p>
+                <p>可以。比如在临时对话里查询看板并整理周报，或用 PPT 工坊制作演示文稿。临时对话中的任务看板工具只支持读取。</p>
               </div>
             </article>
             <article class="faq-item">
               <button type="button" class="faq-q" aria-expanded="false">
-                <span>「规范化开发流」如何防止 AI 自己跳过审批门禁？</span>
+                <span>切换聊天后，怎么找回之前的画布？</span>
                 <span class="faq-plus">+</span>
               </button>
               <div class="faq-a">
-                <p>人类拍板/驳回接口 <code>decideNode</code> 仅通过沙箱 UI 的受控 RPC 暴露给用户点击，绝不注册为模型工具。当节点开启人工拍板时，模型推进只能进入「待拍板」并等待你亲自放行。</p>
+                <p>从工具栏打开 Excalidraw，或输入 <code>/excalidraw</code>。在「我的画板」选择「来自聊天」，也可以按名称搜索。打开后点击「在聊天中引用画板」即可在其他聊天中继续。</p>
               </div>
             </article>
             <article class="faq-item">
@@ -432,7 +432,7 @@
           <span class="mini-spark">✦</span>
         </div>
         <h2 id="prefooter-title">把插件装到<br>你的 Weave。</h2>
-        <p>一键订阅官方插件源，解锁规范化开发流、任务看板、知识库与实时白板。</p>
+        <p>一键订阅官方插件源，按需安装任务看板、知识库、Excalidraw、PPT 工坊和防止电脑休眠。</p>
         <div class="prefooter-url">
           <code>https://huangrx6.github.io/weave-plugins/registry.json</code>
           <button type="button" class="sp-btn sp-btn-white" id="footerCopyBtn">
@@ -458,10 +458,11 @@
         <div class="footer-cols">
           <div>
             <h4>官方插件</h4>
-            <a href="#toolkit">规范化开发流</a>
+            <a href="#toolkit">PPT 工坊</a>
             <a href="#toolkit">全局任务看板</a>
             <a href="#toolkit">PARA 知识库</a>
             <a href="#toolkit">Excalidraw 白板</a>
+            <a href="#toolkit">防止电脑休眠</a>
           </div>
           <div>
             <h4>资源与接口</h4>

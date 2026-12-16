@@ -532,3 +532,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ka-accent);
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar, color-mix(in srgb, var(--ka-text) 16%, transparent)); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover, color-mix(in srgb, var(--ka-text) 28%, transparent)); }
+
+.hero[data-state="active"], .preset.is-selected {
+  --ka-success: light-dark(#975408, #f7bf67);
+  --ka-success-soft: light-dark(#fff0d9, #49351f);
+  --ka-accent: var(--ka-success);
+  --ka-accent-soft: var(--ka-success-soft);
+  --ka-accent-border: color-mix(in srgb, var(--ka-success) 40%, transparent);
+}
+.hero[data-state="active"] .hero-value { font: 600 23px/1.2 var(--font, system-ui); font-variant-numeric:tabular-nums; letter-spacing:-.04em }
+#follow-task { width:100%; margin-top:6px; color:var(--ka-text); background:var(--ka-accent-soft) }
+#favorite-option { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--ka-muted) }
+#favorite-option input { accent-color:var(--ka-accent) }
+.guard-body .setting-row { padding-inline:0 }

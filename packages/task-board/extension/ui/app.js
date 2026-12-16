@@ -1,3 +1,4 @@
+import { parseQuickTask, deadlineLabel } from './quick.js';
 import {
   closeActivePopover,
   isPopoverEventTarget,
@@ -66,6 +67,7 @@ function defaultColumnLimits() {
 
 const state = {
   view: 'board', // 'board' | 'list' | 'archive'
+  focus: '',
   filtersOpen: false,
   typeFilter: '',
   projectFilter: '',
@@ -153,6 +155,8 @@ function buildQueryParams() {
   return {
     view: 'board',
     archived: 'active',
+    focus: state.focus,
+    today: state.view === 'today',
     dateField: 'createdAt',
     perColumn: true,
     columnLimits: { ...state.columnLimits },
@@ -163,6 +167,10 @@ function buildQueryParams() {
     ...(state.boardDay ? { from: state.boardDay, to: state.boardDay } : {}),
   };
 }
+
+setInterval(() => {
+  if (!document.hidden && (state.view === 'today' || state.focus === 'overdue')) syncQuery();
+}, 60000);
 
 function syncQuery() {
   post({ type: 'view:query', params: buildQueryParams() });
@@ -240,31 +248,14 @@ function scheduleBadgeInfo(task) {
   }
 
   if (Number.isFinite(endMs)) {
-    const diffHours = (endMs - nowMs) / 3_600_000;
-    const diffDays = Math.ceil(diffHours / 24);
-    if (diffHours < 0) {
-      const overDays = Math.max(1, Math.ceil(Math.abs(diffHours) / 24));
+    const relative = deadlineLabel(new Date(endMs), new Date(nowMs));
+    if (relative) {
+      const late = endMs < nowMs;
       return {
-        tone: 'overdue',
-        icon: ICON_ALERT,
-        text: `已逾期 ${overDays} 天`,
-        progress: 100,
-      };
-    }
-    if (localDay(new Date(endMs)) === localDay(new Date(nowMs))) {
-      return {
-        tone: 'soon',
-        icon: ICON_CLOCK,
-        text: `今日 ${pad(new Date(endMs).getHours())}:${pad(new Date(endMs).getMinutes())} 截止`,
-        progress,
-      };
-    }
-    if (diffDays <= 2) {
-      return {
-        tone: 'soon',
-        icon: ICON_CLOCK,
-        text: `剩余 ${diffDays} 天 · ${shortDayFmt.format(new Date(endMs))}`,
-        progress,
+        tone: late ? 'overdue' : 'soon',
+        icon: late ? ICON_ALERT : ICON_CLOCK,
+        text: relative,
+        progress: late ? 100 : progress,
       };
     }
     return {
@@ -303,7 +294,7 @@ function openTemporarySummary(kind) {
       type: 'view:openTemporaryChat',
       title: `本周周报`,
       autoSubmit: true,
-      prompt: `请调用 task_board_summary（from="${week.from}", to="${week.to}"${state.projectFilter ? `, project="${state.projectFilter}"` : ''}）梳理我本周（${week.from} 至 ${week.to}）的任务看板记录${projectNote}，按「本周成果（按需求/Bug修复/优化/常规任务分类，同一任务去重）/ 跨天推进（合并多天进展）/ 仍待解决的问题 / 下周计划」格式生成一份中文周报，并标注多项目对接任务的关联项目。`,
+      prompt: `请调用 task_board_summary（from="${week.from}", to="${week.to}"${state.projectFilter ? `, project="${state.projectFilter}"` : ''}）梳理我本周（${week.from} 至 ${week.to}）的任务看板记录${projectNote}，按「本周成果（按需求/Bug修复/优化/常规任务分类，同一任务去重）/ 跨天推进（合并多天进展）/ 遗留风险（列出受阻原因、逾期项与下一步）/ 下周计划（按优先级排序）」生成中文周报，标注项目和截止时间。已记录事实与建议分开，缺少信息时标明待确认，结果被截断时继续查询。`,
     });
     return;
   }
@@ -682,6 +673,121 @@ function renderActiveFilterChips() {
   `;
 }
 
+const selected = new Map();
+const quickDrafts = new Map();
+let batchMode = false;
+let batchBusy = false;
+
+function quickForm(status = 'todo') {
+  return state.invocable ? `<div class="tb-quick" data-quick="${status}">
+    <input aria-label="快速添加到${esc(STATUS_LABELS[status])}" maxlength="200" placeholder="添加任务，回车保存" value="${esc(quickDrafts.get(status) || '')}">
+    <button type="button" class="tb-icon-btn" title="添加任务" aria-label="添加任务">${ICON_PLUS}</button>
+    <small></small></div>` : '';
+}
+
+function picker(task) {
+  if (!batchMode) return '';
+  return `<input type="checkbox" data-pick="${esc(task.id)}" aria-label="选择 ${esc(task.title)}" ${selected.has(task.id) ? 'checked' : ''}>`;
+}
+
+function renderShortcuts() {
+  if (state.view === 'archive') return '';
+  const projects = allKnownProjects();
+  if (batchMode) return `<div class="tb-shortcuts">
+    <strong>已选 ${selected.size}</strong>
+    <select id="bulk-field" aria-label="批量修改">
+      <option value="">批量修改…</option>
+      ${Object.entries(STATUS_LABELS).map(([key,label]) => `<option value="status:${key}">状态 · ${label}</option>`).join('')}
+      ${Object.entries(PRIORITY_LABELS).map(([key,label]) => `<option value="priority:${key}">优先级 · ${label}</option>`).join('')}
+      ${projects.map(name => `<option value="addProject:${esc(name)}">追加项目 · ${esc(name)}</option>`).join('')}
+      <option value="addProject:">追加新项目…</option>
+    </select>
+    <input id="bulk-new" hidden aria-label="新项目名称" placeholder="新项目名称" maxlength="80">
+    <button data-bulk ${batchBusy || !selected.size ? 'disabled' : ''}>应用</button><button data-multi>取消</button></div>`;
+  return `<div class="tb-shortcuts">
+    <select id="quick-project" aria-label="按项目筛选"><option value="">全部项目</option>
+    ${projects.map(name => `<option ${state.projectFilter === name ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
+    <button data-focus="overdue" aria-pressed="${state.focus === 'overdue'}">已逾期</button>
+    <button data-focus="important" aria-pressed="${state.focus === 'important'}">高优先级</button>
+    ${state.invocable ? '<button data-multi>多选</button>' : ''}
+    </div>`;
+}
+
+function bindShortcuts(root) {
+  root.querySelector('#quick-project')?.addEventListener('change', e => {
+    state.projectFilter = e.target.value;
+    refreshFilters();
+  });
+  root.querySelectorAll('[data-focus]').forEach(btn => btn.onclick = () => {
+    state.focus = state.focus === btn.dataset.focus ? '' : btn.dataset.focus;
+    refreshFilters();
+  });
+  root.querySelector('[data-multi]')?.addEventListener('click', () => {
+    batchMode = !batchMode;
+    selected.clear();
+    render();
+  });
+  root.querySelectorAll('[data-pick]').forEach(box => box.onchange = () => {
+    const id = box.dataset.pick;
+    const task = allLoadedTasks().find(item => item.id === id);
+    if (box.checked && task) selected.set(id, task.revision);
+    else selected.delete(id);
+    root.querySelector('.tb-shortcuts strong').textContent = '已选 ' + selected.size;
+    root.querySelector('[data-bulk]').disabled = batchBusy || !selected.size;
+  });
+  root.querySelector('#bulk-field')?.addEventListener('change', e => {
+    const input = root.querySelector('#bulk-new');
+    input.hidden = e.target.value !== 'addProject:';
+    if (!input.hidden) input.focus();
+  });
+  root.querySelector('[data-bulk]')?.addEventListener('click', async () => {
+    const choice = root.querySelector('#bulk-field').value;
+    if (!choice || batchBusy || !selected.size) return;
+    const i = choice.indexOf(':');
+    const value = choice.slice(i + 1) || root.querySelector('#bulk-new').value.trim();
+    if (!value) return root.querySelector('#bulk-new').focus();
+    batchBusy = true;
+    try {
+      await invoke('batchUpdate', { items: Array.from(selected, ([id, revision]) => ({ id, revision })),
+        field: choice.slice(0,i), value });
+      state.actionError = '';
+      batchMode = false;
+    } catch (err) { state.actionError = err.message; }
+    finally { batchBusy = false; selected.clear(); render(); }
+  });
+  root.querySelectorAll('[data-quick]').forEach(form => {
+    const status = form.dataset.quick;
+    const input = form.querySelector('input');
+    input.oninput = () => {
+      quickDrafts.set(status, input.value);
+      const parsed = parseQuickTask(input.value);
+      const hint = [parsed.plannedEndAt && new Date(parsed.plannedEndAt).toLocaleString('zh-CN', { month:'numeric', day:'numeric',hour:'2-digit',minute:'2-digit' }),
+        PRIORITY_LABELS[parsed.priority]].filter(Boolean);
+      form.querySelector('small').textContent = hint.join(' · ');
+    };
+    input.oninput();
+    const createQuick = async () => {
+      if (!input.value.trim() || input.disabled) return;
+      input.disabled = true;
+      try {
+        await invoke('createTask', { status, ...(state.typeFilter && {type:state.typeFilter}),
+          ...(state.projectFilter && {projects:[state.projectFilter]}),
+          ...(state.priorityFilter && {priority:state.priorityFilter}), ...parseQuickTask(input.value) });
+        state.actionError = '';
+        quickDrafts.delete(status);
+      } catch (err) { state.actionError = err.message; }
+      render();
+      root.querySelector(`[data-quick="${status}"] input`)?.focus({preventScroll:true});
+    };
+    form.querySelector('button').onclick = createQuick;
+    input.onkeydown = event => {
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      void createQuick();
+    };
+  });
+}
+
 function renderCardHtml(task) {
   const sched = scheduleBadgeInfo(task);
   const projectsHtml = (task.projects || [])
@@ -691,6 +797,7 @@ function renderCardHtml(task) {
   return `
     <article class="tb-card" draggable="${state.invocable ? 'true' : 'false'}" data-task-id="${esc(task.id)}" data-status="${esc(task.status)}" data-priority="${esc(task.priority)}">
       <div class="tb-card-badges">
+        ${picker(task)}
         <span class="tb-priority-tag" data-priority="${esc(task.priority)}">
           ${priorityIconSvg(task.priority)}
           <span>${esc(PRIORITY_LABELS[task.priority] || '普通')}</span>
@@ -834,7 +941,7 @@ function renderColumnLoadMore(status, col, variant = 'column') {
 function renderBoardBody() {
   const snap = state.snapshot;
   const counts = snap?.counts ?? { doneActive: 0 };
-  const hasFilters = Boolean(activeFilterCount() || state.boardSearch.trim() || state.statusFocus);
+  const hasFilters = Boolean(activeFilterCount() || state.boardSearch.trim() || state.statusFocus || state.focus || state.view === 'today');
 
   if (state.loading && !snap) {
     return `<div class="tb-empty"><p>正在读取任务…</p></div>`;
@@ -846,8 +953,9 @@ function renderBoardBody() {
     return `
       ${renderActiveFilterChips()}
       <div class="tb-empty">
-        <h3>${hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
-        <p>${hasFilters ? '调整筛选条件或关键词，查看全部任务。' : '点击右上角「新增任务」开始规划工作。'}</p>
+        <h3>${state.view === 'today' ? '今日暂无待处理任务' : hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
+        <p>${hasFilters ? '调整筛选条件或关键词，查看全部任务。' : '试试输入「明天下午完成登录页面 高优」'}</p>
+        ${!hasFilters ? quickForm() : ''}
         ${hasFilters ? '<button type="button" class="tb-subtle-btn" data-action="clear-filters">查看全部任务</button>' : ''}
       </div>
     `;
@@ -876,12 +984,7 @@ function renderBoardBody() {
           ${cards.map(renderCardHtml).join('')}
           ${renderColumnLoadMore(status, col, 'column')}
         </div>
-        ${state.invocable ? `
-          <button type="button" class="tb-column-add-btn" data-action="add-in-column" data-status="${status}">
-            ${ICON_PLUS}
-            <span>添加任务</span>
-          </button>
-        ` : ''}
+        ${quickForm(status)}
       </section>
     `;
   }).join('');
@@ -897,7 +1000,7 @@ function renderBoardBody() {
 
 function renderListBody() {
   const snap = state.snapshot;
-  const hasFilters = Boolean(activeFilterCount() || state.boardSearch.trim() || state.statusFocus);
+  const hasFilters = Boolean(activeFilterCount() || state.boardSearch.trim() || state.statusFocus || state.focus || state.view === 'today');
 
   if (state.loading && !snap) {
     return `<div class="tb-empty"><p>正在读取任务…</p></div>`;
@@ -913,8 +1016,9 @@ function renderListBody() {
       ${totalCount ? renderOverviewStrip(columns) : ''}
       ${renderActiveFilterChips()}
       <div class="tb-empty">
-        <h3>${hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
-        <p>${hasFilters ? '调整状态、优先级或搜索词再试试。' : '点击右上角「新增任务」开始规划工作。'}</p>
+        <h3>${state.view === 'today' ? '今日暂无待处理任务' : hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
+        <p>${hasFilters ? '调整状态、优先级或搜索词再试试。' : '试试输入「明天下午完成登录页面 高优」'}</p>
+        ${!hasFilters ? quickForm() : ''}
         ${hasFilters ? '<button type="button" class="tb-subtle-btn" data-action="clear-filters">查看全部任务</button>' : ''}
       </div>
     `;
@@ -939,6 +1043,7 @@ function renderListBody() {
             return `
               <li class="tb-list-row" data-task-id="${esc(task.id)}" data-status="${esc(task.status)}">
                 <div class="tb-list-main">
+                  ${picker(task)}
                   <span class="tb-priority-tag" data-priority="${esc(task.priority)}">${priorityIconSvg(task.priority)}<span>${esc(PRIORITY_LABELS[task.priority] || '普通')}</span></span>
                   <span class="tb-type-tag" data-type="${esc(task.type)}">${esc(TYPE_SHORT[task.type] || '常规')}</span>
                   <button type="button" class="tb-card-title tb-list-title" data-action="edit" data-id="${esc(task.id)}">${esc(task.title)}</button>
@@ -1295,6 +1400,7 @@ function render() {
   badge.textContent = count;
 
   const root = document.getElementById('tb-content');
+  const focusedQuick = document.activeElement?.closest('[data-quick]')?.dataset.quick;
   const savedScrolls = {
     board: root.querySelector('.tb-board-scroll')?.scrollTop ?? 0,
     list: root.querySelector('.tb-list-scroll')?.scrollTop ?? 0,
@@ -1307,13 +1413,14 @@ function render() {
   const selection = search?.id === 'tb-archive-search' ? [search.selectionStart, search.selectionEnd] : null;
   const bodyHtml = state.view === 'archive'
     ? renderArchiveBody()
-    : state.view === 'list'
+    : ['list', 'today'].includes(state.view)
       ? renderListBody()
       : renderBoardBody();
 
   root.innerHTML = `
     ${state.error ? `<div class="tb-feedback" role="status"><span>无法读取任务看板：${esc(state.error)}</span><button type="button" class="tb-subtle-btn" data-action="retry">重试</button></div>` : ''}
     ${state.actionError ? `<div class="tb-feedback" role="alert"><span>${esc(state.actionError)}</span><button type="button" class="tb-icon-btn" data-action="clear-error" aria-label="关闭提示">${ICON_CLOSE}</button></div>` : ''}
+    ${renderShortcuts()}
     ${bodyHtml}
   `;
 
@@ -1334,12 +1441,15 @@ function render() {
     input?.setSelectionRange(...selection);
   }
   bindEvents(root);
+  bindShortcuts(root);
+  if (focusedQuick) root.querySelector(`[data-quick="${focusedQuick}"] input`)?.focus({preventScroll:true});
 }
 
 let searchTimer;
 
 function refreshFilters() {
   if (state.filtersOpen) renderFilterFields();
+  selected.clear();
   state.offset = 0;
   resetColumnLimits();
   syncQuery();
@@ -1347,6 +1457,8 @@ function refreshFilters() {
 }
 
 function clearFilters() {
+  if (state.view === 'today') state.view = 'list';
+  state.focus = '';
   state.typeFilter = '';
   state.projectFilter = '';
   state.priorityFilter = '';
@@ -1375,7 +1487,10 @@ function bindToolbar(root) {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-view');
       if (next === state.view) return;
-      const switchingArchive = (next === 'archive') !== (state.view === 'archive');
+      const switchingArchive = ['archive','today'].includes(next) || ['archive','today'].includes(state.view);
+      state.statusFocus = '';
+      batchMode = false;
+      selected.clear();
       state.view = next;
       setFiltersOpen(false);
       closeMenu();
@@ -1388,6 +1503,7 @@ function bindToolbar(root) {
   });
 
   root.querySelector('#tb-board-search')?.addEventListener('input', (e) => {
+    selected.clear();
     state.boardSearch = e.target.value;
     state.offset = 0;
     resetColumnLimits();

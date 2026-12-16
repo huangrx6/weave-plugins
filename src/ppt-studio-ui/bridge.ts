@@ -35,7 +35,7 @@ export function notifyHost(message: string, tone: 'info' | 'success' | 'warning'
 }
 
 export function sendPromptToChat(text: string, submit = true) {
-  post('view:sendPrompt', { text, submit });
+  post('view:sendPrompt', { prompt:text, submit });
 }
 
 export function openTemporaryChat(prompt: string, title = 'PPT 工坊协作') {

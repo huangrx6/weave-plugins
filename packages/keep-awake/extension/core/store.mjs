@@ -9,6 +9,8 @@ export const VALID_BATTERY_POLICIES = new Set(['stop', 'pause', 'keep']);
 const VALID_MODES = new Set(['off', 'indefinite', 'duration', 'until']);
 
 export const DEFAULT_OPTIONS = Object.freeze({
+  lastMinutes: 60,
+  favoriteMinutes: 45,
   allowDisplaySleep: true,
   screenSaverEnabled: false,
   screenSaverIdleMinutes: 1,
@@ -38,7 +40,11 @@ export function normalizeOptions(raw, base = DEFAULT_OPTIONS) {
     && (parsedBattery === 0 || (parsedBattery >= 10 && parsedBattery <= 50))
     ? parsedBattery
     : base.lowBatteryThreshold;
+  const minutes = key => Number.isInteger(input[key]) && input[key] > 0 && input[key] <= MAX_DURATION_MINUTES
+    ? input[key] : base[key];
   return {
+    lastMinutes: minutes('lastMinutes'),
+    favoriteMinutes: minutes('favoriteMinutes'),
     allowDisplaySleep: bool('allowDisplaySleep'),
     screenSaverEnabled: bool('screenSaverEnabled'),
     screenSaverIdleMinutes,
