@@ -7,7 +7,7 @@
   --surface: ButtonFace;
   --text: CanvasText;
   --muted: GrayText;
-  --chrome-surface: var(--surface-chrome, var(--surface));
+  --chrome-surface: color-mix(in srgb, var(--surface) 50%, var(--bg));
   --tree-width: 244px;
   --studio-preview-bg: var(--bg);
   --studio-preview-surface: var(--chrome-surface);
@@ -72,8 +72,8 @@ svg { flex: none; }
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.primary { background: var(--button-bg); color: var(--on-button); }
-.primary:hover:not(:disabled) { background: var(--button-hover); }
+.primary { background: var(--button-bg); color: var(--on-button); transition: filter 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease; }
+.primary:hover:not(:disabled) { background: var(--button-bg); filter: brightness(1.08); }
 .secondary { background: var(--surface); border-color: var(--divider); }
 .secondary:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border); }
 .danger { color: var(--error); background: var(--error-soft); border-color: color-mix(in srgb, var(--error) 28%, transparent); }
@@ -148,10 +148,10 @@ svg { flex: none; }
   --reading-muted: var(--muted);
   --reading-line: var(--border);
   --reading-divider: var(--divider);
-  --reading-code: var(--inline-code-bg, var(--surface));
+  --reading-code: color-mix(in srgb, var(--text) 7%, transparent);
   --reading-inline-fg: var(--text);
-  --reading-quote-bg: var(--surface);
-  --reading-link: var(--link, var(--text));
+  --reading-quote-bg: color-mix(in srgb, var(--surface) 76%, var(--bg));
+  --reading-link: var(--accent, var(--link, var(--text)));
   --reading-highlight: color-mix(in srgb, var(--reading-link) 11%, transparent);
   --reading-font: var(--font);
   --code-keyword: var(--syntax-keyword, var(--text));
@@ -261,21 +261,21 @@ svg { flex: none; }
   min-height: var(--pane-row-height);
   margin-inline: var(--pane-inset);
   padding: 0 8px 0 9px;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--faint);
   transition: border-color 130ms ease, background-color 130ms ease, box-shadow 130ms ease;
 }
 .notes-search:hover {
-  border-color: var(--border);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-color: var(--border-hover);
+  background: var(--bg);
 }
 .notes-search:focus-within {
-  border-color: color-mix(in srgb, var(--focus-color) 65%, transparent);
-  background: var(--surface-floating);
+  border-color: var(--focus-color);
+  background: var(--bg);
   color: var(--muted);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-color) 14%, transparent);
+  box-shadow: none;
 }
 .notes-search > input {
   width: 100%;
@@ -334,17 +334,10 @@ kbd {
 }
 .pane-row[data-current] {
   position: relative;
-  background: var(--nav-selected-bg, var(--accent-tint));
+  background: var(--accent-soft, var(--accent-tint));
   color: var(--text);
   font-weight: var(--weight-medium);
-}
-.pane-row[data-current]::before {
-  content: '';
-  position: absolute;
-  inset: 6px auto 6px 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-soft-border, color-mix(in srgb, var(--accent) 22%, transparent));
 }
 /* Virtualized tree rows: flat list, so guides are painted per row instead of nested <ul>s. */
 .tree-content {
@@ -368,7 +361,7 @@ kbd {
 .tree-row { position: relative; gap: 4px; padding-inline-end: 6px; margin: 0; cursor: default; }
 .tree-row[data-selected]:not([data-current]) { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text); }
 .tree-row[data-selected] .tree-icon { color: var(--accent); }
-.tree-row[data-focus]::after {
+.tree-content:focus-visible .tree-row[data-focus]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -549,7 +542,7 @@ kbd {
   height: 46px;
   padding: 0 10px 0 8px;
   border-bottom: 1px solid var(--divider);
-  background: var(--chrome-surface, var(--surface));
+  background: var(--bg);
 }
 .notes-toolbar > .icon-button::after { inset-inline-start: 0; transform: none; }
 
@@ -582,11 +575,11 @@ kbd {
 }
 .notes-tabbar::before {
   left: 0;
-  background: linear-gradient(to right, var(--chrome-surface, var(--surface)), transparent);
+  background: linear-gradient(to right, var(--bg), transparent);
 }
 .notes-tabbar::after {
   right: 30px;
-  background: linear-gradient(to left, var(--chrome-surface, var(--surface)), transparent);
+  background: linear-gradient(to left, var(--bg), transparent);
 }
 .notes-tabbar[data-scroll-left]::before,
 .notes-tabbar[data-scroll-right]::after { opacity: 1; }
@@ -629,10 +622,10 @@ kbd {
 }
 .notes-tab[data-active] {
   border-color: var(--border);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   font-weight: var(--weight-medium);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  box-shadow: none;
 }
 .notes-tab[data-pinned] { max-width: 150px; }
 .notes-tab[data-tab-drop="before"]::before,
@@ -969,10 +962,11 @@ kbd {
 .markdown-note blockquote {
   margin: 18px 0;
   padding: 10px 16px;
-  border-inline-start: 3.5px solid color-mix(in srgb, var(--reading-link) 72%, transparent);
+  border: 1px solid var(--reading-divider);
+  border-inline-start: 3px solid color-mix(in srgb, var(--reading-link) 72%, transparent);
   border-radius: 0 8px 8px 0;
   background: var(--reading-quote-bg);
-  color: color-mix(in srgb, var(--reading-text) 82%, var(--reading-muted));
+  color: color-mix(in srgb, var(--reading-text) 84%, var(--reading-muted));
 }
 .markdown-note blockquote p:last-child { margin-bottom: 0; }
 .markdown-note blockquote[data-callout] {
