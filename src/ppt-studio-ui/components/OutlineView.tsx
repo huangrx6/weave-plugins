@@ -27,10 +27,12 @@ export function OutlineView({
   deck,
   snapshot,
   next,
+  goSlides,
 }: {
   deck: DeckRecord;
   snapshot: PptSnapshot;
   next: () => void;
+  goSlides?: () => void;
 }) {
   const [title, setTitle] = useState(deck.title);
   const [brief, setBrief] = useState(deck.brief);
@@ -39,6 +41,17 @@ export function OutlineView({
   const [selected, setSelected] = useState<number>(deck.outline.length ? 0 : -1);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(-1);
+
+  const isDirty =
+    title !== deck.title ||
+    JSON.stringify(brief) !== JSON.stringify(deck.brief) ||
+    JSON.stringify(items) !== JSON.stringify(deck.outline);
+
+  function resetChanges() {
+    setTitle(deck.title);
+    setBrief(deck.brief);
+    setItems(deck.outline);
+  }
 
   const activeIndex = items.length === 0 ? -1 : selected >= items.length ? items.length - 1 : selected;
   const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
@@ -80,21 +93,30 @@ export function OutlineView({
     else if (activeIndex > i) setSelected(activeIndex - 1);
   }
 
-  async function submit(action: 'approve' | 'draft' | 'save') {
+  async function submit(action: 'approve' | 'draft' | 'save' | 'sync') {
     if (!title.trim() || items.some((item) => !item.title.trim()))
       return notifyHost('请填写文稿和每页标题', 'warning');
     setBusy(true);
     try {
+      const keepConfirmed = action === 'approve' || (deck.outlineConfirmed && (action === 'save' || action === 'sync'));
       const saved = await invoke<DeckRecord>('setOutline', {
         deckId: deck.id,
         title,
         brief,
         outline: items,
-        confirmed: action === 'approve',
+        confirmed: keepConfirmed,
       });
       if (action === 'approve') {
         await invoke('confirmGate', { deckId: deck.id, gate: 'outline' });
         next();
+      } else if (action === 'sync') {
+        notifyHost('大纲已更新，正在通知 AI 增量同步页面', 'success');
+        dispatchToAi(
+          snapshot.conversationId,
+          '我已更新 ' +
+            saved.code +
+            ' 的大纲。请读取最新大纲与现有幻灯片，仅针对新增或修改的页面用 ppt_upsert_slides（merge/patch）增量同步，保留其余已确认页面。完成后运行 ppt_build_and_qa。',
+        );
       } else if (action === 'draft')
         dispatchToAi(
           snapshot.conversationId,
@@ -102,7 +124,7 @@ export function OutlineView({
             saved.code +
             ' 的需求与材料，梳理逐页结论和证据。用 ppt_set_outline 提交大纲后等我确认。',
         );
-      else notifyHost('已保存草稿', 'success');
+      else notifyHost(deck.outlineConfirmed ? '大纲修改已保存' : '已保存草稿', 'success');
     } catch (e) {
       report(e);
     } finally {
@@ -342,7 +364,7 @@ export function OutlineView({
         </div>
       </div>
 
-      {/* Fixed bottom action bar — never floats over content */}
+      {/* Fixed bottom action bar — adapts cleanly to unconfirmed vs confirmed/revisit states */}
       <footer className="outline-footer">
         <div className="row">
           <button className="accent-btn" disabled={busy} onClick={() => submit('draft')}>
@@ -350,16 +372,49 @@ export function OutlineView({
             <span>{items.length ? '让 AI 重新规划' : '让 AI 梳理大纲'}</span>
           </button>
           <small className="actionbar-meta">
-            {items.length ? `共 ${items.length} 页大纲 · 可拖拽左侧条目调序` : '至少规划 1 页后可确认并进入风格选择'}
+            {deck.outlineConfirmed
+              ? isDirty
+                ? '大纲有未保存的修改（保存不会重置已锁定风格）'
+                : `✓ 大纲已确认 · 共 ${items.length} 页`
+              : items.length
+                ? `共 ${items.length} 页大纲 · 可拖拽左侧条目调序`
+                : '至少规划 1 页后可确认并进入风格选择'}
           </small>
         </div>
         <div className="row">
-          <button className="secondary" disabled={busy} onClick={() => submit('save')}>
-            保存草稿
-          </button>
-          <button className="primary" disabled={!items.length || busy} onClick={() => submit('approve')}>
-            确认大纲，选择风格
-          </button>
+          {!deck.outlineConfirmed ? (
+            <>
+              <button className="secondary" disabled={busy} onClick={() => submit('save')}>
+                保存草稿
+              </button>
+              <button className="primary" disabled={!items.length || busy} onClick={() => submit('approve')}>
+                确认大纲，选择风格
+              </button>
+            </>
+          ) : isDirty ? (
+            <>
+              <button className="secondary" disabled={busy} onClick={resetChanges}>
+                还原
+              </button>
+              <button className="secondary" disabled={!items.length || busy} onClick={() => submit('save')}>
+                仅保存大纲
+              </button>
+              {deck.slides.length > 0 && (
+                <button className="primary" disabled={!items.length || busy} onClick={() => submit('sync')}>
+                  <Sparkles />
+                  保存并同步到幻灯片
+                </button>
+              )}
+            </>
+          ) : deck.slides.length > 0 && goSlides ? (
+            <button className="secondary" onClick={goSlides}>
+              返回幻灯片
+            </button>
+          ) : (
+            <button className="primary" onClick={next}>
+              前往选择风格
+            </button>
+          )}
         </div>
       </footer>
     </section>

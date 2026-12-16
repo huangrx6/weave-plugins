@@ -404,7 +404,13 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
         </div>
       )}
       {tab === 'outline' ? (
-        <OutlineView key={deck.revision} deck={deck} snapshot={snapshot} next={() => visit('style')} />
+        <OutlineView
+          key={deck.revision}
+          deck={deck}
+          snapshot={snapshot}
+          next={() => visit('style')}
+          goSlides={canEdit ? () => visit('slides') : undefined}
+        />
       ) : tab === 'style' ? (
         <StyleView key={deck.revision} deck={deck} snapshot={snapshot} next={() => visit('slides')} />
       ) : tab === 'qa' ? (

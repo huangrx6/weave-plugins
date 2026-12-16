@@ -29,6 +29,7 @@ import {
   build,
   validateSlideEntry,
   remainingPages,
+  visualPlan,
   type EditorDeck,
 } from '../model';
 import type { SlideEntry, PptSnapshot, PrototypeId } from '../types';
@@ -74,6 +75,35 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
     locked = slide?.slots.locked;
   const revision = useRef(deck.revision);
   const [peek, setPeek] = useState(false);
+
+  // Per-slide visual & QA readiness so the user sees pending work without clicking into each slide.
+  const slideVisualInfo = pages.map((s, i) => {
+    const plan = visualPlan(s, deck.style, i);
+    const activeSlots = plan.filter((p) => !p.disabled);
+    const missing = activeSlots.filter((p) => !p.path).length;
+    const filled = activeSlots.filter((p) => Boolean(p.path)).length;
+    return { supported: plan.length > 0, missing, filled };
+  });
+  const missingVisualIndices = slideVisualInfo
+    .map((info, i) => (info.missing > 0 ? i : -1))
+    .filter((i) => i >= 0);
+  const currentVisual = slideVisualInfo[index] || { supported: false, missing: 0, filled: 0 };
+  const qaIssueSlides = new Set(
+    deck.qa?.deckRevision === deck.revision
+      ? (deck.qa.measure?.issues || []).map((issue) => Math.max(0, issue.slide - 1))
+      : [],
+  );
+  function jumpToNextMissingVisual() {
+    if (!missingVisualIndices.length) return;
+    const nextIdx = missingVisualIndices.find((i) => i > index) ?? missingVisualIndices[0];
+    if (draft) {
+      setError('请先应用或取消当前修改');
+      return;
+    }
+    select(nextIdx);
+    switchMode('single');
+    open('配图');
+  }
   useEffect(() => {
     const el = rail.current?.querySelector<HTMLElement>('[aria-current=true]');
     if (el && !board) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -235,23 +265,43 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
         </button>
       </div>
     );
+  const showTopStrip =
+    !playing && (trial || remainingPages(deck) > 0 || missingVisualIndices.length > 0);
   return (
     <div className={'studio ' + mode + (peek ? ' peek' : '')}>
-      {trial && !playing && (
+      {showTopStrip && (
         <div className="trial row spread">
-          <small>
-            试做 · {total} / {deck.outline.length} 页
-          </small>
-          <button disabled={busy || !!draft || total < 4} onClick={approve}>
-            <Check />
-            {total < 4 ? '还需 ' + (4 - total) + ' 页' : '确认试做并继续'}
-          </button>
-        </div>
-      )}
-      {!trial && !playing && remainingPages(deck) > 0 && (
-        <div className="trial row spread">
-          <small>大纲剩余 {remainingPages(deck)} 页</small>
-          <button onClick={() => requestPages(deck, snapshot)}>继续制作</button>
+          <div className="row trial-status">
+            {trial && <span className="trial-pill">试做 · {total} / {deck.outline.length} 页</span>}
+            {!trial && remainingPages(deck) > 0 && (
+              <span className="trial-pill">大纲剩余 {remainingPages(deck)} 页</span>
+            )}
+            {missingVisualIndices.length > 0 && (
+              <span className="trial-pill is-warn">
+                {missingVisualIndices.length} 页待配图（第 {missingVisualIndices.map((i) => i + 1).join('、')} 页）
+              </span>
+            )}
+          </div>
+          <div className="row">
+            {missingVisualIndices.length > 0 && (
+              <button className="secondary" disabled={busy || !!draft} onClick={jumpToNextMissingVisual}>
+                <Image />
+                去补配图
+              </button>
+            )}
+            {trial && (
+              <button className="primary" disabled={busy || !!draft || total < 4} onClick={approve}>
+                <Check />
+                {total < 4 ? '还需 ' + (4 - total) + ' 页' : '确认试做并继续'}
+              </button>
+            )}
+            {!trial && remainingPages(deck) > 0 && (
+              <button className="primary" onClick={() => requestPages(deck, snapshot)}>
+                <Sparkles />
+                继续制作余下页面
+              </button>
+            )}
+          </div>
         </div>
       )}
       {board ? (
@@ -280,12 +330,24 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
               </div>
             ) : (
               <div className="tools">
-                {tools.map(([name, Icon]) => (
-                  <button key={name} title={name} aria-pressed={panel === name} onClick={() => toggle(name)}>
-                    <Icon />
-                    <span>{name}</span>
-                  </button>
-                ))}
+                {tools.map(([name, Icon]) => {
+                  const isVisual = name === '配图';
+                  const isNote = name === '备注';
+                  const hasNotes = Boolean(slide?.notes?.trim());
+                  return (
+                    <button key={name} title={name} aria-pressed={panel === name} onClick={() => toggle(name)}>
+                      <Icon />
+                      <span>{name}</span>
+                      {isVisual && currentVisual.missing > 0 && (
+                        <span className="tool-badge is-warn">待补 {currentVisual.missing}</span>
+                      )}
+                      {isVisual && currentVisual.missing === 0 && currentVisual.filled > 0 && (
+                        <span className="tool-dot is-ok" aria-label="已配图" />
+                      )}
+                      {isNote && hasNotes && <span className="tool-dot is-accent" aria-label="有备注" />}
+                    </button>
+                  );
+                })}
                 <i />
                 <button
                   title="撤销"
@@ -361,21 +423,22 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                   {panel === '更多' && (
                     <>
                       <div className="row">
-                        <button disabled={index === 0} onClick={() => move(index, index - 1)}>
+                        <button className="secondary" disabled={index === 0} onClick={() => move(index, index - 1)}>
                           <ChevronLeft />
                           前移
                         </button>
-                        <button disabled={index === total - 1} onClick={() => move(index, index + 1)}>
+                        <button className="secondary" disabled={index === total - 1} onClick={() => move(index, index + 1)}>
                           后移
                           <ChevronRight />
                         </button>
                       </div>
                       <div className="row">
-                        <button onClick={() => add()}>
+                        <button className="secondary" onClick={() => add()}>
                           <Copy />
                           复制页
                         </button>
                         <button
+                          className="secondary danger"
                           disabled={total <= 1}
                           onClick={() => save(pages.filter((_, i) => i !== index))}
                         >
@@ -387,14 +450,14 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                         <summary>添加页面</summary>
                         <div className="row">
                           {Object.values(snapshot.prototypeMeta).map((p) => (
-                            <button key={p.id} onClick={() => add(p.id)}>
+                            <button className="secondary" key={p.id} onClick={() => add(p.id)}>
                               <Plus />
                               {p.short}
                             </button>
                           ))}
                         </div>
                       </details>
-                      <button onClick={() => switchMode('play')}>
+                      <button className="secondary" onClick={() => switchMode('play')}>
                         <Maximize2 />
                         全屏预演
                       </button>
@@ -455,27 +518,38 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
       )}
       {!playing && (
         <div className="film" ref={rail}>
-          {pages.map((s, i) => (
-            <button
-              key={s.id}
-              className="thumb"
-              aria-current={i === index}
-              title={titleOf(s)}
-              draggable={!s.slots.locked && !draft}
-              onDragStart={() => setDrag(i)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => move(drag, i)}
-              onDragEnd={() => setDrag(-1)}
-              onClick={() => jump(i)}
-            >
-              {canvas(i === index ? preview : s, i)}
-              <span className="caption">
-                {pageNumber(i)}
-                <span>{snapshot.prototypeMeta[s.prototype]?.short}</span>
-                {s.slots.locked && <Lock />}
-              </span>
-            </button>
-          ))}
+          {pages.map((s, i) => {
+            const vInfo = slideVisualInfo[i];
+            const hasIssue = qaIssueSlides.has(i);
+            return (
+              <button
+                key={s.id}
+                className="thumb"
+                aria-current={i === index}
+                title={titleOf(s)}
+                draggable={!s.slots.locked && !draft}
+                onDragStart={() => setDrag(i)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => move(drag, i)}
+                onDragEnd={() => setDrag(-1)}
+                onClick={() => jump(i)}
+              >
+                <div className="thumb-frame">
+                  {canvas(i === index ? preview : s, i)}
+                  {(vInfo?.missing > 0 || hasIssue) && (
+                    <span className={`thumb-badge ${hasIssue ? 'is-err' : 'is-warn'}`}>
+                      {hasIssue ? '质检' : '待配图'}
+                    </span>
+                  )}
+                </div>
+                <span className="caption">
+                  {pageNumber(i)}
+                  <span>{snapshot.prototypeMeta[s.prototype]?.short}</span>
+                  {s.slots.locked && <Lock />}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

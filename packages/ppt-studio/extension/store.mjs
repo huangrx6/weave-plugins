@@ -410,6 +410,8 @@ export function openPptStore(dataDirectory) {
     }
 
     const now = Date.now();
+    const preserveStyle = (!changed || (!byAgent && nextConfirmed)) && deck.styleLocked;
+    const preserveTrial = (!changed || (!byAgent && nextConfirmed)) && deck.trialConfirmed;
     db.prepare(
       `
       UPDATE decks
@@ -424,8 +426,8 @@ export function openPptStore(dataDirectory) {
       JSON.stringify(nextOutline),
       nextConfirmed ? 1 : 0,
       nextStage,
-      !changed && deck.styleLocked ? 1 : 0,
-      !changed && deck.trialConfirmed ? 1 : 0,
+      preserveStyle ? 1 : 0,
+      preserveTrial ? 1 : 0,
       now,
       deck.id,
     );

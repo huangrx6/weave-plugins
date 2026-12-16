@@ -913,6 +913,7 @@ const PROTOTYPES = {
 
 function picturePage(h, grid, s, meta) {
   const { theme, frames } = meta;
+  const family = meta.familyId || '';
   const cover = meta.proto === 'cover',
     stage = theme === 'stage',
     editorial = theme === 'editorial';
@@ -921,6 +922,104 @@ function picturePage(h, grid, s, meta) {
   const slide = h.newSlide(bg),
     ink = h.C.text,
     accent = h.C.primary;
+
+  // Distinct architectural cover compositions when no photo is imported
+  if (cover && !pics.length) {
+    const addBar = (box, color, name, radius = 0) =>
+      h.addCard(slide, box, { fill: color, lineColor: color, lineWidth: 0, radius, name });
+    const put = (name, value, box, size, bold = false, color = ink, align = 'left') => {
+      if (!value) return;
+      slide.addText(String(value), {
+        objectName: name,
+        isTextBox: true,
+        ...box,
+        margin: 0,
+        fontFace: bold ? h.F.title : h.F.body,
+        fontSize: size,
+        bold,
+        align,
+        valign: 'middle',
+        color,
+      });
+    };
+
+    if (family === 'business') {
+      // Executive Pro: deep primary left architectural panel + crisp right typography
+      addBar({ x: 0.55, y: 0.55, w: 3.9, h: 6.4 }, h.C.primary, 'cover-motif-panel', 0.1);
+      addBar({ x: 0.9, y: 1.25, w: 0.65, h: 0.08 }, h.C.accent, 'cover-motif-rule', 0.04);
+      put('cover-eyebrow', s.eyebrow, { x: 0.9, y: 1.65, w: 3.2, h: 0.72 }, 15, true, h.C.onPrimary);
+      put('cover-meta', s.meta, { x: 0.9, y: 5.65, w: 3.2, h: 0.9 }, 14, false, h.C.onPrimaryMuted);
+      put('cover-title', s.title, { x: 5.05, y: 1.65, w: 7.55, h: 2.2 }, Math.max(h.R.coverTitleSize, 46), true, h.C.primary);
+      addBar({ x: 5.05, y: 4.18, w: 1.4, h: 0.06 }, h.C.accent, 'cover-motif-div', 0.03);
+      put('cover-subtitle', s.subtitle, { x: 5.05, y: 4.58, w: 7.4, h: 1.2 }, 19, false, ink);
+      return slide;
+    }
+
+    if (family === 'bold-contrast') {
+      // Bold Signal: vivid split accent block on left + massive high-contrast right title
+      const onAccent = onColor(h.C.accent);
+      addBar({ x: 0.55, y: 0.55, w: 4.15, h: 6.4 }, h.C.accent, 'cover-motif-signal', 0.06);
+      put('cover-eyebrow', s.eyebrow || '01', { x: 0.9, y: 1.15, w: 3.45, h: 0.75 }, 16, true, onAccent);
+      addBar({ x: 0.9, y: 2.22, w: 1.1, h: 0.07 }, onAccent, 'cover-motif-bar');
+      put('cover-meta', s.meta, { x: 0.9, y: 5.65, w: 3.45, h: 0.9 }, 14, false, onAccent);
+      put('cover-title', s.title, { x: 5.3, y: 1.7, w: 7.35, h: 2.35 }, Math.max(h.R.coverTitleSize, 52), true, h.C.primary);
+      put('cover-subtitle', s.subtitle, { x: 5.3, y: 4.45, w: 7.2, h: 1.2 }, 20, false, ink);
+      return slide;
+    }
+
+    if (family === 'minimal') {
+      // Swiss Modern: top/bottom structural hairlines + right solid accent pillar
+      addBar({ x: 0.72, y: 0.72, w: 10.8, h: 0.03 }, h.C.border, 'cover-motif-top');
+      addBar({ x: 0.72, y: 6.72, w: 10.8, h: 0.03 }, h.C.border, 'cover-motif-bot');
+      addBar({ x: 11.95, y: 0.72, w: 0.66, h: 6.03 }, h.C.accent, 'cover-motif-pillar');
+      put('cover-eyebrow', s.eyebrow, { x: 0.72, y: 1.1, w: 10.6, h: 0.5 }, 14, true, h.C.accent);
+      put('cover-title', s.title, { x: 0.72, y: 1.98, w: 10.6, h: 2.2 }, Math.max(h.R.coverTitleSize, 52), true, h.C.primary);
+      put('cover-subtitle', s.subtitle, { x: 0.72, y: 4.52, w: 10.2, h: 1.0 }, 19, false, ink);
+      put('cover-meta', s.meta, { x: 0.72, y: 5.88, w: 10.2, h: 0.48 }, 14, false, h.C.muted);
+      return slide;
+    }
+
+    if (family === 'oriental-minimal') {
+      // Zen Minimal: generous xuan-paper whitespace + vermilion seal stamp motif on top-right
+      addBar({ x: 11.85, y: 0.82, w: 0.54, h: 0.54 }, h.C.accent, 'cover-motif-seal', 0.04);
+      addBar({ x: 0.88, y: 4.35, w: 1.15, h: 0.035 }, h.C.accent, 'cover-motif-zen');
+      put('cover-eyebrow', s.eyebrow, { x: 0.88, y: 1.0, w: 9.8, h: 0.5 }, 14, true, h.C.muted);
+      put('cover-title', s.title, { x: 0.88, y: 1.9, w: 10.4, h: 2.1 }, Math.max(h.R.coverTitleSize, 50), true, h.C.primary);
+      put('cover-subtitle', s.subtitle, { x: 0.88, y: 4.72, w: 9.6, h: 1.0 }, 18, false, ink);
+      put('cover-meta', s.meta, { x: 0.88, y: 6.1, w: 9.6, h: 0.48 }, 14, false, h.C.muted);
+      return slide;
+    }
+
+    if (family === 'warm-editorial' || family === 'fresh-nature') {
+      // Editorial Magazine / Organic: masthead rule + asymmetric right geometric architectural block
+      addBar({ x: 0.75, y: 0.78, w: 11.83, h: 0.03 }, h.C.border, 'cover-motif-head');
+      h.addCard(
+        slide,
+        { x: 9.05, y: 1.25, w: 3.53, h: 5.5 },
+        { fill: h.C.bg, lineColor: h.C.border, lineWidth: 1, radius: family === 'fresh-nature' ? 0.2 : 0.04, name: 'cover-motif-frame' },
+      );
+      addBar({ x: 9.45, y: 1.7, w: 2.73, h: 2.35 }, h.C.primary, 'cover-motif-block1', family === 'fresh-nature' ? 0.14 : 0.02);
+      addBar({ x: 9.45, y: 4.42, w: 1.65, h: 1.85 }, h.C.accent, 'cover-motif-block2', family === 'fresh-nature' ? 0.14 : 0.02);
+      put('cover-eyebrow', s.eyebrow, { x: 0.75, y: 1.18, w: 7.8, h: 0.5 }, 14, true, h.C.accent);
+      put('cover-title', s.title, { x: 0.75, y: 2.1, w: 7.8, h: 2.2 }, Math.max(h.R.coverTitleSize, 48), true, h.C.primary);
+      put('cover-subtitle', s.subtitle, { x: 0.75, y: 4.65, w: 7.6, h: 1.05 }, 19, false, ink);
+      put('cover-meta', s.meta, { x: 0.75, y: 6.1, w: 7.6, h: 0.48 }, 14, false, h.C.muted);
+      return slide;
+    }
+
+    if (stage) {
+      // Dark Keynote: monumental centered stage + luminous accent bar
+      addBar({ x: 6.16, y: 1.38, w: 1.0, h: 0.07 }, h.C.accent, 'cover-motif-glow', 0.035);
+      addBar({ x: 0.65, y: 0.65, w: 0.45, h: 0.03 }, h.C.border, 'cover-motif-tl');
+      addBar({ x: 12.23, y: 6.82, w: 0.45, h: 0.03 }, h.C.border, 'cover-motif-br');
+      put('cover-eyebrow', s.eyebrow, { x: 1.4, y: 1.78, w: 10.53, h: 0.5 }, 15, true, h.C.accent, 'center');
+      put('cover-title', s.title, { x: 1.1, y: 2.6, w: 11.13, h: 1.85 }, Math.max(h.R.coverTitleSize, 58), true, h.C.primary, 'center');
+      put('cover-subtitle', s.subtitle, { x: 1.8, y: 4.8, w: 9.73, h: 0.95 }, 20, false, ink, 'center');
+      put('cover-meta', s.meta, { x: 2.0, y: 6.15, w: 9.33, h: 0.48 }, 14, false, h.C.muted, 'center');
+      return slide;
+    }
+  }
+
   const left = pics[0]?.side === '左';
   const x = left ? pics[0].box.x + pics[0].box.w + 0.46 : grid.marginX;
   const w = pics.length ? (left ? grid.width - grid.marginX - x : pics[0].box.x - 0.46 - x) : grid.contentW;
@@ -1024,19 +1123,38 @@ function listPage(h, grid, s, meta) {
       detail = metrics ? [item.label, item.detail].filter(Boolean).join(' · ') : item.body;
     const horizontal = !lead && (meta.variant === 'rows' || meta.variant === 'focus');
     const family = meta.familyId || '';
-    const boxed = lead || meta.variant === 'rows' || meta.variant === 'focus' || family === 'fresh-nature' || family === 'warm-editorial';
+    const isSignalLead = family === 'bold-contrast' && i === 0;
+    const isBusiness = family === 'business';
+    const isDarkStage = family === 'dark-tech';
+    const isSwiss = family === 'minimal';
+    const boxed =
+      lead ||
+      isSignalLead ||
+      isBusiness ||
+      isDarkStage ||
+      isSwiss ||
+      meta.variant === 'rows' ||
+      meta.variant === 'focus' ||
+      family === 'fresh-nature';
     if (boxed) {
       h.addCard(
         slide,
         { x, y, w, h: height },
         {
-          fill: h.C.surface,
-          lineColor: lead ? h.C.accent : h.C.border,
+          fill: isSignalLead ? h.C.primary : h.C.surface,
+          lineColor: isSignalLead ? h.C.primary : lead || isDarkStage ? h.C.accent : h.C.border,
           lineWidth: lead ? 1.5 : 1,
-          radius: family === 'oriental-minimal' || family === 'minimal' ? 0.04 : h.R.cardRadius,
+          radius: isSwiss || family === 'oriental-minimal' ? 0 : family === 'fresh-nature' ? 0.16 : h.R.cardRadius,
           name: 'item-card-' + i,
         },
       );
+      if (isBusiness || isDarkStage) {
+        h.addCard(
+          slide,
+          { x: x + 0.18, y: y + 0.12, w: isDarkStage ? 0.52 : Math.max(0.5, w - 0.36), h: 0.05 },
+          { fill: i === 0 ? h.C.accent : h.C.primary, lineColor: i === 0 ? h.C.accent : h.C.primary, lineWidth: 0, radius: 0.025, name: 'item-motif-bar-' + i },
+        );
+      }
     } else {
       const ruleColor = i === 0 ? h.C.accent : h.C.border;
       h.addCard(
@@ -1046,11 +1164,11 @@ function listPage(h, grid, s, meta) {
       );
     }
     const padX = boxed ? 0.24 : 0;
-    const padY = boxed ? 0.14 : 0.24;
+    const padY = boxed ? (isBusiness || isDarkStage ? 0.26 : 0.14) : 0.24;
     const innerX = x + padX;
     const innerY = y + padY;
     const innerW = Math.max(0.6, w - padX * 2);
-    const innerH = Math.max(0.5, height - (boxed ? padY * 2 : padY));
+    const innerH = Math.max(0.5, height - (boxed ? padY + 0.14 : padY));
     const keyW = horizontal ? innerW * 0.35 : innerW;
     const headH = horizontal ? innerH : innerH * 0.48;
     text(
@@ -1062,18 +1180,18 @@ function listPage(h, grid, s, meta) {
       headH,
       metrics ? (lead ? 54 : horizontal ? 24 : 40) : lead ? 30 : 20,
       true,
-      i ? h.C.primary : h.C.accent,
+      isSignalLead ? h.C.onPrimary : i ? h.C.primary : h.C.accent,
     );
     text(
       'item-desc-' + i,
       detail,
       horizontal ? innerX + keyW + 0.28 : innerX,
-      horizontal ? innerY : innerY + headH + 0.2,
+      horizontal ? innerY : innerY + headH + 0.16,
       horizontal ? Math.max(0.6, innerW - keyW - 0.28) : innerW,
-      horizontal ? innerH : Math.max(0.4, innerH - headH - 0.2),
+      horizontal ? innerH : Math.max(0.4, innerH - headH - 0.16),
       lead ? 18 : 15,
       false,
-      h.C.text,
+      isSignalLead ? h.C.onPrimaryMuted : h.C.text,
     );
   }
   const focus = meta.variant === 'focus',
