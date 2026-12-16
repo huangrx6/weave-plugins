@@ -1,3 +1,4 @@
+import { enterprisePage } from './enterprise.mjs';
 import { usesJourney } from './interiors.mjs';
 // These families share the ordinary chart, table, image and manual layouts.
 // Give them a common title and source area regardless of which layout runs.
@@ -33,6 +34,7 @@ export function applyTemplate(ctx) {
     else defaultFooter(x, w);
   };
   ctx.title = () => heading(ctx, id);
+  if (id === 'enterprise' && auto && !photo && enterprisePage(ctx, brand)) return true;
   if (['section', 'statement', 'quote', 'closing'].includes(proto)) {
     interlude(ctx, id);
     return true;

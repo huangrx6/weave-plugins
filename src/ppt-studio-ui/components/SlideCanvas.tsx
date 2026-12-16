@@ -591,6 +591,7 @@ function Element({
           background: '#' + o.fill.color,
           transform: o.rotate ? 'rotate(' + o.rotate + 'deg)' : undefined,
           border: ptPx(o.line.width) + 'px solid #' + o.line.color,
+          clipPath: kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
           borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
         }}
       />
@@ -647,6 +648,9 @@ function Element({
   if (type === 'table')
     return (
       <table style={{ ...b, tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+        {o.colW && <colgroup>{o.colW.map((w: number, i: number) => (
+          <col key={i} style={{ width: (100 * w / o.w) + '%' }} />
+        ))}</colgroup>}
         <tbody>
           {data.map((row: any[], i: number) => (
             <tr key={i}>
@@ -660,7 +664,9 @@ function Element({
                     fontSize: ptPx(c.fontSize),
                     fontWeight: c.bold ? 700 : 400,
                     border: '1px solid #' + style.colors.border,
-                    padding: '5px 9px',
+                    padding: o.colW ? '2px 11px' : '5px 9px',
+                    height: o.colW ? inPx(o.rowH) : undefined,
+                    textAlign: c.align,
                     verticalAlign: 'middle',
                   }}
                 >

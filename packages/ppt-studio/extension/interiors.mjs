@@ -32,7 +32,7 @@ function plate(ctx, left) {
 
 // Only compare quantities with a shared unit, never infer a ratio from text,
 // unrelated percentages, a negative result or an interval.
-function barLengths(items) {
+export function barLengths(items) {
   const parts = items.map((m) =>
     String(m.value)
       .trim()

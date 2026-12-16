@@ -334,3 +334,19 @@ export function remainingPages({ slides, outline }) {
   );
   return Math.max(0, outline.length - originals.length);
 }
+
+// Budget the visible speaking notes, not a second, potentially stale copy of the time.
+export function trainingTiming({ slides = [], outline = [], brief = {} }) {
+  const target = String(brief?.durationOrPages || '').match(/(?:^|[^\d.~-])(\d+(?:\.\d+)?)\s*(?:分钟|min\b)/i);
+  const seconds = slides.map(({ notes }) => {
+    const m = String(notes || '').match(/^\s*用时[：:\s]*(\d+)\s*秒/);
+    return m && +m[1] > 0 ? +m[1] : null;
+  });
+  if (!target && !seconds.some(Boolean)) return undefined;
+  const targetSeconds = target ? Math.round(Number(target[1]) * 60) : null;
+  const totalSeconds = seconds.reduce((sum, s) => sum + (s || 0), 0);
+  const missingPages = seconds.flatMap((v, i) => v ? [] : [i + 1]);
+  const complete = slides.length >= outline.length && missingPages.length === 0;
+  return { targetSeconds, totalSeconds, missingPages, complete,
+    differenceSeconds: complete && targetSeconds !== null ? totalSeconds - targetSeconds : null };
+}

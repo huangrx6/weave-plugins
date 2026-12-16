@@ -105,12 +105,12 @@ function pageContext(entry, style, pageNum, totalPages, previewFrames) {
   function text(name, value, x, y, w, h, size, opts = {}) {
     if (value == null || !String(value).trim()) return;
     const data = String(value).trim();
-    const { floor = 14, lines, face = F.body, ...rest } = opts;
+    const { floor = 14, lines, face = F.body, background = plan.background.color, ...rest } = opts;
     const usableHeight = h - (data.split('\n').length * (rest.paraSpaceAfter || 0)) / 72;
     const fontSize = fit(data, w, usableHeight, size, floor, lines);
-    if (rest.color && fontSize < 24 && contrastRatio(plan.background.color, rest.color) < 4.5) {
+    if (rest.color && fontSize < 24 && contrastRatio(background, rest.color) < 4.5) {
       rest.color =
-        contrastRatio(C.text, plan.background.color) >= 4.5 ? C.text : onColor(plan.background.color);
+        contrastRatio(C.text, background) >= 4.5 ? C.text : onColor(background);
     }
     plan.elements.push({
       type: 'text',
@@ -184,6 +184,9 @@ function pageContext(entry, style, pageNum, totalPages, previewFrames) {
     totalPages,
     units,
     contrastRatio,
+    onColor,
+    blendHex,
+    fit,
     s,
     C,
     F,

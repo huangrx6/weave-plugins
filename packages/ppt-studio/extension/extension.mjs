@@ -1,4 +1,4 @@
-import { visualPlan } from './design.mjs';
+import { trainingTiming, visualPlan } from './design.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -495,7 +495,7 @@ function buildAgentTools(
                 slots: {
                   type: 'object',
                   description:
-                    '按 ppt-studio/references/pages.md 填写，图表数值放 series[].values；布局与坐标由工坊计算。',
+                    '标题写在 slots.title；企业内页的 eyebrow 为章节名。按 ppt-studio/references/pages.md 填写，图表数值放 series[].values；布局与坐标由工坊计算。',
                   properties: {
                     ...Object.fromEntries(
                       [
@@ -528,7 +528,7 @@ function buildAgentTools(
                     ...Object.fromEntries(
                       Object.entries({
                         items: ['heading', 'body', 'icon'],
-                        metrics: ['value', 'label', 'detail'],
+                        metrics: ['value', 'label', 'detail', 'highlight'],
                         steps: ['step', 'heading', 'detail'],
                         columns: ['heading', 'tag', 'points', 'highlight'],
                         series: ['name', 'values'],
@@ -557,7 +557,7 @@ function buildAgentTools(
                   },
                 },
                 replaceSlots: { type: 'boolean' },
-                notes: { type: 'string', maxLength: 1000 },
+                notes: { type: 'string', maxLength: 1000, description: '有授课时长要求时首行用时 N 秒，下一行写讲师提示。' },
               },
             },
           },
@@ -768,6 +768,7 @@ function buildAgentTools(
             code: updated.code,
             stage: updated.stage,
             pendingGate: updated.pendingGate,
+            timing: trainingTiming(updated),
             pptxPath: buildMeta.pptxAbsPath,
             pptxBytes: buildMeta.pptxBytes,
             pdfPath: buildMeta.pdfAbsPath,

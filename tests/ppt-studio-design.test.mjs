@@ -11,7 +11,7 @@ import {
 } from '../packages/ppt-studio/extension/presets.mjs';
 import { compileSlide } from '../packages/ppt-studio/extension/layout.mjs';
 import { galleryPage, interiorOptions } from '../packages/ppt-studio/extension/gallery.mjs';
-import { remainingPages, visualPlan, promptSheet } from '../packages/ppt-studio/extension/design.mjs';
+import { remainingPages, visualPlan, promptSheet, trainingTiming } from '../packages/ppt-studio/extension/design.mjs';
 import { openPptStore } from '../packages/ppt-studio/extension/store.mjs';
 import { runBuildAndQa } from '../packages/ppt-studio/extension/builder.mjs';
 
@@ -501,4 +501,49 @@ test('manual canvas edits reach the PowerPoint build and survive a subsequent AI
   });
   assert.deepEqual(store.previousSlides(id), deck.slides);
   assert.ok(compileSlide(updated.slides[0], style).elements.some((e) => e.data === '重新生成的标题'));
+});
+
+test('enterprise training keeps equal scales, editable tables, chapter headings and native flow arrows', async (t) => {
+  const { directory } = fixture(t);
+  const theme = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  const eyebrow = '现场练习';
+  const stats = {
+    prototype: 'stats',
+    slots: { eyebrow, title: '交接前后', metrics: [
+      { value: '8 单', label: '之前', detail: '共 20 单' },
+      { value: '3 单', label: '之后', detail: '共 20 单' },
+    ] },
+  };
+  const table = {
+    prototype: 'table',
+    slots: { eyebrow, title: '验收记录', headers: ['字段', '内容'],
+      rows: [['负责人', '运营组与门店负责人共同签收'], ['验收', '逐项核对交付清单后确认']] },
+  };
+  const flow = { prototype: 'process', slots: { eyebrow, title: '交接顺序',
+    steps: Array.from({ length: 6 }, (_, i) => ({ heading: '阶段' + i, detail: '确认收到清单' })) } };
+  const bars = (entry) => compileSlide(entry, theme).elements.filter(e => e.options.h === 0.3);
+  const [full, part] = bars(stats);
+  assert.ok(Math.abs(part.options.w / full.options.w - 3 / 8) < 1e-9);
+  const mixed = structuredClone(stats);
+  mixed.slots.metrics[1].value = '15%';
+  assert.equal(bars(mixed).length, 0);
+  const widths = compileSlide(table, theme).elements.find(e => e.type === 'table').options.colW;
+  assert.ok(widths[1] > widths[0]);
+  assert.equal(compileSlide(flow, theme).elements.filter(e => e.kind === 'chevron').length, 6);
+  const { qa } = await runBuildAndQa({ slides: [stats, table, flow], style: theme, revision: 1 },
+    directory, { renderVisual: false });
+  if (qa.measure.available) assert.deepEqual(qa.measure.issues, []);
+  if (qa.structure.available) assert.ok(qa.structure.rawText.includes(eyebrow));
+});
+
+test('lecture timing separates missing notes, partial trials and full-deck overruns', () => {
+  const deck = { outline: [{}, {}], brief: { durationOrPages: '20 分钟，含练习' },
+    slides: [{ notes: '用时 900 秒\n演示操作' }] };
+  assert.equal(trainingTiming(deck).differenceSeconds, null);
+  deck.slides.push({ notes: '现场练习' });
+  assert.deepEqual(trainingTiming(deck).missingPages, [2]);
+  deck.slides[1].notes = '用时 390 秒\n含讲解 90 秒';
+  assert.equal(trainingTiming(deck).differenceSeconds, 90);
+  deck.slides[1].notes = '用时 300 秒';
+  assert.equal(trainingTiming(deck).differenceSeconds, 0);
 });

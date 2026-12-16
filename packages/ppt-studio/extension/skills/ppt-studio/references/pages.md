@@ -62,3 +62,10 @@
 只有需要图片的 cover 或 split 才写 1–2 条 visuals。用 subject、focus、scene、details 讲清主体、环境、材质、动作。需要精确光影或镜头可写 lighting、camera。可用 focusX 指定焦点横向位置（0–100）。提供 subjectEn 和 detailsEn 用于英文版，指定镜头和光影时一并提供 cameraEn 和 lightingEn。不同页面保持产品外观与人物一致。换版后从 ppt_get_state 的页面 imagePlan 读取最新建议尺寸、构图、色彩、留白和光影。可用 ppt_create_visual 的 imagePrompt 补充描述或 localPath 导入用户指定的真实图片。不画 SVG，不要求用户付费生图，不生成假的数据截图。
 
 修改第三页标题的示例为 `{"mode":"patch","slides":[{"slideIndex":3,"slots":{"title":"结论标题"}}]}`。先读取当前版本，修改时在请求顶层传入 expectedRevision。修改数组时提交完整数组。遇到错误时只修正报错的页，重新检查。
+
+## 企业内页与授课时长
+
+- 企业版内页的 eyebrow 用 2–8 字概括所在环节，如「案例研讨」。封面用 title，结尾的 nextSteps 用可以复制执行的短句。不要强制换行或自行绘制色块。
+- 数值和标签分开。例 {"title":"试点后等待时间缩短","eyebrow":"试点观察","metrics":[{"label":"试点前","value":"15 分钟","detail":"午间 30 笔订单"},{"label":"试点后","value":"9 分钟","detail":"午间 30 笔订单"}],"source":"课堂模拟记录"}。同单位前后两数并列展示，插件计算比例。变化幅度与百分点须分清，缺口径就不推算。
+- 练习用 split，heading 写可独立阅读的题干，bullets 写任务、时间和验收条件。已给原话时把原话放在本页，避免让学员回翻。表格首列放短字段，note 只留读表结论。流程每步 heading 是动作，detail 交代条件和产出，省略纯序号 step。
+- 讲师备注在每页顶层 notes，首行「用时 N 秒」，下文换行写实际讲法。全稿检查 timing，missingPages 为缺预算页，differenceSeconds 为实际减目标的差值。修改备注用 patch，保留该页正文。不要把试做页总计当成全稿。
