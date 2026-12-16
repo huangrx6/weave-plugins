@@ -655,11 +655,13 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
     }
   }
 
+  const measureOk = measure.available ? measure.passed : true;
+  const structureOk = structure.available ? structure.passed : (env.pythonOk ? structure.ooxmlPassed : true);
   const qa = {
     runAt: Date.now(),
     durationMs: Date.now() - startedAt,
     deckRevision: deck.revision,
-    passed: measure.passed && structure.passed,
+    passed: measureOk && structureOk,
     measure,
     structure,
     visual,

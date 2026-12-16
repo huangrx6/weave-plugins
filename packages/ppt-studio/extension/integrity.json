@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "builder.mjs",
-      "sha256": "a07208c379c4afd00469f31d215b76102bc6036d14103eea6b1c98e09b3a74de",
-      "size": 24053
+      "sha256": "e087216bbf13f0f704274650e42424d0f6d5cfcc91624af3b259f6cc1bb6206f",
+      "size": 24216
     },
     {
       "path": "design.mjs",
