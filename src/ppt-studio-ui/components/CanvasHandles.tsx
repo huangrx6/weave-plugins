@@ -52,7 +52,7 @@ export function CanvasHandles({
   const [selected, select] = useState('');
   const [typing, type] = useState('');
   const [temp, move] = useState<Bounds>();
-  const drag = useRef<{ x: number; y: number; resize: boolean; box: Bounds }>();
+  const drag = useRef<{ x: number; y: number; resize: boolean; box: Bounds } | undefined>(undefined);
   function commit(item: Item, patch: Partial<Bounds> & { text?: string }) {
     const slots = structuredClone(slide.slots);
     const name = item.options.objectName;

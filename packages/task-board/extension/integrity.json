@@ -9,13 +9,13 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "abcc67caefb984f0c6b2b2c4719cc8eb1c72bb97a6a3671702f7d61b38bb3626",
+      "sha256": "13b2e0d967e456f6b208d1bc0547ac103f4007ba0bb98b728743b387c119c973",
       "size": 2540
     },
     {
       "path": "store.mjs",
-      "sha256": "3c171b5ea16f00df803def776c7a8ae8681df4aa6f7b369dbdedcd129954476f",
-      "size": 45090
+      "sha256": "d26b6456a5cddf4c7e49a6b2b1103b3547f74f80975dcaef939c3c7869fdf673",
+      "size": 44128
     },
     {
       "path": "ui/app.js",

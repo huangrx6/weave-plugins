@@ -368,7 +368,7 @@ function TyporaCodeBlockView({ node, updateAttributes, selected, editor, extensi
         </div>
         <div className="typora-visual-source" hidden={!showCode}>
           <pre className="typora-code-pre">
-            <NodeViewContent as="code" />
+            <NodeViewContent<"code"> as="code" />
           </pre>
         </div>
       </NodeViewWrapper>
@@ -389,7 +389,7 @@ function TyporaCodeBlockView({ node, updateAttributes, selected, editor, extensi
         </button>
       </div>
       <pre className="typora-code-pre">
-        <NodeViewContent as="code" />
+        <NodeViewContent<"code"> as="code" />
       </pre>
     </NodeViewWrapper>
   );
@@ -398,10 +398,7 @@ function TyporaCodeBlockView({ node, updateAttributes, selected, editor, extensi
 export function createTyporaCodeBlock(renderContextRef: { current: TyporaRenderContext }) {
   return CodeBlock.extend({
     addOptions() {
-      return {
-        ...this.parent?.(),
-        renderContextRef,
-      };
+      return { ...(this.parent?.() ?? CodeBlock.options), renderContextRef };
     },
     addInputRules() {
       return [
@@ -983,10 +980,7 @@ function TyporaImageView({ node, selected, extension }: NodeViewProps) {
 export function createTyporaImage(renderContextRef: { current: TyporaRenderContext }) {
   return Image.extend({
     addOptions() {
-      return {
-        ...this.parent?.(),
-        renderContextRef,
-      };
+      return { ...(this.parent?.() ?? Image.options), renderContextRef };
     },
     addNodeView() {
       return ReactNodeViewRenderer(TyporaImageView);

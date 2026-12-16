@@ -535,10 +535,12 @@ export async function normalizeXlsxBytes(
  *  2. Compatibility pass: normalize OOXML namespaces, prefixes, paths, tables, comments, and rels.
  *  3. Rescue pass: minimal valid `styles.xml` + strip auxiliary drawings/tables/comments/cf/hyperlinks.
  */
-export async function loadWorkbookResilient(ExcelJS: any, bytes: Uint8Array): Promise<any> {
+export async function loadWorkbookResilient(ExcelJS: typeof import('exceljs'), bytes: Uint8Array) {
   const tryLoad = async (buf: Uint8Array) => {
     const wb = new ExcelJS.Workbook();
-    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const ab = buf.byteOffset === 0 && buf.byteLength === buf.buffer.byteLength && buf.buffer instanceof ArrayBuffer
+      ? buf.buffer
+      : new Uint8Array(buf).buffer;
     await wb.xlsx.load(ab);
     return wb;
   };

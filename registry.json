@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-16T19:53:18.072Z",
+  "updatedAt": "2026-12-16T20:45:47.826Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
       "name": "Excalidraw",
       "publisher": "Weave",
-      "summary": "从「我的画板」搜索、收藏和编辑本地白板，也可交给聊天继续画。",
-      "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
+      "summary": "按名称或 ID 找到画板，让 AI 新建或继续绘制。",
+      "description": "独立白板工作台。按名称或 ID 搜索画板，一键复制画板 ID。AI 可查找、新建或修改指定画板。支持缩略图与列表、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "category": "productivity",
       "homepage": "https://excalidraw.com/",
       "repository": "https://github.com/huangrx6/weave-plugins",
@@ -41,7 +41,7 @@
           {
             "path": "extension/skills/diagram-authoring",
             "name": "diagram-authoring",
-            "description": ">-"
+            "description": "在 Weave 按名称或 boardRef 查找、读取、新建和修改 Excalidraw 画板，绘制可编辑的架构图、依赖图、流程图、状态图、时序图、网络拓扑和思维导图。也支持导出 draw.io 和 Mermaid 文件。"
           }
         ],
         "extension": true,
@@ -49,19 +49,24 @@
           "path": "extension",
           "id": "studio.excalidraw",
           "name": "Excalidraw",
-          "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
+          "description": "独立白板工作台。按名称或 ID 搜索画板，一键复制画板 ID。AI 可查找、新建或修改指定画板。支持缩略图与列表、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
           "tools": [
-            "excalidraw_draw",
-            "excalidraw_read"
+            "excalidraw_list",
+            "excalidraw_read",
+            "excalidraw_draw"
           ],
           "toolDetails": [
             {
-              "name": "excalidraw_draw",
-              "description": "在白板工作台逐笔绘图。根据用户指定的 boardRef 和最新 revision 编辑已有画板，或在聊天中创建新图。"
+              "name": "excalidraw_list",
+              "description": "按名称或完整 ID 查找画板，支持分页。重名时先确认目标。"
             },
             {
               "name": "excalidraw_read",
-              "description": "使用 boardRef 读取指定画板，或查看当前会话的画板清单、活动画板版本、节点及其连线。"
+              "description": "用 boardRef 读取一块画板的版本、节点和连线。"
+            },
+            {
+              "name": "excalidraw_draw",
+              "description": "新建独立画板，或使用读取到的 boardRef 和最新 revision 修改指定画板。"
             }
           ],
           "panels": [
@@ -86,10 +91,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "3.0.2",
+          "version": "3.1.0",
           "packagePath": "packages/excalidraw",
-          "sha256": "6c19a828c98227acff858d0a0e4a9ba0ff2f108b827d1502e1298952667f8eb5",
-          "publishedAt": "2026-12-16T19:53:17.875Z"
+          "sha256": "fffcba6edd09d875a370f3f9fa6782da0c6ba5c426112437ea292753bd1d5209",
+          "publishedAt": "2026-12-16T20:32:20.645Z"
         }
       ]
     },
@@ -130,7 +135,7 @@
           {
             "path": "skills/task-board-reporting",
             "name": "task-board-reporting",
-            "description": "Query Weave Task Board records and synthesize daily reports, weekly reports, or project-specific progress summaries in any conversation or temporary chat."
+            "description": "根据 Weave 任务看板的任务与进展记录生成日报、周报或项目复盘。"
           }
         ],
         "extension": true,
@@ -200,10 +205,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.3.2",
+          "version": "2.3.3",
           "packagePath": "packages/task-board",
-          "sha256": "95da01cc279ce33c767b5fcf7b5d62b4f9987196afb665b86dad51a53f74b59b",
-          "publishedAt": "2026-12-16T19:53:17.875Z"
+          "sha256": "037ee2b0233c5390b5d7aadc06ae82bc58fc6527e4f2eda751806096ecaa9929",
+          "publishedAt": "2026-12-16T20:32:20.645Z"
         }
       ]
     },
@@ -303,10 +308,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.26",
+          "version": "1.7.27",
           "packagePath": "packages/notes-library",
-          "sha256": "fd09f56a860aa466c3183ab3ac00dd04a9a8a56015ca6d444c224093de46d009",
-          "publishedAt": "2026-12-16T19:53:17.875Z"
+          "sha256": "d697d29b9e7364bedf37965afcdc711a3364c07eb8471d62d1830cb9e323890a",
+          "publishedAt": "2026-12-16T20:32:20.645Z"
         }
       ]
     },
@@ -430,10 +435,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.6.1",
+          "version": "2.7.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "d353db68c0e1e88cf041817af5f62ae1665c6be02812bdc98754c24fffd487c8",
-          "publishedAt": "2026-12-16T19:53:17.875Z"
+          "sha256": "65828b3837808e0d3fb81e943e44b55fc218cce4a7c1c8e9e1821aa446499ea2",
+          "publishedAt": "2026-12-16T20:32:20.645Z"
         }
       ]
     },
@@ -506,10 +511,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.1.1",
+          "version": "1.1.2",
           "packagePath": "packages/keep-awake",
-          "sha256": "9a8ad3045dc35ede1fffb5cd6e21906155bffe23c3a2b466fecfc512827910b5",
-          "publishedAt": "2026-12-16T19:53:17.875Z"
+          "sha256": "9e6591c7b616b022eaf1bece04f8fc5d2aab54c612c6e7e41ef5d509fd51bb2c",
+          "publishedAt": "2026-12-16T20:32:20.645Z"
         }
       ]
     }

@@ -82,16 +82,14 @@ test('normalizeXlsxEntries remaps case-mismatched paths, backslashes, arbitrary 
   assert.match(dec.decode(out['xl/sharedStrings.xml']), /<sst\b/);
 });
 
-// End-to-end verification against real ExcelJS 4.4.0 when sibling dev deps are present locally
-const weaveNodeModules = path.resolve(ROOT, '../weave/node_modules');
+// End-to-end verification against real ExcelJS 4.4.0 when dev deps are present locally
 const localNodeModules = path.join(ROOT, 'node_modules');
 const hasLocalExcelAndZip =
-  existsSync(path.join(weaveNodeModules, 'exceljs')) && existsSync(path.join(localNodeModules, 'fflate'));
+  existsSync(path.join(localNodeModules, 'exceljs')) && existsSync(path.join(localNodeModules, 'fflate'));
 
 test('loadWorkbookResilient opens prefixed/strict/non-standard .xlsx files that crash raw ExcelJS 4.4.0', { skip: !hasLocalExcelAndZip }, async () => {
-  const reqWeave = createRequire(path.join(weaveNodeModules, '_r.cjs'));
-  const reqLocal = createRequire(path.join(localNodeModules, '_r.cjs'));
-  const ExcelJS = reqWeave('exceljs');
+  const reqLocal = createRequire(import.meta.url);
+  const ExcelJS = reqLocal('exceljs');
   const { zipSync } = reqLocal('fflate');
 
   const prefixedWorkbookZip = zipSync({

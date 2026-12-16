@@ -1,15 +1,30 @@
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { SearchField } from '../shared/SearchField';
 import { useEffect, useState, useRef } from 'react';
-import { ArrowLeft, ArrowRight, LayoutGrid, List, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Copy,
+  Ellipsis,
+  LayoutGrid,
+  List,
+  Sparkles,
+  MessageSquarePlus,
+  Monitor,
+  Pencil,
+  PenLine,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 
 type Item = {
   ref: string;
   title: string;
   updatedAt: number;
   opened: number;
-  fromChat: boolean;
-  favorite: boolean;
+  ai: boolean;
+  reference: string;
 };
 type Page = { items: Item[]; total: number; skipped: number };
 type Shape = {
@@ -25,6 +40,19 @@ type Shape = {
 };
 type Invoke = <T>(method: string, params: unknown) => Promise<T>;
 
+function modifiedAt(timestamp: number) {
+  if (!timestamp) return '—';
+  const date = new Date(timestamp);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const time = date.toTimeString().slice(0, 5);
+  if (date.toDateString() === today.toDateString()) return '今天 ' + time;
+  if (date.toDateString() === yesterday.toDateString()) return '昨天 ' + time;
+  if (date.getFullYear() !== today.getFullYear()) return date.toLocaleDateString('zh-CN');
+  return date.getMonth() + 1 + '月' + date.getDate() + '日 ' + time;
+}
+
 function Preview({ id, invoke }: { id: string; invoke: Invoke }) {
   const [shapes, set] = useState<Shape[]>([]);
   useEffect(() => {
@@ -37,8 +65,13 @@ function Preview({ id, invoke }: { id: string; invoke: Invoke }) {
     return () => {
       live = false;
     };
-  }, [id]);
-  if (!shapes.length) return <div className="sheet blank" />;
+  }, [id, invoke]);
+  if (!shapes.length)
+    return (
+      <span className="sheet blank" aria-hidden>
+        <PenLine />
+      </span>
+    );
   const x = Math.min(...shapes.map((s) => s.x)),
     y = Math.min(...shapes.map((s) => s.y));
   const w = Math.max(...shapes.map((s) => s.x + s.w)) - x,
@@ -93,10 +126,14 @@ export type GalleryPosition = {
 
 export function Gallery({
   position,
+  revision,
   invoke,
   open,
+  share,
 }: {
   position: GalleryPosition;
+  revision: number;
+  share: (id: string, action: 'copy' | 'temporary') => void;
   invoke: Invoke;
   open: (method: string, params: object) => void;
 }) {
@@ -132,8 +169,7 @@ export function Gallery({
           query,
           offset,
           recent: filter === '最近',
-          favorites: filter === '收藏',
-          chatOnly: filter === '来自聊天',
+          aiOnly: filter === 'AI 绘制',
         })
           .then((data) => {
             if (active) {
@@ -150,16 +186,7 @@ export function Gallery({
       active = false;
       clearTimeout(timer);
     };
-  }, [refresh, query, offset, filter]);
-  async function favorite(item: Item) {
-    try {
-      await invoke('favorite', { boardId: item.ref, value: !item.favorite });
-      fail('');
-      bump((n) => n + 1);
-    } catch (e) {
-      fail(String(e));
-    }
-  }
+  }, [refresh, revision, query, offset, filter]);
   async function confirmAction() {
     if (!dialog || busy || (!deleting && unchanged)) return;
     const boardId = dialog.item.ref;
@@ -194,7 +221,7 @@ export function Gallery({
         </header>
         <div className="g-tools">
           <nav>
-            {['最近', '全部', '收藏', '来自聊天'].map((label) => (
+            {['最近', '全部', 'AI 绘制'].map((label) => (
               <button
                 key={label}
                 aria-pressed={filter === label}
@@ -209,19 +236,21 @@ export function Gallery({
           </nav>
           <SearchField
             label="搜索画板"
+            placeholder="搜索名称或画板 ID"
             value={query}
             onChange={(value) => {
               search(value);
               jump(0);
             }}
           />
-          <button
-            title={rows ? '缩略图' : '列表'}
-            aria-label={rows ? '缩略图' : '列表'}
-            onClick={() => toggle(!rows)}
-          >
-            {rows ? <LayoutGrid /> : <List />}
-          </button>
+          <div className="g-view" role="group" aria-label="显示方式">
+            <button title="缩略图" aria-label="缩略图" aria-pressed={!rows} onClick={() => toggle(false)}>
+              <LayoutGrid />
+            </button>
+            <button title="列表" aria-label="列表" aria-pressed={rows} onClick={() => toggle(true)}>
+              <List />
+            </button>
+          </div>
         </div>
         {error && <p role="alert">{error}</p>}
         {!!page?.skipped && <p>有 {page.skipped} 组画板索引无法读取，原文件已保留。</p>}
@@ -232,47 +261,78 @@ export function Gallery({
                 <Plus /> 从空白画板开始
               </button>
             ) : (
-              <span>
-                {query
-                  ? '没有匹配的画板'
-                  : filter === '收藏'
-                    ? '点亮画板旁的星标即可收藏'
-                    : '聊天中生成的图会保存在这里'}
-              </span>
+              <span>{query ? '没有匹配的画板' : '让 AI 画一张图，它会保存在这里'}</span>
             )}
           </div>
         )}
         <section className={rows ? 'g-items rows' : 'g-items'}>
+          {rows && !!page?.total && (
+            <div className="g-columns" aria-hidden>
+              <span>画板名称</span>
+              <span>来源</span>
+              <span>修改时间</span>
+            </div>
+          )}
           {page?.items.map((item) => (
-            <article key={item.ref}>
-              <button className="g-open" onClick={() => open('selectBoard', { boardId: item.ref })}>
-                {!rows && <Preview id={item.ref} invoke={invoke} />}
-                <strong>{item.title}</strong>
-                <small>
-                  {item.fromChat ? '聊天' : '本地'}
-                  {item.updatedAt ? ' · ' + new Date(item.updatedAt).toLocaleDateString('zh-CN') : ''}
-                </small>
+            <article key={item.ref} aria-label={item.title}>
+              <button
+                className="g-open"
+                title="拖到线程输入框引用画板"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'copy';
+                  event.dataTransfer.setData('text/plain', item.reference);
+                }}
+                onClick={() => open('selectBoard', { boardId: item.ref })}
+              >
+                <Preview key={item.updatedAt} id={item.ref} invoke={invoke} />
+                <span className="g-name">
+                  <strong title={item.title}>{item.title}</strong>
+                  {rows && <code title={item.reference}>{item.ref.slice(0, 8)}</code>}
+                </span>
+                <span className="g-source">
+                  {item.ai ? <Sparkles /> : <Monitor />}
+                  {item.ai ? 'AI 绘制' : '本地'}
+                </span>
+                <time title={item.updatedAt ? new Date(item.updatedAt).toLocaleString('zh-CN') : undefined}>
+                  {modifiedAt(item.updatedAt)}
+                </time>
               </button>
               <aside>
                 <button
-                  aria-pressed={item.favorite}
-                  title={item.favorite ? '取消收藏' : '收藏'}
-                  onClick={() => favorite(item)}
+                  aria-label="复制画板 ID"
+                  title={'复制 ' + item.reference}
+                  onClick={() => share(item.ref, 'copy')}
                 >
-                  <Star fill={item.favorite ? 'currentColor' : 'none'} />
+                  <Copy />
                 </button>
-                <button
-                  title="重命名"
-                  onClick={() => {
-                    setTitle(item.title);
-                    setDialog({ item, kind: 'rename' });
-                  }}
-                >
-                  <Pencil />
-                </button>
-                <button title="删除" onClick={() => setDialog({ item, kind: 'delete' })}>
-                  <Trash2 />
-                </button>
+                <Menu.Root modal={false}>
+                  <Menu.Trigger title="更多" aria-label="更多">
+                    <Ellipsis />
+                  </Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Content className="g-menu" align="end" sideOffset={4} collisionPadding={8}>
+                      <Menu.Item onSelect={() => share(item.ref, 'temporary')}>
+                        <MessageSquarePlus />
+                        新建临时对话
+                      </Menu.Item>
+                      <Menu.Separator />
+                      <Menu.Item
+                        onSelect={() => {
+                          setTitle(item.title);
+                          setDialog({ item, kind: 'rename' });
+                        }}
+                      >
+                        <Pencil />
+                        重命名
+                      </Menu.Item>
+                      <Menu.Item className="danger" onSelect={() => setDialog({ item, kind: 'delete' })}>
+                        <Trash2 />
+                        删除
+                      </Menu.Item>
+                    </Menu.Content>
+                  </Menu.Portal>
+                </Menu.Root>
               </aside>
             </article>
           ))}
@@ -309,7 +369,8 @@ export function Gallery({
             {deleting ? (
               <p>
                 将永久删除<strong>「{dialog.item.title}」</strong>及其历史版本。
-                {dialog.item.fromChat && '原聊天中的画板也会移除。'}<br />此操作无法撤销。
+                <br />
+                此操作无法撤销。
               </p>
             ) : (
               <label className="dialog-field">

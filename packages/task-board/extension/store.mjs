@@ -19,7 +19,6 @@ const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const DAY = /^(?!0000)\d{4}-\d{2}-\d{2}$/;
 const PRIORITY_RANK = Object.freeze({ urgent: 0, high: 1, normal: 2, low: 3 });
-const TYPE_ORDER = ['feature', 'bug', 'improvement', 'chore'];
 
 const DATE_COLUMNS = new Map([
   ['createdAt', 't.created_at'],
@@ -31,13 +30,17 @@ const DATE_COLUMNS = new Map([
   ['actualEndAt', 't.actual_end_at'],
 ]);
 
-const TASK_SELECT = `
+const TASK_COLUMNS = `
   t.id, t.title, t.details, t.status, t.priority, t.type,
   t.projects_json AS projectsJson, t.revision,
   t.archived_at AS archivedAt,
   t.created_at AS createdAt, t.updated_at AS updatedAt,
   t.planned_start_at AS plannedStartAt, t.planned_end_at AS plannedEndAt,
-  t.actual_start_at AS actualStartAt, t.actual_end_at AS actualEndAt,
+  t.actual_start_at AS actualStartAt, t.actual_end_at AS actualEndAt
+`;
+
+const TASK_SELECT = `
+  ${TASK_COLUMNS},
   (SELECT COUNT(*) FROM task_activities a WHERE a.task_id = t.id) AS activityCount,
   (SELECT a.body FROM task_activities a WHERE a.task_id = t.id AND a.kind = 'note' ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1) AS latestNote
 `;
@@ -211,6 +214,25 @@ function normalizeFields(value, partial = false) {
   return fields;
 }
 
+const activitySchema = `
+  CREATE TABLE IF NOT EXISTS task_activities (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('created', 'status_changed', 'note', 'archived', 'restored', 'reopened')),
+    from_status TEXT,
+    to_status TEXT,
+    body TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS tasks_created ON tasks(created_at DESC, id);
+  CREATE INDEX IF NOT EXISTS tasks_status ON tasks(status, created_at DESC, id);
+  CREATE INDEX IF NOT EXISTS tasks_archived_status ON tasks(archived_at, status, created_at DESC, id);
+  CREATE INDEX IF NOT EXISTS tasks_type ON tasks(type, created_at DESC, id);
+  CREATE INDEX IF NOT EXISTS tasks_actual_end ON tasks(actual_end_at DESC, id);
+  CREATE INDEX IF NOT EXISTS task_activities_task ON task_activities(task_id, created_at DESC, id);
+  CREATE INDEX IF NOT EXISTS task_activities_created ON task_activities(created_at DESC, id);
+`;
+
 function applyMigration(db, version) {
   if (version === 0) {
     db.exec(`
@@ -232,22 +254,7 @@ function applyMigration(db, version) {
         updated_at TEXT NOT NULL,
         revision INTEGER NOT NULL DEFAULT 1
       ) STRICT;
-      CREATE TABLE IF NOT EXISTS task_activities (
-        id TEXT PRIMARY KEY,
-        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL CHECK (kind IN ('created', 'status_changed', 'note', 'archived', 'restored', 'reopened')),
-        from_status TEXT,
-        to_status TEXT,
-        body TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX IF NOT EXISTS tasks_created ON tasks(created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_status ON tasks(status, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_archived_status ON tasks(archived_at, status, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_type ON tasks(type, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_actual_end ON tasks(actual_end_at DESC, id);
-      CREATE INDEX IF NOT EXISTS task_activities_task ON task_activities(task_id, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS task_activities_created ON task_activities(created_at DESC, id);
+      ${activitySchema}
       PRAGMA user_version = ${DATABASE_VERSION};
       COMMIT;
     `);
@@ -260,20 +267,7 @@ function applyMigration(db, version) {
       ALTER TABLE tasks ADD COLUMN type TEXT NOT NULL DEFAULT 'chore' CHECK (type IN ('feature', 'bug', 'improvement', 'chore'));
       ALTER TABLE tasks ADD COLUMN projects_json TEXT NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN archived_at TEXT;
-      CREATE TABLE IF NOT EXISTS task_activities (
-        id TEXT PRIMARY KEY,
-        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL CHECK (kind IN ('created', 'status_changed', 'note', 'archived', 'restored', 'reopened')),
-        from_status TEXT,
-        to_status TEXT,
-        body TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-      ) STRICT;
-      CREATE INDEX IF NOT EXISTS tasks_archived_status ON tasks(archived_at, status, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_type ON tasks(type, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS tasks_actual_end ON tasks(actual_end_at DESC, id);
-      CREATE INDEX IF NOT EXISTS task_activities_task ON task_activities(task_id, created_at DESC, id);
-      CREATE INDEX IF NOT EXISTS task_activities_created ON task_activities(created_at DESC, id);
+      ${activitySchema}
       PRAGMA user_version = ${DATABASE_VERSION};
       COMMIT;
     `);
@@ -338,8 +332,12 @@ export function openTaskStore(directory, now = () => new Date()) {
   const listActivitiesByTaskStmt = db.prepare(`
     SELECT ${ACTIVITY_SELECT} FROM task_activities WHERE task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 500
   `);
-  const allTasksStmt = db.prepare(`SELECT ${TASK_SELECT} FROM tasks t ORDER BY t.created_at DESC, t.rowid DESC`);
-  const allActivitiesStmt = db.prepare(`SELECT ${ACTIVITY_SELECT} FROM task_activities ORDER BY created_at ASC, rowid ASC`);
+  const reportTasksStmt = db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks t ORDER BY t.created_at DESC, t.rowid DESC`);
+  const periodActivitiesStmt = db.prepare(`
+    SELECT ${ACTIVITY_SELECT} FROM task_activities
+    WHERE created_at >= ? AND created_at < ?
+    ORDER BY created_at ASC, rowid ASC
+  `);
   const allProjectsStmt = db.prepare("SELECT projects_json AS projectsJson FROM tasks WHERE projects_json != '[]'");
 
   function inTransaction(fn) {
@@ -925,18 +923,16 @@ export function openTaskStore(directory, now = () => new Date()) {
     const endIso = dateBoundary(resolvedTo, today, true);
     const includesToday = resolvedFrom <= today && today <= resolvedTo;
 
-    const allTasks = allTasksStmt.all().map(mapTaskRow).filter((task) => {
+    const allTasks = reportTasksStmt.all().map(mapTaskRow).filter((task) => {
       if (filterType && task.type !== filterType) return false;
       if (filterProject && !task.projects.some((p) => p.toLowerCase() === filterProject)) return false;
       return true;
     });
     const taskById = new Map(allTasks.map((task) => [task.id, task]));
-    const periodActivities = allActivitiesStmt.all()
-      .filter((item) => taskById.has(item.taskId) && inRange(item.createdAt, startIso, endIso));
-
     const activitiesByTask = new Map();
     const notesByTask = new Map();
-    for (const item of periodActivities) {
+    for (const item of periodActivitiesStmt.iterate(startIso, endIso)) {
+      if (!taskById.has(item.taskId)) continue;
       const list = activitiesByTask.get(item.taskId) || [];
       list.push(item);
       activitiesByTask.set(item.taskId, list);
@@ -983,7 +979,7 @@ export function openTaskStore(directory, now = () => new Date()) {
     }
 
     const blockedIds = new Set();
-    if (includesToday || resolvedTo >= today) {
+    if (resolvedTo >= today) {
       for (const task of allTasks) {
         if (!task.archivedAt && task.status === 'blocked') blockedIds.add(task.id);
       }
@@ -997,7 +993,7 @@ export function openTaskStore(directory, now = () => new Date()) {
     }
 
     const sortTasks = (list) => [...list].sort((a, b) => (
-      TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type)
+      TASK_TYPES.indexOf(a.type) - TASK_TYPES.indexOf(b.type)
       || (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2)
       || (b.actualEndAt || b.updatedAt).localeCompare(a.actualEndAt || a.updatedAt)
     ));
@@ -1016,7 +1012,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       plannedEndAt: task.plannedEndAt,
       details: task.details || undefined,
       notes: notesByTask.get(task.id) || [],
-      latestNote: task.latestNote || undefined,
+      latestNote: notesByTask.get(task.id)?.at(-1)?.body,
     });
 
     const completed = sortTasks([...completedIds].map((id) => taskById.get(id)).filter(Boolean)).map(compact);
@@ -1036,15 +1032,15 @@ export function openTaskStore(directory, now = () => new Date()) {
     const plannedTruncated = plannedTotal > planned.length;
 
     const completedByType = Object.fromEntries(TASK_TYPES.map((t) => [t, 0]));
-    const byProject = {};
-    for (const item of [...completed, ...progressed, ...blocked]) {
-      if (completedIds.has(item.id)) completedByType[item.type] += 1;
-      const targets = item.projects.length ? item.projects : ['未关联项目'];
-      for (const proj of targets) {
-        if (!byProject[proj]) byProject[proj] = { completed: 0, progressed: 0, blocked: 0 };
-        if (completedIds.has(item.id)) byProject[proj].completed += 1;
-        else if (progressedIds.has(item.id)) byProject[proj].progressed += 1;
-        if (blockedIds.has(item.id)) byProject[proj].blocked += 1;
+    // A task can have progress and be blocked in the same period.
+    const byProject = Object.create(null);
+    for (const item of completed) completedByType[item.type] += 1;
+    for (const [section, items] of Object.entries({ completed, progressed, blocked })) {
+      for (const item of items) {
+        for (const project of item.projects.length ? item.projects : ['未关联项目']) {
+          const counts = byProject[project] ??= { completed: 0, progressed: 0, blocked: 0 };
+          counts[section] += 1;
+        }
       }
     }
 

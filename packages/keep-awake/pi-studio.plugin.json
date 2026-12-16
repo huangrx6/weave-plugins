@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.keep-awake",
   "name": "防止电脑休眠",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publisher": "Weave",
   "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
   "category": "utilities",

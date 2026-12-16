@@ -377,6 +377,8 @@ small {
 .template-picker h2 button { padding: 0 4px; margin-left: -4px; font: inherit; }
 .template-picker h2 svg { color: var(--sub); }
 .template-more { padding: 0 4px; font-size: 12px; }
+.template-picker > .row, .template-controls { flex-wrap: wrap; }
+.template-controls .plugin-choice { width: auto; flex: none; }
 .template-grid {
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));

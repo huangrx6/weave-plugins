@@ -19,7 +19,6 @@
 - [自由配色](#自由配色)
 - [快速开始](#快速开始)
 - [质量边界](#质量边界)
-- [开发验证](#开发验证)
 - [Mermaid 与 draw.io 的补齐](#mermaid-与-drawio-的补齐)
 - [开源借鉴与致谢](#开源借鉴与致谢)
 
@@ -78,7 +77,7 @@ Excalidraw/draw.io 生成器 `--preset` 支持文档、投影与打印字号/间
 一张图承载多个阅读问题时，先写视图计划再用 `split_views.py` 提取，保留全部原始节点与边并生成覆盖回执，
 见 [阅读视图](references/reading-views.md)。需要同一画布内横竖混排时，用 `compose_panels.py` 做面板式组合，
 每个面板独立布局，跨面板连线不自动生成；见 [混合方向](references/mixed-direction.md)。
-[标准样例](examples/README.md) 提供六类输入、可编辑产物与实际导出。
+[标准样例](examples/README.md) 提供七类输入、可编辑产物与实际导出。
 
 ## 灵活布线与图标拓扑
 
@@ -147,18 +146,6 @@ python3 scripts/check_presentation.py /project/docs/diagrams/system/system.excal
 `OBSIDIAN_VAULT_PATH` 或 `~/.agent-skills/config/obsidian-vault-path`。
 
 详见 [使用入口](SKILL.md)、[校验](references/validation.md) 与两份后端说明。
-`evals/evals.json` 覆盖代理行为；`benchmarks/first-pass/` 保留首轮可用性的协议、验证器与历史证据，
-历史截图不代表当前版本已通过视觉验收。
-
-## 开发验证
-
-从仓库根目录执行（测试包含核心不变量与外部导出的 mock 合同）：
-
-```sh
-python3 -m unittest discover -s tests/diagram-authoring -v
-```
-
-浏览器/应用实际导出需单独运行并检查产物；单元测试通过不能替代它。
 
 ## Mermaid 与 draw.io 的补齐
 

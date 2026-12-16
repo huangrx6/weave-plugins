@@ -10,6 +10,7 @@ import {
   validateSlideEntry,
 } from '../packages/ppt-studio/extension/presets.mjs';
 import { compileSlide } from '../packages/ppt-studio/extension/layout.mjs';
+import { galleryPage, interiorOptions } from '../packages/ppt-studio/extension/gallery.mjs';
 import { remainingPages, visualPlan, promptSheet } from '../packages/ppt-studio/extension/design.mjs';
 import { openPptStore } from '../packages/ppt-studio/extension/store.mjs';
 import { runBuildAndQa } from '../packages/ppt-studio/extension/builder.mjs';
@@ -258,6 +259,54 @@ test('all palettes keep readable contrast and dark-tech preserves dark chrome', 
       }
     }
   }
+});
+
+test('interior gallery examples fit the canvas in every palette and keep their text editable', () => {
+  for (const family of STYLE_FAMILIES) {
+    for (const palette of family.palettes) {
+      const theme = buildDefaultStyle('Hiragino Sans GB', family.id, palette.id);
+      for (const { value } of interiorOptions) {
+        const entry = galleryPage(family.id, value);
+        const page = compileSlide(entry, theme, 2, 6);
+        const context = [family.id, palette.id, value].join(' / ');
+        const texts = page.elements.filter((e) => e.type === 'text').map((e) => e.data);
+        for (const m of entry.slots.metrics || []) {
+          assert.ok(texts.includes(m.value) && texts.includes(m.label), context);
+        }
+        assert.ok(texts.length > 1, context);
+        for (const { options: o } of page.elements) {
+          assert.ok(
+            o.x >= 0 && o.y >= 0 && o.w > 0 && o.h > 0 &&
+              o.x + o.w <= page.width + 0.001 && o.y + o.h <= page.height + 0.001,
+            context + ' / ' + o.objectName,
+          );
+        }
+        if (family.id === 'sketch' && entry.prototype === 'process')
+          assert.equal(page.artwork, 'sketch-journey');
+      }
+    }
+  }
+});
+
+test('interior metrics honour emphasis, compare like units and retain old manual placements', () => {
+  const entry = structuredClone(galleryPage('business', 'stats'));
+  const theme = buildDefaultStyle('Arial', 'business');
+  const draw = () => compileSlide(entry, theme);
+  const number = (i) => draw().elements.find((e) => e.options.objectName === 'item-head-' + i).options;
+  const bars = () => draw().elements.filter((e) => e.options.h === 0.09);
+  assert.ok(number(2).fontSize > number(0).fontSize);
+  assert.equal(bars().length, 3);
+  entry.slots.metrics[0].value = '45 公里';
+  assert.equal(bars().length, 0);
+  entry.slots.metrics[0].highlight = true;
+  assert.ok(number(0).fontSize > number(2).fontSize);
+  entry.slots.variant = 'rows';
+  assert.equal(draw().layout, 'stats-rows');
+  delete entry.slots.variant;
+  entry.slots.canvasEdits = { layout: 'stats-rows', items: { 'item-head-0': { x: 1, y: 2, w: 3, h: 1 } } };
+  assert.equal(draw().layout, 'stats-rows');
+  assert.equal(number(0).x, 1);
+  assert.equal(number(0).y, 2);
 });
 
 test('each family renders all default pages without fake headers, duplicate folios or invalid geometry', () => {

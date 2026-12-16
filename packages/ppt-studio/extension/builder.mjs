@@ -1,6 +1,5 @@
 import { themeAsset } from './theme-assets.mjs';
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -397,7 +396,9 @@ export async function buildDeckPptx(deck, deckDir) {
           break;
         case 'image': {
           const icon = opt.path.startsWith('icon:');
-          const image = icon ? iconMap.get(opt.path.slice(5)) : resolveAsset(opt.path, deckDir);
+          const image = opt.path.startsWith('theme:')
+            ? themeAsset(opt.path.slice(6))
+            : icon ? iconMap.get(opt.path.slice(5)) : resolveAsset(opt.path, deckDir);
           if (!image) {
             if (!icon) throw new Error('第 ' + (idx + 1) + ' 页配图文件缺失，请重新导入或切换无图版');
             if (opt.fallback)

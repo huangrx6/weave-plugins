@@ -22,3 +22,28 @@ Use case: illustration-story. Original luminous Japanese anime establishing shot
 
 Use case: illustration-story. Scanned natural warm pale ivory off-white thick drawing paper with very subtle natural paper grain. Open flat, full bleed. A tiny loose red hand drawn five pointed star, with two motion strokes around it in the top right corner. A tiny mustard yellow wood pencil with a red eraser, diagonal, and a hand-drawn cobalt looping single ink stroke, in the extreme bottom left corner. Charming sophisticated colored pencil and wobbly black ink illustration like an illustrator’s sketchbook. These two tiny doodles each take up a maximum of 12 percent of page width and 15% of height with room around the edges. The entire rest of the canvas is blank unlined ivory paper, absolutely empty. Flat scan, no shadows, no desk, no perspective. Wide horizontal 16:9 aspect. This is only a background image asset. NO letters, type, words, numbers, logos, borders, layout grids or interface elements anywhere.
 
+
+# 内页编排与插图来源
+
+内页参考了 Jim Liu 的 baoyu-skills 中 slide-deck 的主数字、分栏版式和 infographic 的镜像比较、顺序流程，以及 Bergside 的 Awesome Design Skills 中 editorial、bento、sketch 的排版方法。下列插图由内置 imagegen 文生图模式生成并转换为 JPEG，未使用参考包中的截图作为文稿素材。
+
+## [editorial-study.jpg](../packages/ppt-studio/extension/themes/editorial-study.jpg)
+
+Use case: photorealistic-natural. Portrait orientation, exact 2:3 aspect ratio, edge-to-edge photograph for a design journal. An evocative modernist still life in late afternoon Mediterranean sunlight. Striking macro framing of the edge of an oversized translucent burnt-orange glass disc leaning diagonally against a warm cream travertine rectangular plinth; deep red-orange caustic light from the glass on the plaster wall, geometric hard shadows and very fine tactile film grain, sophisticated architectural editorial photography. Unusual dynamic composition. Full bleed. No text, words, labels, numbers, logos, watermark, borders, slides, or interface elements.
+
+## [forest-study.jpg](../packages/ppt-studio/extension/themes/forest-study.jpg)
+
+Use case: photorealistic-natural. Full bleed portrait orientation 2:3 aspect ratio, a striking photograph for an independent Japanese nature magazine. Looking up through a deep evergreen forest at dawn. Tall slender tree trunks recede into cool mist, single shaft of pale warm morning light slants diagonally through the trees from the upper right onto a bright green fern in the foreground. Muted emerald, moss, sage and black forest tones. Cinematic depth of field, atmospheric, tactile, natural, elegant. No people or props. No text, words, labels, numbers, logos, watermark, borders, slides, or interface elements.
+
+## [ink-study.jpg](../packages/ppt-studio/extension/themes/ink-study.jpg)
+
+Use case: illustration-story. Landscape 16:9 full bleed, an elegant restrained Chinese literati landscape ink wash on ivory rice paper. The entire upper 65% must be completely blank warm ivory unprinted rice paper. Only at very bottom right, a tiny fisherman in a narrow boat silhouetted on a quiet lake and fine reeds. Layered subtle blue-gray misty ink mountains rise out of the bottom left corner to at most 30% of the canvas height; dry brush pine trees at the very bottom left foreground. A few flying geese in the distance near the waterline. Extremely low horizon. Exquisite minimal hand-painted ink textures. No signatures, no red seals, no calligraphy. No text, words, labels, numbers, logos, watermark, borders, slides, or interface elements.
+
+## [night-study.jpg](../packages/ppt-studio/extension/themes/night-study.jpg)
+
+Use case: stylized-concept. Widescreen 16:9 full-bleed abstract background for a premium technology keynote. Clean almost-black midnight navy #071328 field. On the far RIGHT side ONLY, an enormous curving twisted sculptural torus of hundreds of fine luminous icy blue parallel fiber-optic filaments, cropped at far right edge. Intense ultramarine glow, fine precise strands gently twisting along its flow, soft atmospheric depth. Elegant, dramatic contrast, studio render. Keep the left 60% perfectly clean flat dark navy negative space for typesetting. No stars, no scattered particles or interface. No text, words, labels, numbers, logos, watermark, borders, slides, or interface elements.
+
+## [sketch-journey.jpg](../packages/ppt-studio/extension/themes/sketch-journey.jpg)
+
+Use case: illustration-story. Wide landscape 16:9 composition for a sketchnote. Warm off-white unlined paper. A single horizontal row of THREE small handdrawn illustrations at exactly 19%, 50%, and 81% of image width and ALL centered vertically at 42% of image height. First, a folded map with a coral location pin. Second, a classic hiking compass with yellow housing. Third, the peak of a small mountain with a red summit flag. Two playful curved hand-drawn black dashed arrows connect them in sequence left to right. Delightful sophisticated pen hatching, visible dry colored pencil strokes, mustard yellow, cobalt blue, pencil black, muted scarlet. Each drawing takes up 19 percent of the page width and 30 percent of the page height at most. Crucial: all drawings are confined to the middle horizontal band between 26% and 59% height. Huge plain margins above and below. No details outside that band. No letters or numerals on compass or map. Absolutely no typography or captions. No text, words, labels, numbers, logos, watermark, borders, slides, or interface elements.
+

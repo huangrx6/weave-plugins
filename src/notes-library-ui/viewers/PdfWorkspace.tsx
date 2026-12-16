@@ -645,7 +645,9 @@ export default function PdfWorkspace({
         if (text === undefined) {
           const page = await doc.getPage(p);
           const tc = await page.getTextContent();
-          text = tc.items.map((it: any) => it.str || '').join(' ').toLowerCase();
+          if (!active) return;
+          const words: string[] = tc.items.map((item: { str?: string }) => item.str ?? '');
+          text = words.join(' ').toLowerCase();
           pageTextsRef.current.set(p, text);
         }
         if (text.includes(q)) hits.push(p);

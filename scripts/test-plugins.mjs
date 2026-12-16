@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8'));
 
+const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'registry.json'), 'utf8'));
+
 function sha256File(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
 }
@@ -28,6 +30,17 @@ for (const [id, meta] of Object.entries(catalog.plugins)) {
     const extManifest = JSON.parse(fs.readFileSync(path.join(extDir, 'pi-studio.extension.json'), 'utf8'));
     assert.equal(extManifest.id, id);
     assert.equal(extManifest.version, manifest.version);
+    const tools = new Set(extManifest.contributes?.tools?.map(tool => tool.name));
+    const details = registry.plugins.find(plugin => plugin.id === id)?.provides.skillDetails;
+    for (const skill of manifest.provides.skills ?? []) {
+      const doc = fs.readFileSync(path.join(pkgDir, skill.path, 'SKILL.md'), 'utf8');
+      const entry = details?.find(item => item.path === skill.path);
+      assert.equal(entry?.name, path.basename(skill.path));
+      assert.match(entry.description, /[\p{L}]/u, `${id} missing readable skill description`);
+      for (const [name] of doc.matchAll(/\b(?:excalidraw|notes_library|ppt|task_board)_[a-z_]+\b/g)) {
+        assert.ok(tools.has(name), `${skill.path} refers to unknown tool ${name}`);
+      }
+    }
     const integrity = JSON.parse(fs.readFileSync(path.join(extDir, 'integrity.json'), 'utf8'));
     assert.equal(integrity.algorithm, 'sha256');
     for (const entry of integrity.files) {

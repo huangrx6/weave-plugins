@@ -18,7 +18,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { usePptBridge, dispatchToAi, invoke, notifyHost, retryBridge, openTemporaryChat } from './bridge';
+import { usePptBridge, invoke, notifyHost, retryBridge, openTemporaryChat } from './bridge';
 import { report, type EditorDeck } from './model';
 import type { PptSnapshot, StudioTab, DeckRecord } from './types';
 import { DeckLibrary, useLibraryView } from './components/DeckLibrary';

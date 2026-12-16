@@ -1,3 +1,4 @@
+import { composeInterior } from './interiors.mjs';
 import { applyTemplate, corporateCover } from './templates.mjs';
 import { normalizeStyle } from './presets.mjs';
 import { direction, visualPlan, normalizeSlide } from './design.mjs';
@@ -182,6 +183,7 @@ function pageContext(entry, style, pageNum, totalPages, previewFrames) {
     pageNum,
     totalPages,
     units,
+    contrastRatio,
     s,
     C,
     F,
@@ -473,13 +475,13 @@ function list(ctx) {
       y0 = 1.93 + (4.72 - n * step) / 2;
     const width = L * (stats ? 0.31 : 0.35),
       size = sameSize(width, step - 0.33, stats ? 54 : 26);
-    items.forEach((it, i) => {
+    for (let i = 0; i < n; i++) {
       const y = y0 + step * i;
       rule(M, y - 0.105, L, i ? C.border : C.text);
       num(i, M, y, width, step - 0.33, size, emphasis);
       detail(i, M + width + 0.35, y, hasDetails ? L * 0.26 : L - width - 0.35, step - 0.33);
       note(i, M + L * 0.64, y, L * 0.36, step - 0.33);
-    });
+    }
   } else if (mode === 'focus') {
     const w = L * 0.45,
       rx = M + w + 0.65,
@@ -488,18 +490,17 @@ function list(ctx) {
     detail(0, M, 4.48, w, hasDetails ? 0.8 : 1.67, { valign: 'top' });
     note(0, M, 5.58, w, 0.84);
     const step = 4.5 / (n - 1);
-    items.slice(1).forEach((it, j) => {
-      const y = 2.04 + j * step,
-        i = j + 1;
+    for (let i = 1; i < n; i++) {
+      const y = 2.04 + (i - 1) * step;
       rule(rx, y - 0.14, rw);
       num(i, rx, y, rw * 0.4, step - 0.31, stats ? 46 : 24, C.text, { lines: stats ? 1 : 2 });
       detail(i, rx + rw * 0.4 + 0.31, y, rw * 0.6 - 0.31, hasDetails ? 0.8 : step - 0.31);
       note(i, rx + rw * 0.4 + 0.31, y + 1.1, rw * 0.6 - 0.31, 0.8);
-    });
+    }
   } else if (mode === 'grid') {
     const w = (L - 0.56) / 2,
       size = sameSize(w, 1, stats ? 57 : 28);
-    items.forEach((it, i) => {
+    for (let i = 0; i < n; i++) {
       const x = M + (w + 0.56) * (i % 2),
         y = 1.91 + Math.floor(i / 2) * 2.37;
       rule(x, y - 0.06, w);
@@ -508,7 +509,7 @@ function list(ctx) {
         detail(i, x, y + 1.31, w * 0.42, 0.74);
         note(i, x + w * 0.42 + 0.31, y + 1.31, w * 0.58 - 0.31, 0.74);
       } else detail(i, x, y + 1.31, w, 0.74);
-    });
+    }
   } else {
     const gap = 0.47,
       w = (L - gap * (n - 1)) / n;
@@ -518,13 +519,13 @@ function list(ctx) {
     const height = stats ? (hasDetails ? 1.82 : 2.35) : 1.35;
     const size = sameSize(w, height, stats ? (n === 1 ? 126 : n === 2 ? 114 : 96) : 34);
     const y = stats ? 2.03 : 2.38;
-    items.forEach((it, i) => {
+    for (let i = 0; i < n; i++) {
       const x = M + i * (w + gap);
       if (!stats || family.cover === 'matrix') rule(x, 1.97, w, i ? C.border : accent, 0.022);
       num(i, x, y, w, height, size, emphasis, { ...opts, valign: 'bottom' });
       detail(i, x, y + height + 0.32, w, hasDetails ? 0.82 : stats ? 1.48 : 2.3, { ...opts, valign: 'top' });
       note(i, x, y + height + 1.44, w, 1.05, { ...opts, valign: 'top' });
-    });
+    }
   }
   footer();
 }
@@ -771,7 +772,7 @@ const layouts = {
 };
 export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previewFrames = false) {
   const ctx = pageContext(entry, normalizeStyle(rawStyle), pageNum, totalPages, previewFrames);
-  if (!applyTemplate(ctx)) layouts[ctx.proto](ctx);
+  if (!applyTemplate(ctx) && !composeInterior(ctx)) layouts[ctx.proto](ctx);
   const edits = entry.slots?.canvasEdits;
   if (edits?.items && edits.layout === ctx.plan.layout) {
     for (const element of ctx.plan.elements) {

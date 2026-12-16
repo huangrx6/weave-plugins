@@ -37,7 +37,8 @@ npm test
 ```
 
 - `catalog.json` 定义插件目录与预览。`packages/` 保存插件清单、扩展和技能，`src/` 保存界面源码，`previews/` 保存市场预览。
-- 修改界面时先执行 `npm ci`，按需运行 `npm run build:notes-ui` 或 `npm run build:ppt-ui`。部分构建脚本会从相邻的 `../weave/node_modules` 解析 Vite 等依赖。
+- 修改界面时先执行 `npm ci`，用 `npm run typecheck` 检查源码，按需运行 `npm run build:notes-ui`、`npm run build:ppt-ui` 或 `npm run build:excalidraw-ui`。
+- 修改画图技能或工具后，用 Python 3.10+ 环境执行 `node --test tests/diagram-authoring/boards.test.mjs`，验证七类图的创建、检索与读取。
 - 修改插件内容后同步递增插件及扩展清单版本，重新构建并测试。根目录的 `registry.json` 用于本地源，`site/` 是生成的 Pages 站点。合入 `main` 后，工作流会重建并校验 ZIP、图标、预览与注册表，然后部署。
 
 ## 信任边界

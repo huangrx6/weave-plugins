@@ -433,3 +433,15 @@ test('task_board_summary reports plannedTotal, plannedTruncated, hasMore, and hi
     h.cleanup();
   }
 });
+
+test('summary counts a blocked task with progress once per section and project', async (t) => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  await h.tools.get('task_board_create').execute({
+    title: '排查阻塞', status: 'blocked', note: '排查中', projects: ['Alpha', 'constructor'],
+  });
+  const { stats } = parseResult(await h.tools.get('task_board_summary').execute({ from: 'today', to: 'today' }));
+  for (const project of ['Alpha', 'constructor']) {
+    assert.deepEqual(stats.byProject[project], { completed: 0, progressed: 1, blocked: 1 });
+  }
+});

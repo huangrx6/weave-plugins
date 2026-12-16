@@ -1,3 +1,5 @@
+import { Choice } from '../../shared/Choice';
+import { galleryPage, interiorOptions } from '../../../packages/ppt-studio/extension/gallery.mjs';
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
 import { buildDefaultStyle } from '../model';
@@ -27,11 +29,7 @@ export function TemplateGallery({
     prototype: 'cover',
     slots: { title: '城市漫游计划', subtitle: '从街区到河岸，重新发现日常', eyebrow: 'CITY WALK   /   01' },
   };
-  const content: SlideEntry = {
-    id: 'content',
-    prototype: 'stats',
-    slots: snapshot.prototypeMeta.stats.defaultSlots,
-  };
+  const [mode, setMode] = useState('featured');
   return (
     <section className="template-picker">
       <div className="row spread">
@@ -41,7 +39,10 @@ export function TemplateGallery({
           </button>
         </h2>
         {visible && (
-          <div className="row">
+          <div className="row template-controls">
+            {inside && (
+              <Choice compact label="内页类型" options={interiorOptions} value={mode} onChange={setMode} />
+            )}
             <div className="library-switch" role="group" aria-label="模板预览">
               <button aria-pressed={!inside} onClick={() => setInside(false)}>
                 封面
@@ -69,7 +70,7 @@ export function TemplateGallery({
               <SlideCanvas
                 deckId="templates"
                 style={buildDefaultStyle(snapshot.env.recommendedFont, family.id)}
-                slide={inside ? content : cover}
+                slide={inside ? (galleryPage(family.id, mode) as SlideEntry) : cover}
                 pageNum={inside ? 2 : 1}
                 totalPages={8}
               />

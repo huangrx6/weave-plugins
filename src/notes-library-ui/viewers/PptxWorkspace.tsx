@@ -5,7 +5,7 @@ import { AlertTriangle } from 'lucide-react';
 import { message } from '../bridge';
 import { dataUrlToUint8Array, saveAttachmentBytes, type EditorWorkspaceProps } from './doc-utils';
 
-const EMPTY_FONTS = [] as const;
+const EMPTY_FONTS = { sources: [] } as const;
 
 type SlideshowApi = {
   start: (from: 'start' | 'current') => void;

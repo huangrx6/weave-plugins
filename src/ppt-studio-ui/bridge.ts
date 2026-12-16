@@ -54,9 +54,9 @@ export function openTemporaryChat(prompt: string, title = 'PPT 工坊协作') {
 export function dispatchToAi(
   conversationId: string | null,
   prompt: string,
-  { submit = true, tempTitle = 'PPT 工坊协作', forceTemp = false } = {},
+  { submit = true, tempTitle = 'PPT 工坊协作' } = {},
 ) {
-  if (forceTemp || !conversationId) {
+  if (!conversationId) {
     openTemporaryChat(prompt, tempTitle);
   } else {
     sendPromptToChat(prompt, submit);

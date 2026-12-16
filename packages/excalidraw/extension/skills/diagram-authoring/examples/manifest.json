@@ -41,7 +41,6 @@
     "scripts/split_views.py": "1176cc1010efa87d9eb85fb031296bbc3c3db7f3e525d69120ce5a3f482d74fe",
     "scripts/output_paths.py": "a0bc1cdd9894cb45d9c3a67368983a057bf01a85fa3f416d3a07882073e1a7cf",
     "dev-tools/sync_exports.py": "68883deb3f507e621ea85f2a192735f30c96143223e545af1ef60c8099d3c7ca",
-    "benchmarks/first-pass/verify.py": "73e4eabaf36cbbcba93136294139d771ee00a4951c5d75f2c5e40b12d1ec0e66",
     "scripts/drawio_xml.py": "2e95f1fb11456954cd37c6bd9129c6d77ca3ee7a7b299d84f5c013998587a00c",
     "scripts/emit_mermaid.py": "fe21f4e2fed41e0bba5bf2250fe7c98a5252fa24b97761d9853b1ecd1d4cb164",
     "scripts/check_mermaid.py": "fe3287949780c8ad612103ffdc173a343d7922ad27b540da5a1517becda0c6e1",

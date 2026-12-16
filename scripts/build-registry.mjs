@@ -154,20 +154,23 @@ function createZipArchive(files) {
 }
 
 function readSkillMeta(skillDir) {
-  try {
-    const raw = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
-    const fm = /^---\s*\r?\n([\s\S]*?)\r?\n---/.exec(raw)?.[1] || '';
-    const readField = (key) => {
-      const m = new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(fm);
-      return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
-    };
-    return {
-      name: readField('name') || path.basename(skillDir),
-      description: readField('description'),
-    };
-  } catch {
-    return { name: path.basename(skillDir), description: '' };
+  const file = path.join(skillDir, 'SKILL.md');
+  const raw = fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const fm = /^---[ \t]*\n([\s\S]*?)\n---/u.exec(raw)?.[1] ?? '';
+  // The registry build runs without npm dependencies. Only read top-level
+  // name and description, including indented YAML block scalars.
+  function field(key) {
+    const match = new RegExp(`^${key}:[ \\t]*(.*)$`, 'm').exec(fm);
+    let value = match?.[1].trim() ?? '';
+    if (/^[>|][-+]?$/.test(value)) {
+      const rest = fm.slice(match.index + match[0].length);
+      value = /^((?:\n[ \t]+[^\n]*)+)/.exec(rest)?.[1].trim().replace(/\s+/g, ' ') ?? '';
+    }
+    value = value.replace(/^(["'])(.*)\1$/, '$2').trim();
+    if (!value) throw new Error(`${file} missing ${key}`);
+    return value;
   }
+  return { name: field('name'), description: field('description') };
 }
 
 function summarizeProvides(manifest, packageDir) {

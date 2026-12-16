@@ -182,7 +182,7 @@ async function attachmentToWorkbookData(attachment: AttachmentData): Promise<Rec
   const ExcelMod = await import('exceljs');
   const ExcelJS = ExcelMod.default ?? ExcelMod;
   const bytes = dataUrlToUint8Array(attachment.dataUrl || '');
-  let wb: any;
+  let wb: import('exceljs').Workbook;
   try {
     wb = await loadWorkbookResilient(ExcelJS, bytes);
   } catch {

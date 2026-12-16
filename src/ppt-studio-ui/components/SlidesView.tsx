@@ -18,7 +18,7 @@ import {
   Maximize2,
   Ellipsis,
 } from 'lucide-react';
-import { dispatchToAi, notifyHost, invoke } from '../bridge';
+import { dispatchToAi, invoke } from '../bridge';
 import {
   variants,
   paginate,

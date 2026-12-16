@@ -4,8 +4,6 @@ import { contentErrors, normalizeSlide } from './design.mjs';
  * strict style.json / content.json validators, and curated sample deck.
  */
 
-export const DECK_STAGES = Object.freeze(['clarify', 'outline', 'style', 'trial', 'full', 'ready']);
-
 export const PROTOTYPE_LIST = Object.freeze([
   'cover',
   'section',

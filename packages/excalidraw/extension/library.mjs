@@ -2,8 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 
-// The gallery indexes existing files in place. An opaque reference shares just one
-// board with a chat, never its neighbours or the underlying conversation handle.
+// Old multi-board files stay in place. References are stable across renames and restarts.
 export function openLibrary(directory, boards, readJson, write) {
   const sessions = path.join(directory, 'sessions');
   const file = path.join(directory, 'library.json');
@@ -46,11 +45,11 @@ export function openLibrary(directory, boards, readJson, write) {
             continue;
           items.push({
             ref,
+            reference: reference(ref),
             title: entry.title || '未命名画板',
-            fromChat: !id.startsWith('local_'),
+            ai: !!prefs.items[ref]?.ai,
             updatedAt: entry.updatedAt,
             opened: prefs.items[ref]?.opened || 0,
-            favorite: !!prefs.items[ref]?.favorite,
           });
         }
       } catch {
@@ -60,7 +59,7 @@ export function openLibrary(directory, boards, readJson, write) {
     return { items, skipped };
   }
   function resolve(ref) {
-    if (!/^[a-f0-9]{32}$/.test(ref)) throw new Error('画板引用无效');
+    if (typeof ref !== 'string' || !/^[a-f0-9]{32}$/.test(ref)) throw new Error('画板引用无效');
     if (!refs.has(ref)) list();
     const target = refs.get(ref);
     if (!target || prefs.items[ref]?.hidden) throw new Error('找不到这块画板');
@@ -85,18 +84,25 @@ export function openLibrary(directory, boards, readJson, write) {
     );
     for (const name of versions(ref).slice(8)) rmSync(path.join(dir, name), { force: true });
   }
+  function reference(ref) {
+    return 'boardRef="' + ref + '"';
+  }
   function project(id, view) {
     const ref = refFor(id, view.boardId);
-    const item = view.boards.find((b) => b.id === view.boardId);
     return {
       ...view,
+      reference: reference(ref),
       boardId: ref,
-      activeBoardId: ref,
-      boards: [{ ...item, id: ref }],
       appearance: prefs.items[ref]?.appearance,
       versions: versions(ref),
-      favorite: !!prefs.items[ref]?.favorite,
     };
+  }
+
+  function defaultTitle() {
+    const names = new Set(list().items.map((item) => item.title));
+    let title = '未命名画板';
+    for (let n = 2; names.has(title); n++) title = '未命名画板 ' + n;
+    return title;
   }
 
   function invoke(method, params) {
@@ -105,11 +111,11 @@ export function openLibrary(directory, boards, readJson, write) {
       const query = String(params.query || '')
         .trim()
         .toLowerCase();
+      const lookup = /^(?:boardref\s*=\s*"([a-f0-9]{32})"|([a-f0-9]{32}))$/.exec(query);
       const matches = items.filter(
         (item) =>
-          (!params.favorites || item.favorite) &&
-          (!params.chatOnly || item.fromChat) &&
-          item.title.toLowerCase().includes(query),
+          (!params.aiOnly || item.ai) &&
+          (lookup ? item.ref === (lookup[1] || lookup[2]) : item.title.toLowerCase().includes(query)),
       );
       const rank = (item) => (params.recent ? item.opened || item.updatedAt : item.updatedAt);
       matches.sort((a, b) => rank(b) - rank(a) || a.ref.localeCompare(b.ref));
@@ -118,12 +124,13 @@ export function openLibrary(directory, boards, readJson, write) {
     }
     if (method === 'createBoard') {
       const id = 'local_' + randomUUID();
-      const initial = boards.renameBoard(id, 'default', params.title || '未命名画板');
+      const initial = boards.renameBoard(id, 'default', params.title || defaultTitle());
       update(refFor(id, 'default'), { opened: Date.now() });
       return project(id, initial);
     }
     const ref = params.boardId;
     const { id, boardId } = resolve(ref);
+    if (method === 'reference') return reference(ref);
     if (method === 'preview') {
       const { scene } = boards.readBoardState(id, boardId);
       return scene.elements
@@ -147,10 +154,6 @@ export function openLibrary(directory, boards, readJson, write) {
       update(ref, { appearance: { theme: params.theme, grid: params.grid } });
       return true;
     }
-    if (method === 'favorite') {
-      update(ref, { favorite: !!params.value });
-      return { favorite: !!params.value };
-    }
     const before = boards.read(id, boardId);
     if (method === 'selectBoard') {
       update(ref, { opened: Date.now() });
@@ -158,21 +161,13 @@ export function openLibrary(directory, boards, readJson, write) {
     }
     if (before.drawing) throw new Error('请等待绘制完成');
     if (method === 'renameBoard') {
-      boards.renameBoard(id, boardId, params.title);
-      return project(id, boards.read(id, boardId));
+      return project(id, boards.renameBoard(id, boardId, params.title));
     }
     if (method === 'deleteBoard') {
-      if (boards.live.size && before.boards.some((b) => b.drawing)) throw new Error('请等待绘制完成');
       boards.deleteBoard(id, boardId);
-      if (id.startsWith('local_')) {
-        rmSync(path.join(sessions, id + '.boards.json'), { force: true });
-        rmSync(path.join(sessions, id, boardId + '.excalidraw.json'), { force: true });
-        if (!readdirSync(path.join(sessions, id)).length) rmdirSync(path.join(sessions, id));
-      } else {
-        // Never let a link to a deleted board grant access to a reused chat ID.
-        prefs.generations[id + ':' + boardId] = ':' + randomUUID();
-        if (before.boards.length === 1) prefs.items[refFor(id, boardId)] = { hidden: true };
-      }
+      const dir = path.join(sessions, id);
+      if (existsSync(dir) && !readdirSync(dir).length) rmdirSync(dir);
+      prefs.generations[id + ':' + boardId] = ':' + randomUUID();
       delete prefs.items[ref];
       write(file, JSON.stringify(prefs));
       for (const name of versions(ref)) rmSync(path.join(historyPath(ref), name), { force: true });
@@ -196,9 +191,16 @@ export function openLibrary(directory, boards, readJson, write) {
       scene: boards.normalize(scene),
       revision: before.revision + 1,
     });
-    const view = saved.boardId === boardId ? saved : boards.read(id, boardId);
-    boards.publish(id, view);
-    return project(id, view);
+    return project(id, saved);
   }
-  return { invoke, resolve, project, snapshot, refFor, update, invalidate: (id) => indexes.delete(id) };
+  return {
+    defaultTitle,
+    invoke,
+    resolve,
+    project,
+    snapshot,
+    refFor,
+    update,
+    invalidate: (id) => indexes.delete(id),
+  };
 }

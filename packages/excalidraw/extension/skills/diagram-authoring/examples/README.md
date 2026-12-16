@@ -92,7 +92,7 @@ Excalidraw 使用 editorial，draw.io 使用 classic；两后端呈现不同，�
 - `semantics.json`：可观察语义检查，未核验外部事实。
 - `presentation.json`：名义字号及观看尺寸估算，`render_verified: false` 是此检查器的能力边界。
 - `render.json` / `render-excalidraw.json`：官方导出回执；不是自动视觉评分。
-- [manifest.json](manifest.json)：文件与生成器哈希、此后完成的目视审查记录。
+- [manifest.json](manifest.json)：历史文件与生成器哈希、当时的目视审查记录。部分源文件已更新，清单不代表当前版本通过验收。
 
 在 skill 目录执行 `python3 dev-tools/check_examples.py` 检查清单一致性。
 它只核对文件身份与已有记录，不重新渲染或自动批准视觉质量。

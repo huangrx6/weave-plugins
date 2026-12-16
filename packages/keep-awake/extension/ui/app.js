@@ -137,10 +137,22 @@ function buildGuardSummary(snapshot) {
   return parts.length ? parts.join(' · ') : '未启用';
 }
 
+function hasDeadline() {
+  return (state?.mode === 'duration' || state?.mode === 'until') && Boolean(state.endsAt);
+}
+
+function syncCountdown() {
+  const visible = hasDeadline() && !document.hidden;
+  if (visible && countdownTimer === undefined) {
+    countdownTimer = setInterval(updateLiveTimer, 1_000);
+  } else if (!visible && countdownTimer !== undefined) {
+    clearInterval(countdownTimer);
+    countdownTimer = undefined;
+  }
+  if (visible) updateLiveTimer();
+}
+
 function updateLiveTimer() {
-  if (!state) return;
-  const isTimed = (state.mode === 'duration' || state.mode === 'until') && Boolean(state.endsAt);
-  if (!isTimed) return;
   const now = Date.now();
   const remaining = Math.max(0, state.endsAt - now);
   els.heroValue.textContent = formatClock(remaining);
@@ -154,7 +166,8 @@ function updateLiveTimer() {
 
 function renderHero(error) {
   const hasSession = Boolean(state && state.mode !== 'off');
-  const isTimed = hasSession && (state.mode === 'duration' || state.mode === 'until') && Boolean(state.endsAt);
+  const isTimed = hasDeadline();
+  syncCountdown();
 
   let heroState = 'off';
   if (error) heroState = 'error';
@@ -192,7 +205,6 @@ function renderHero(error) {
   els.progressWrap.hidden = !isTimed;
 
   if (isTimed) {
-    updateLiveTimer();
     const end = new Date(state.endsAt);
     const when = (end.toDateString() === new Date().toDateString() ? '' : '明天 ') +
       end.toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit', hour12:false });
@@ -474,9 +486,12 @@ document.addEventListener('keydown', event => {
   } else transport.close();
 });
 
-countdownTimer = setInterval(updateLiveTimer, 1_000);
+const sizeObserver = new ResizeObserver(reportHeight);
+sizeObserver.observe(document.body);
+document.addEventListener('visibilitychange', syncCountdown);
 window.addEventListener('beforeunload', () => {
+  sizeObserver.disconnect();
+  document.removeEventListener('visibilitychange', syncCountdown);
   clearInterval(countdownTimer);
   transport.destroy();
 });
-new ResizeObserver(reportHeight).observe(document.body);

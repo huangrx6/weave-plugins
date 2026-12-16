@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "builder.mjs",
-      "sha256": "0b448ceff7a71ecfba68cb9dfb0ff947ab97fb6fd23ffd3c343fa72fbad322f8",
-      "size": 24314
+      "sha256": "82bf67fe7209e24c926e11ef70df860fa1e017a5e6f4c9c74ac0bba016194efc",
+      "size": 24360
     },
     {
       "path": "design.mjs",
@@ -23,19 +23,44 @@
       "size": 44604
     },
     {
+      "path": "gallery.mjs",
+      "sha256": "c673f7c8af8c66bafe8abfb23c70315f08f2db34d63bd8f974465721a046c574",
+      "size": 3976
+    },
+    {
+      "path": "interiors.mjs",
+      "sha256": "36e840a293927932a7d11d8b6c2590e03378cade1f1263b0e2d3e744322a9352",
+      "size": 19489
+    },
+    {
       "path": "layout.mjs",
-      "sha256": "1e9772d6d4fe3cac86defa87e71636b36731764f62eb121438c0481db5aede26",
-      "size": 27743
+      "sha256": "1323314180362854824f0064fa2f1d700d320a3a4d98e489c0f05842f33cc40f",
+      "size": 27820
+    },
+    {
+      "path": "notices/awesome-design-skills-MIT.txt",
+      "sha256": "56e2dc0100744b958d87e5fc790f4e5ed2b5f483d6f2cbade4b6f7a0f5a03862",
+      "size": 1065
+    },
+    {
+      "path": "notices/baoyu-skills-MIT.txt",
+      "sha256": "601839401f6ce68b7a8aec0f7ba247ab8ef0848113378220bec4b2615cc84ee7",
+      "size": 1064
+    },
+    {
+      "path": "notices/README.md",
+      "sha256": "7266320de23bdfdb1b92aa34ad0f0fce9ac4a29b6cd4eb310116f10bdeebe1af",
+      "size": 648
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "447fa987816cd478ae135c77ac96ec87f846e55f1a3c33f8712f4d3aa76ee416",
+      "sha256": "82469bd8ff37b5b6f43ac992b2ae7627466d7cfaa994d8c1334252a1cd52fbc9",
       "size": 3966
     },
     {
       "path": "presets.mjs",
-      "sha256": "45db1aa3755e54af061dc9ba833a9706100ecb38ed0d03ac41180c282dde371f",
-      "size": 31892
+      "sha256": "891ddd620259325d2aa248b617dc73213749073bbab72c3a559ae41b1d1e326a",
+      "size": 31790
     },
     {
       "path": "scripts/check_env.py",
@@ -58,11 +83,6 @@
       "size": 7453
     },
     {
-      "path": "scripts/pptx_patch.py",
-      "sha256": "e3ad5bd7a9d198f20f78b08de9fc86edde77acf6f3ec0ea41b98b6fcce020698",
-      "size": 14223
-    },
-    {
       "path": "scripts/render_builtin_icon.py",
       "sha256": "347bb65b238e3920a7e549a1de42d43b68612c135c3d2f9b4d42edf5b931c8ce",
       "size": 9683
@@ -79,13 +99,13 @@
     },
     {
       "path": "skills/ppt-studio/references/pages.md",
-      "sha256": "080feb64cae550f8614474bb2217de0d383ca35a9fa8e95831fc199a91199a6c",
-      "size": 4682
+      "sha256": "5444a679cf83e4fabf75b91384b3d4d689ac7f205d1373ec773b7b4bb44d4f07",
+      "size": 6028
     },
     {
       "path": "skills/ppt-studio/SKILL.md",
-      "sha256": "f5177a969da84f788fad7dc9d3cdade4bc0617e2ba7662953f0a340042307994",
-      "size": 3086
+      "sha256": "6306ba0febc3511f6287c343bf9038325c6d6ac2618a3c832da9e6c4f696ea84",
+      "size": 3508
     },
     {
       "path": "store.mjs",
@@ -94,13 +114,13 @@
     },
     {
       "path": "templates.mjs",
-      "sha256": "18e0b09ae2afa61a527f81acbe8ff9426ab9849c80466c0191a870b8ef9351cb",
-      "size": 11910
+      "sha256": "4d061206caf13e487e4129ec4350b6d282a59a2328189dcbb37162e359efa51b",
+      "size": 11995
     },
     {
       "path": "theme-assets.mjs",
-      "sha256": "f7290aecc7dfc3793d25124d09bc1e42ac5166615c42d6c4bc8cdf5b55c6a817",
-      "size": 347
+      "sha256": "0efc432b2fd96887ccfbdd69e091eb0d2fbcd56b68a8385eb40c696d0540028d",
+      "size": 451
     },
     {
       "path": "themes/anime-scene.jpg",
@@ -113,9 +133,34 @@
       "size": 498969
     },
     {
+      "path": "themes/editorial-study.jpg",
+      "sha256": "a886c9eadb6b039599b1bfc7fd8a4ac23a4209e15204d32d0eefbfbaaac4e2af",
+      "size": 557957
+    },
+    {
       "path": "themes/enterprise.jpg",
       "sha256": "4cf4001ebc996adabb3d3f1e6c5cac12530d65a8dc411e6ffbd988e9c4b1ff2c",
       "size": 204258
+    },
+    {
+      "path": "themes/forest-study.jpg",
+      "sha256": "767266602d339efcd85256b566152020251a3c959a2d6b1ea69d8e85efdc80f6",
+      "size": 650632
+    },
+    {
+      "path": "themes/ink-study.jpg",
+      "sha256": "99501379c4444d2d32c97e3a458b16b6cea4b4164967c565b6cb4d87974a6eb8",
+      "size": 375796
+    },
+    {
+      "path": "themes/night-study.jpg",
+      "sha256": "29ceffc859f6dd171e0640f794a3a8ba4e833f63eff62afee93b291a456bea87",
+      "size": 322156
+    },
+    {
+      "path": "themes/sketch-journey.jpg",
+      "sha256": "a9e1c87944a5b459324b7c6f1eac066645264c1c936be94d7bd959b9e1f071e6",
+      "size": 413244
     },
     {
       "path": "themes/sketch-paper.jpg",
@@ -128,18 +173,18 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index-BF6Rx34G.js",
-      "sha256": "059f036c09178afd37974fc85b70aa3cd94ca2083e40f57abed9d49fe36d16a4",
-      "size": 452201
+      "path": "ui/assets/index-COldbah6.js",
+      "sha256": "8317898d3800e1f2ecbcfd231d2073b239ec5229a9176144e1df8caf41dcdd51",
+      "size": 402375
     },
     {
-      "path": "ui/assets/index-DwDuaDwA.css",
-      "sha256": "9c57dd4cd403f412b0e2157ab1dc013b667394295910aa9fd6afdd8511689c41",
-      "size": 51461
+      "path": "ui/assets/index-ELO3pEye.css",
+      "sha256": "fb0d9177805a9ac0048e165c69f2afb7c79021d585c05b6da34830e7facc9d89",
+      "size": 51572
     },
     {
       "path": "ui/index.html",
-      "sha256": "343db42d77cff6aebe4db00026ebce70f9a21c13191696ec5055c6a415405f7f",
+      "sha256": "324e37262fffe2c538ad2772b0ffa73448bd3aabe17f7d7428a73da1a98c99df",
       "size": 400
     },
     {

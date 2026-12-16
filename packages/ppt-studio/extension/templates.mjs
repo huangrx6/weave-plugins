@@ -1,3 +1,4 @@
+import { usesJourney } from './interiors.mjs';
 // These families share the ordinary chart, table, image and manual layouts.
 // Give them a common title and source area regardless of which layout runs.
 export function applyTemplate(ctx) {
@@ -36,6 +37,7 @@ export function applyTemplate(ctx) {
     interlude(ctx, id);
     return true;
   }
+  if (usesJourney(ctx)) return false;
   if (auto && (proto === 'points' || (proto === 'process' && id !== 'enterprise'))) {
     const items = s.items || s.steps || [];
     if (

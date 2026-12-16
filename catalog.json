@@ -4,11 +4,11 @@
   "plugins": {
     "studio.excalidraw": {
       "packageDir": "packages/excalidraw",
-      "summary": "从「我的画板」搜索、收藏和编辑本地白板，也可交给聊天继续画。",
-      "description": "独立白板工作台，统一管理本地画板和聊天生成的图。支持缩略图与列表、按名称搜索、收藏、单块画板引用、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
+      "summary": "按名称或 ID 找到画板，让 AI 新建或继续绘制。",
+      "description": "独立白板工作台。按名称或 ID 搜索画板，一键复制画板 ID。AI 可查找、新建或修改指定画板。支持缩略图与列表、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "homepage": "https://excalidraw.com/",
       "keywords": ["画布", "绘图", "diagram", "mermaid", "excalidraw", "sequence", "时序图"],
-      "publishedAt": "2026-12-16T19:53:17.875Z",
+      "publishedAt": "2026-12-16T20:32:20.645Z",
       "media": {
         "cover": {
           "dark": "previews/excalidraw-cover-dark.webp",
@@ -27,7 +27,7 @@
       "summary": "用一句话添加任务，在今日视图跟进进度，批量调整状态、优先级和项目。",
       "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
       "keywords": ["任务", "看板", "计划", "日报", "周报", "kanban", "tasks"],
-      "publishedAt": "2026-12-16T19:53:17.875Z",
+      "publishedAt": "2026-12-16T20:32:20.645Z",
       "media": {
         "cover": {
           "dark": "previews/task-board-cover-dark.webp",
@@ -46,7 +46,7 @@
       "summary": "边写边渲染的本地 PARA 知识库，同一处阅读、实时编辑与 AI 检索。",
       "description": "连接已有笔记目录，内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
       "keywords": ["知识库", "笔记库", "PARA", "Markdown", "HTML", "PDF", "Excel", "Word", "PPT", "学习", "notes"],
-      "publishedAt": "2026-12-16T19:53:17.875Z",
+      "publishedAt": "2026-12-16T20:32:20.645Z",
       "media": {
         "cover": {
           "dark": "previews/notes-library-cover-dark.webp",
@@ -65,7 +65,7 @@
       "summary": "预览十种模板，在画布直接改字、移动元素，对比 AI 修改前后的页面。",
       "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
       "keywords": ["PPT", "幻灯片", "演示文稿", "路演", "汇报", "pptx", "slides", "presentation"],
-      "publishedAt": "2026-12-16T19:53:17.875Z",
+      "publishedAt": "2026-12-16T20:32:20.645Z",
       "media": {
         "cover": {
           "dark": "previews/ppt-studio-cover-dark.webp",
@@ -84,7 +84,7 @@
       "summary": "全局控制电脑休眠，可持续唤醒或定时关闭。",
       "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
       "keywords": ["防休眠", "保持唤醒", "屏幕保护", "电源", "合盖运行", "咖啡因", "amphetamine", "keep awake", "caffeine"],
-      "publishedAt": "2026-12-16T19:53:17.875Z",
+      "publishedAt": "2026-12-16T20:32:20.645Z",
       "media": {
         "cover": {
           "dark": "previews/keep-awake-cover-dark.webp",

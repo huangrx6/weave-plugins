@@ -11,14 +11,12 @@ import {
   Moon,
   Pipette,
   Grid2X2,
-  Plus,
   SlidersHorizontal,
   Eraser,
   Download,
   FileUp,
   Maximize,
   Network,
-  Pencil,
   PencilRuler,
   RefreshCw,
   MessageSquarePlus,
@@ -95,18 +93,9 @@ type CanvasScene = {
   files?: BinaryFiles;
   appState?: { viewBackgroundColor: string };
 };
-type BoardSummary = {
-  id: string;
-  title: string;
-  revision: number;
-  elementCount: number;
-  updatedAt: number;
-  drawing: boolean;
-};
 type CanvasBoard = {
   boardId: string;
-  activeBoardId: string;
-  boards: BoardSummary[];
+  reference: string;
   revision: number;
   drawing: boolean;
   title: string;
@@ -208,8 +197,10 @@ export function ExcalidrawPluginApp() {
   const [importing, setImporting] = useState(false);
   const [boardBusy, setBoardBusy] = useState(false);
   const galleryPosition = useRef({ query: '', filter: '最近', rows: false, offset: 0, scroll: 0 });
+  const [galleryRevision, refreshGallery] = useState(0);
   const [home, setHome] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const cancelRenameRef = useRef(false);
   const [grid, setGrid] = useState(false);
   const [panel, setPanel] = useState('');
   const show = (name: string) => setPanel(panel === name ? '' : name);
@@ -220,14 +211,14 @@ export function ExcalidrawPluginApp() {
   const fileInput = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const editorStamp = useRef('');
-  const lastBoard = useRef<CanvasBoard>();
+  const lastBoard = useRef<CanvasBoard | undefined>(undefined);
   const activeBoardId = useRef('');
   const applyingBoard = useRef(false);
   const revision = useRef(0);
   const lastLocalRevision = useRef(new Map<string, number>());
   const savingInFlight = useRef(false);
-  const queued = useRef<{ boardId: string; scene: CanvasScene }>();
-  const failedDraft = useRef<CanvasScene>();
+  const queued = useRef<{ boardId: string; scene: CanvasScene } | undefined>(undefined);
+  const failedDraft = useRef<CanvasScene | undefined>(undefined);
 
   const theme = themePref === 'app' ? appTheme : themePref;
   useLayoutEffect(() => {
@@ -249,11 +240,13 @@ export function ExcalidrawPluginApp() {
         setHostError(msg.error || '');
         if (msg.invocable !== undefined) setWritable(Boolean(msg.invocable));
         if (msg.data && typeof msg.data === 'object') {
+          // Background drawing must never take over a different open board.
           if (msg.data.home) {
             if (!lastBoard.current) setHome(true);
-          } else if (!failedDraft.current && !savingInFlight.current) {
-            setHome(false);
-            setBoard(msg.data as CanvasBoard);
+          } else if (msg.data.boardId === lastBoard.current?.boardId) {
+            if (!failedDraft.current && !savingInFlight.current) setBoard(msg.data as CanvasBoard);
+          } else if (!msg.data.drawing) {
+            refreshGallery((n) => n + 1);
           }
         }
         return;
@@ -362,6 +355,11 @@ export function ExcalidrawPluginApp() {
     }
   }, [api, board]);
 
+  // Another edit may arrive while the previous save is awaiting the host.
+  function pendingScene() {
+    return queued.current?.scene;
+  }
+
   function queueSave(targetBoardId: string, scene: CanvasScene) {
     queued.current = { boardId: targetBoardId, scene };
     if (savingInFlight.current) return;
@@ -387,7 +385,7 @@ export function ExcalidrawPluginApp() {
             lastLocalRevision.current.set(saved.boardId, saved.revision);
             failedDraft.current = undefined;
           } catch (reason) {
-            failedDraft.current = queued.current?.scene ?? local;
+            failedDraft.current = pendingScene() ?? local;
             queued.current = undefined;
             setError(reason instanceof Error ? reason.message : String(reason));
           }
@@ -536,18 +534,20 @@ export function ExcalidrawPluginApp() {
     }
   }
 
-  function shareBoard(temporary: boolean) {
-    if (!board) return;
-    const prompt =
-      '$[plugin:studio.excalidraw|Excalidraw] 请用 excalidraw_read 读取 boardRef="' +
-      board.boardId +
-      '"。编辑时请沿用该 boardRef 并传入最新 revision。我的要求是：';
-    postHost(
-      temporary
-        ? { type: 'view:openTemporaryChat', autoSubmit: false, title: '画板协作', prompt }
-        : { type: 'view:sendPrompt', submit: false, prompt },
-    );
+  async function shareBoard(boardId: string, action: 'copy' | 'temporary') {
     setPanel('');
+    try {
+      // The host's generic prompt action has no thread target and can replace another draft.
+      if (action === 'copy') {
+        await invokeHost('copyReference', { boardId });
+        postHost({ type: 'view:notify', message: '已复制画板 ID，可粘贴到目标线程', tone: 'success' });
+      } else {
+        const prompt = await invokeHost<string>('reference', { boardId });
+        postHost({ type: 'view:openTemporaryChat', autoSubmit: false, title: '画板协作', prompt });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   function download() {
@@ -570,7 +570,13 @@ export function ExcalidrawPluginApp() {
             {error || hostError}
           </div>
         )}
-        <Gallery position={galleryPosition.current} invoke={invokeHost} open={openBoard} />
+        <Gallery
+          revision={galleryRevision}
+          position={galleryPosition.current}
+          invoke={invokeHost}
+          open={openBoard}
+          share={shareBoard}
+        />
       </div>
     );
 
@@ -606,6 +612,19 @@ export function ExcalidrawPluginApp() {
     });
   }
 
+  const statusState = board.drawing || saving || importing
+    ? 'busy'
+    : failedDraft.current
+      ? 'unsaved'
+      : 'saved';
+  const commitRename = (raw: string) => {
+    const next = raw.trim();
+    if (next && next !== board.title) {
+      void openBoard('renameBoard', { boardId: board.boardId, title: next });
+    }
+    setRenaming(false);
+  };
+
   return (
     <div className="ex-board" data-theme={theme} data-drawing={board.drawing}>
       <div className="ex-toolbar">
@@ -625,42 +644,53 @@ export function ExcalidrawPluginApp() {
               setError('');
             }}
           >
-            <ArrowLeft size={15} />
+            <ArrowLeft size={14} />
             <span>画板</span>
           </button>
-          <ChevronRight className="ex-crumb" size={13} aria-hidden />
+          <ChevronRight className="ex-crumb" size={12} aria-hidden />
           {renaming ? (
             <input
               className="ex-board-rename"
               aria-label="画板名称"
               autoFocus
-              onFocus={(e) => e.currentTarget.select()}
+              onFocus={(e) => {
+                cancelRenameRef.current = false;
+                e.currentTarget.select();
+              }}
               maxLength={120}
               defaultValue={board.title}
-              onBlur={() => setRenaming(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setRenaming(false);
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.currentTarget.value.trim()) {
-                  void openBoard('renameBoard', {
-                    boardId: board.boardId,
-                    title: e.currentTarget.value.trim(),
-                  });
+              placeholder="未命名画板"
+              onBlur={(e) => {
+                if (cancelRenameRef.current) {
+                  cancelRenameRef.current = false;
                   setRenaming(false);
+                  return;
+                }
+                commitRename(e.currentTarget.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  cancelRenameRef.current = true;
+                  setRenaming(false);
+                  return;
+                }
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  cancelRenameRef.current = true;
+                  commitRename(e.currentTarget.value);
                 }
               }}
             />
           ) : (
             <button
               className="ex-board-btn"
-              title={activeBoardLabel + ' · 重命名画板'}
+              title={`${activeBoardLabel} · 点击重命名`}
               disabled={locked}
               onClick={() => setRenaming(true)}
             >
               <span className="ex-board-label">{activeBoardLabel}</span>
-              <Pencil size={12} />
             </button>
           )}
-          <span className="ex-status" role="status">
+          <span className="ex-status" data-state={statusState} role="status">
             {board.drawing
               ? '正在绘制'
               : saving
@@ -676,6 +706,12 @@ export function ExcalidrawPluginApp() {
           <button
             className="ex-icon-btn"
             aria-label="在聊天中引用画板"
+            draggable={!locked}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'copy';
+              event.dataTransfer.setData('text/plain', board.reference);
+              setPanel('');
+            }}
             disabled={locked}
             aria-expanded={toggleName === 'chat'}
             onClick={() => show('chat')}
@@ -742,16 +778,31 @@ export function ExcalidrawPluginApp() {
             >
               {panel === 'chat' && (
                 <>
-                  <h3>引用当前画板</h3>
-                  <button disabled={locked} onClick={() => shareBoard(false)}>
+                  <h3>引用画板</h3>
+                  <button disabled={locked} onClick={() => shareBoard(board.boardId, 'copy')}>
+                    <Copy />
+                    <span>
+                      复制画板 ID<small>粘贴到指定线程或已有对话</small>
+                    </span>
+                  </button>
+                  <button disabled={locked} onClick={() => shareBoard(board.boardId, 'temporary')}>
                     <MessageSquarePlus />
-                    填入当前聊天
+                    <span>
+                      新建临时对话<small>预填引用，由你确认发送</small>
+                    </span>
                   </button>
-                  <button disabled={locked} onClick={() => shareBoard(true)}>
-                    <Plus />
-                    新建临时聊天
-                  </button>
-                  <p>填入当前聊天会替换草稿。发送后 AI 可读写这块画板。</p>
+                  <p>也可以让 AI 按画板名称查找。</p>
+                  {hasElements && (
+                    <>
+                      <hr />
+                      <button disabled={!api || board.drawing} onClick={() => void exportImage('复制图片')}>
+                        <ImageIcon />
+                        <span>
+                          复制图片<small>只分享画面，无需插件</small>
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               {panel === 'files' && (

@@ -166,7 +166,7 @@ export function NotesTree(props: {
   sections: Section[];
   selected: string;
   folder: string;
-  searchRef: RefObject<HTMLInputElement>;
+  searchRef: RefObject<HTMLInputElement | null>;
   query: string;
   search: Search | null;
   searching: boolean;
@@ -527,7 +527,7 @@ export function NotesTree(props: {
 
   const menuRequestRef = useRef('');
 
-  function onRowContextMenu(event: ReactMouseEvent, path: string) {
+  function onRowContextMenu(path: string) {
     setContextBlank(false);
     if (!path) return;
     setFocusPath(path);
@@ -731,7 +731,7 @@ export function NotesTree(props: {
           menuRequestRef.current = '';
           const path = requested || (event.target as HTMLElement).closest('[data-path]')?.getAttribute('data-path') || '';
           if (!path) { setContextBlank(true); if (!selection.length) setFocusPath(''); }
-          else onRowContextMenu(event, path);
+          else onRowContextMenu(path);
         }}
         onDragOver={event => {
           if (!draggingRef.current.length) updateAutoScroll(event.clientY);

@@ -13,7 +13,7 @@ function usePaneResize(
   reserveOtherPane: (overlayMatches: boolean) => number,
 ) {
   const ref = useRef<HTMLElement>(null);
-  const drag = useRef<{ x: number; width: number; current: number }>();
+  const drag = useRef<{ x: number; width: number; current: number } | undefined>(undefined);
   const [preview, setPreview] = useState<number>();
   const [maximum, setMaximum] = useState(bounds.maximum);
   const clamp = (value: number) => Math.round(Math.min(maximum, Math.max(bounds.minimum, value)));

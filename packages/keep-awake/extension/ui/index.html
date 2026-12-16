@@ -11,7 +11,9 @@
   <section id="hero" class="hero" data-state="off" aria-label="全局防休眠状态">
     <div class="hero-main">
       <div class="hero-status">
-        <span class="status-icon"><svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m5-2v2m5-2v2"/></svg></span>
+        <span class="status-icon" aria-hidden="true">
+          <svg class="row-icon" viewBox="0 0 24 24"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m5-2v2m5-2v2"/></svg>
+        </span>
         <div class="hero-copy">
           <div class="hero-primary">
             <output id="hero-value" class="hero-value" aria-live="off">未开启</output>
@@ -43,7 +45,14 @@
   </div>
 
   <section class="presets-block" aria-label="定时唤醒">
-    <div class="preset-head"><span id="preset-title">定时唤醒</span><button id="custom-toggle" class="custom-toggle" type="button" aria-expanded="false" aria-controls="custom"><svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>自定义</button></div>
+    <div class="preset-head">
+      <span id="preset-title">定时唤醒</span>
+      <button id="custom-toggle" class="custom-toggle" type="button" aria-expanded="false" aria-controls="custom">
+        <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>
+        <span>自定义</span>
+      </button>
+    </div>
+
     <div class="preset-grid">
       <button class="preset" data-minutes="5" type="button">5 分钟</button>
       <button class="preset" data-minutes="15" type="button">15 分钟</button>
@@ -52,7 +61,7 @@
       <button class="preset" data-minutes="60" type="button">1 小时</button>
       <button class="preset" data-minutes="120" type="button">2 小时</button>
       <button class="preset" data-minutes="240" type="button">4 小时</button>
-      <button type="button" class="preset" data-minutes="480">8 小时</button>
+      <button class="preset" data-minutes="480" type="button">8 小时</button>
     </div>
 
     <div id="custom" class="custom" hidden>
@@ -60,17 +69,31 @@
         <button id="tab-duration" class="seg-item is-active" type="button" role="tab" aria-selected="true" aria-controls="form-duration">按时长</button>
         <button id="tab-until" class="seg-item" type="button" role="tab" aria-selected="false" aria-controls="form-until">直到时刻</button>
       </div>
+
       <form id="form-duration" class="custom-form">
-        <div class="num-field" data-stepper="input-hours"></div>
-        <div class="num-field" data-stepper="input-minutes"></div>
-        <button class="submit-btn" type="button">开启</button>
+        <div class="custom-fields">
+          <div class="num-field" data-stepper="input-hours"></div>
+          <div class="num-field" data-stepper="input-minutes"></div>
+        </div>
+        <div class="custom-foot">
+          <div id="favorite-option">
+            <label><input type="checkbox" id="pin-duration"><span>设为常用时长</span></label>
+          </div>
+          <button class="submit-btn" type="button">开始定时</button>
+        </div>
       </form>
-      <div id="favorite-option"><label><input type="checkbox" id="pin-duration"> 设为常用时长</label></div>
+
       <form id="form-until" class="custom-form" hidden>
-        <div class="num-field" data-stepper="until-hours"></div>
-        <div class="num-field" data-stepper="until-minutes"></div>
-        <button class="submit-btn" type="button">开启</button>
+        <div class="custom-fields">
+          <div class="num-field" data-stepper="until-hours"></div>
+          <div class="num-field" data-stepper="until-minutes"></div>
+        </div>
+        <div class="custom-foot">
+          <span class="custom-hint">到达设定时刻后结束</span>
+          <button class="submit-btn" type="button">开始定时</button>
+        </div>
       </form>
+
       <small id="time-feedback" aria-live="polite" hidden></small>
     </div>
   </section>
@@ -86,7 +109,8 @@
     </label>
 
     <button id="guard-toggle" class="guard-head" type="button" aria-expanded="false" aria-controls="guard-body">
-      <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM9 12l2 2 4-5"/></svg><span class="guard-title">电源与保护</span>
+      <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM9 12l2 2 4-5"/></svg>
+      <span class="guard-title">电源与保护</span>
       <span class="guard-meta">
         <span id="guard-summary" class="guard-summary">拔电结束 · ≤20%</span>
         <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
@@ -96,31 +120,32 @@
     </button>
 
     <div id="guard-body" class="guard-body" hidden>
-    <div id="screensaver-row" class="setting-row is-composite">
-      <div class="setting-copy">
-        <span class="setting-title">闲置后运行屏保</span>
-        <span class="setting-sub">静置自动启动</span>
-      </div>
-      <div class="setting-controls">
-        <div id="screensaver-min-group" class="mini-pills" role="group" aria-label="屏保闲置时长">
-          <button class="mini-pill" data-ss-min="1" type="button">1m</button>
-          <button class="mini-pill" data-ss-min="3" type="button">3m</button>
-          <button class="mini-pill" data-ss-min="5" type="button">5m</button>
-          <button class="mini-pill" data-ss-min="10" type="button">10m</button>
+      <div id="screensaver-row" class="setting-row is-composite">
+        <div class="setting-copy">
+          <span class="setting-title">闲置后运行屏保</span>
+          <span class="setting-sub">静置自动启动</span>
         </div>
-        <input id="opt-screensaver" class="switch" type="checkbox" role="switch" aria-label="启用闲置后运行屏幕保护">
+        <div class="setting-controls">
+          <div id="screensaver-min-group" class="mini-pills" role="group" aria-label="屏保闲置时长">
+            <button class="mini-pill" data-ss-min="1" type="button">1m</button>
+            <button class="mini-pill" data-ss-min="3" type="button">3m</button>
+            <button class="mini-pill" data-ss-min="5" type="button">5m</button>
+            <button class="mini-pill" data-ss-min="10" type="button">10m</button>
+          </div>
+          <input id="opt-screensaver" class="switch" type="checkbox" role="switch" aria-label="启用闲置后运行屏幕保护">
+        </div>
       </div>
-    </div>
 
-    <div id="lid" class="setting-row-wrap" hidden>
-      <label class="setting-row">
-        <span class="setting-copy">
-          <span class="setting-title">合盖后保持运行</span>
-          <span id="lid-status" class="setting-sub">需管理员授权，开启防休眠时生效</span>
-        </span>
-        <input id="opt-lid" class="switch" type="checkbox" role="switch" aria-describedby="lid-status">
-      </label>
-    </div>
+      <div id="lid" class="setting-row-wrap" hidden>
+        <label class="setting-row">
+          <span class="setting-copy">
+            <span class="setting-title">合盖后保持运行</span>
+            <span id="lid-status" class="setting-sub">需管理员授权，开启防休眠时生效</span>
+          </span>
+          <input id="opt-lid" class="switch" type="checkbox" role="switch" aria-describedby="lid-status">
+        </label>
+      </div>
+
       <div id="battery-row" class="guard-stack">
         <div class="guard-label-row">
           <span class="setting-title">拔掉充电器后</span>
