@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
+  Command,
   LayoutGrid,
   PanelBottom,
   Play,
@@ -10,6 +11,7 @@ import {
   MessageSquarePlus,
   Trash2,
   RefreshCw,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { usePptBridge, dispatchToAi, invoke, notifyHost, retryBridge, openTemporaryChat } from './bridge';
@@ -166,30 +168,33 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
   const menuContent =
     menu === 'decks' ? (
       <>
-        <div className="row">
+        <div className="popover-quick-actions">
           <button
+            className="secondary"
             onClick={() => {
               dismiss();
               create();
             }}
           >
             <Plus />
-            新建
+            新建文稿
           </button>
           <button
+            className="secondary"
             onClick={() => {
               dismiss();
               create(true);
             }}
           >
-            示例
+            <Sparkles />
+            示例文稿
           </button>
-          <button onClick={() => setMenu('commands')}>指令 ⌘ K</button>
         </div>
-        <div className="row">
-          <input aria-label="文稿名称" value={name} onChange={(e) => rename(e.target.value)} />
+        <div className="popover-rename">
+          <input aria-label="文稿名称" placeholder="输入文稿名称" value={name} onChange={(e) => rename(e.target.value)} />
           <button
-            disabled={!name.trim()}
+            className="secondary"
+            disabled={!name.trim() || name.trim() === deck.title}
             onClick={() =>
               invoke('renameDeck', { deckId: deck.id, title: name, author: deck.author })
                 .then(dismiss)
@@ -199,37 +204,48 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
             改名
           </button>
         </div>
-        {snapshot.decks.map((d) => (
+        <div className="popover-divider" />
+        <div className="popover-list">
+          {snapshot.decks.map((d) => (
+            <button
+              className={`line${d.id === deck.id ? ' is-current' : ''}`}
+              key={d.id}
+              onClick={() => invoke('selectDeck', { deckId: d.id }).then(dismiss).catch(report)}
+            >
+              <span className="line-check">{d.id === deck.id ? <Check /> : null}</span>
+              <span className="line-title">{d.title}</span>
+              <small>{d.slideCount} 页</small>
+            </button>
+          ))}
+        </div>
+        <div className="popover-divider" />
+        <div className="popover-foot">
           <button
             className="line"
-            key={d.id}
-            onClick={() => invoke('selectDeck', { deckId: d.id }).then(dismiss).catch(report)}
+            onClick={() => {
+              openTemporaryChat('请用 ppt-studio 挂载 ' + deck.code + ' 并读取当前进度，继续协作。');
+              dismiss();
+            }}
           >
-            {d.id === deck.id && <Check />}
-            {d.title} · {d.slideCount} 页
+            <MessageSquarePlus />
+            <span>在临时对话继续</span>
           </button>
-        ))}
-        <button
-          onClick={() => {
-            openTemporaryChat('请用 ppt-studio 挂载 ' + deck.code + ' 并读取当前进度，继续协作。');
-            dismiss();
-          }}
-        >
-          <MessageSquarePlus />
-          在临时对话继续
-        </button>
-        <button onClick={() => setMenu('delete')}>
-          <Trash2 />
-          删除当前稿
-        </button>
+          <button className="line danger" onClick={() => setMenu('delete')}>
+            <Trash2 />
+            <span>删除当前稿</span>
+          </button>
+        </div>
       </>
     ) : menu === 'delete' ? (
       <>
-        <b>删除「{deck.title}」及其本地素材？</b>
-        <div className="row">
-          <button onClick={dismiss}>取消</button>
+        <div className="popover-confirm">
+          <b>删除「{deck.title}」及其本地素材？</b>
+          <small>删除后无法恢复，已导出的文件不受影响。</small>
+        </div>
+        <div className="row popover-confirm-actions">
+          <button className="secondary" onClick={dismiss}>取消</button>
           <button
-            className="danger"
+            className="secondary danger"
             onClick={() => invoke('deleteDeck', { deckId: deck.id }).then(dismiss).catch(report)}
           >
             永久删除
@@ -238,56 +254,67 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
       </>
     ) : menu === 'commands' ? (
       <>
-        <input autoFocus placeholder="查找指令" value={query} onChange={(e) => search(e.target.value)} />
-        {commands
-          .filter((c) => c[0].includes(query))
-          .map(([label, fn]) => (
-            <button
-              className="line"
-              disabled={draft}
-              key={label}
-              onClick={() => {
-                dismiss();
-                fn();
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <input autoFocus placeholder="搜索快捷指令…" value={query} onChange={(e) => search(e.target.value)} />
+        <div className="popover-list">
+          {commands
+            .filter((c) => c[0].includes(query))
+            .map(([label, fn]) => (
+              <button
+                className="line"
+                disabled={draft}
+                key={label}
+                onClick={() => {
+                  dismiss();
+                  fn();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
       </>
     ) : (
       <>
-        <div className="row spread">
+        <div className="row spread popover-subhead">
           <b>制作进度</b>
           <small>{deck.slides.length} 页</small>
         </div>
-        {stages.map((t, i) => (
-          <button
-            className="line"
-            aria-pressed={i === step}
-            key={t}
-            disabled={
-              (i === 1 && !deck.outlineConfirmed) ||
-              (i === 2 && (!canEdit || deck.outline.length <= 6)) ||
-              (i === 3 && (!canEdit || phase === 2)) ||
-              (i === 4 && !deck.slides.length)
-            }
-            onClick={() => visit(views[i])}
-          >
-            0{i + 1}　{t}　
-            <small>
-              {i === 2 && deck.outline.length <= 6
-                ? '短稿免试做'
-                : i === phase
-                  ? '当前阶段'
-                  : i < phase
-                    ? '已确认'
-                    : ''}
-            </small>
-          </button>
-        ))}
+        <div className="popover-list">
+          {stages.map((t, i) => (
+            <button
+              className="line"
+              aria-pressed={i === step}
+              key={t}
+              disabled={
+                (i === 1 && !deck.outlineConfirmed) ||
+                (i === 2 && (!canEdit || deck.outline.length <= 6)) ||
+                (i === 3 && (!canEdit || phase === 2)) ||
+                (i === 4 && !deck.slides.length)
+              }
+              onClick={() => visit(views[i])}
+            >
+              <span className="stage-num">0{i + 1}</span>
+              <span>{t}</span>
+              <small>
+                {i === 2 && deck.outline.length <= 6
+                  ? '短稿免试做'
+                  : i === phase
+                    ? '当前阶段'
+                    : i < phase
+                      ? '已确认'
+                      : ''}
+              </small>
+            </button>
+          ))}
+        </div>
       </>
     );
+  const navItems: Array<{ key: StudioTab; num: string; label: string; disabled: boolean; done: boolean }> = [
+    { key: 'outline', num: '1', label: '大纲', disabled: false, done: deck.outlineConfirmed },
+    { key: 'style', num: '2', label: '风格', disabled: !deck.outlineConfirmed, done: deck.styleLocked },
+    { key: 'slides', num: '3', label: '幻灯片', disabled: !canEdit, done: deck.stage === 'ready' },
+    { key: 'qa', num: '4', label: '交付', disabled: !deck.slides.length, done: Boolean(deck.qa?.passed && deck.qa.deckRevision === deck.revision) },
+  ];
   return (
     <main
       className={'shell ' + (playing ? 'show' : '')}
@@ -298,9 +325,10 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
       {!playing && (
         <header className="header">
           <div className="doc">
-            <button className="docname" title={deck.title} onClick={() => showMenu('decks')}>
+            <button className="docname" title={deck.title} aria-expanded={menu === 'decks'} onClick={() => showMenu('decks')}>
               <b className="logo">P</b>
               <span>{deck.title}</span>
+              <ChevronDown className="doc-chevron" />
             </button>
             <button className="phase" aria-label="制作进度" onClick={() => showMenu('phase')}>
               <span className="progress">
@@ -312,6 +340,20 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
               <ChevronDown />
             </button>
           </div>
+          <nav className="stepper" aria-label="制作阶段">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                aria-pressed={tab === item.key}
+                disabled={item.disabled}
+                className={item.done && tab !== item.key ? 'is-done' : undefined}
+                onClick={() => visit(item.key)}
+              >
+                <span className="stepper-num">{item.done ? <Check /> : item.num}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
           <div className="head-actions">
             {deck.slides.length > 0 && (
               <>
@@ -331,7 +373,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
                     总览
                   </button>
                 </div>
-                <button aria-label="预演" onClick={() => visit('slides', 'play')}>
+                <button className="secondary icon-btn" title="全屏预演" aria-label="预演" onClick={() => visit('slides', 'play')}>
                   <Play />
                 </button>
                 <button className="primary" onClick={() => visit('qa')}>
@@ -340,15 +382,21 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
                 </button>
               </>
             )}
-            {!deck.slides.length && <button onClick={() => showMenu('commands')}>指令</button>}
+            {!deck.slides.length && (
+              <button className="secondary" onClick={() => showMenu('commands')}>
+                <Command />
+                <span>指令</span>
+                <kbd>⌘K</kbd>
+              </button>
+            )}
           </div>
         </header>
       )}
       {menu && (
         <div className="popover">
-          <div className="row spread">
-            <small>{deck.code}</small>
-            <button aria-label="关闭菜单" onClick={dismiss}>
+          <div className="row spread popover-head">
+            <span className="code-pill">{deck.code}</span>
+            <button className="icon-btn" aria-label="关闭菜单" onClick={dismiss}>
               <X />
             </button>
           </div>
