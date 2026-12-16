@@ -367,7 +367,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
               </button>
             ))}
           </nav>
-          <div className="head-actions">
+          {tab !== 'style' && <div className="head-actions">
             {deck.slides.length > 0 && (
               <>
                 <div className="modes">
@@ -402,7 +402,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
                 <kbd>⌘K</kbd>
               </button>
             )}
-          </div>
+          </div>}
         </header>
       )}
       {menu && (

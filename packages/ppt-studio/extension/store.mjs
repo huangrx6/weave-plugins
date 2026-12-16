@@ -1,3 +1,4 @@
+import { themeAsset } from './theme-assets.mjs';
 import { remainingPages, normalizeSlide, promptSheet, paginate } from './design.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -467,15 +468,7 @@ export function openPptStore(dataDirectory) {
         chosenStyle = buildDefaultStyle(recommendedFont);
       }
       const keepTrial = deck.trialConfirmed && JSON.stringify(chosenStyle) === JSON.stringify(deck.style);
-      const familyChanged = chosenStyle?.familyId && chosenStyle.familyId !== deck.style?.familyId;
-      const nextSlides =
-        familyChanged && Array.isArray(deck.slides) && deck.slides.length
-          ? deck.slides.map((s) =>
-              !s.slots?.locked && s.slots?.variant && s.slots.variant !== 'plain' && s.slots.variant !== 'auto'
-                ? { ...s, slots: { ...s.slots, variant: 'auto' } }
-                : s,
-            )
-          : deck.slides;
+      // Explicit layout choices are page data. Only automatic layouts follow the family.
       const nextStage = approved
         ? deck.slides.length > 0
           ? keepTrial || deck.outline.length <= 6
@@ -486,10 +479,10 @@ export function openPptStore(dataDirectory) {
       db.prepare(
         `
         UPDATE decks
-        SET style_json = ?, slides_json = ?, style_locked = ?, stage = ?,trial_confirmed=?,qa_json='null',build_meta_json='null', revision = revision + 1, updated_at = ?
+        SET style_json = ?, style_locked = ?, stage = ?,trial_confirmed=?,qa_json='null',build_meta_json='null', revision = revision + 1, updated_at = ?
         WHERE id = ?
       `,
-      ).run(JSON.stringify(chosenStyle), JSON.stringify(nextSlides), approved ? 1 : 0, nextStage, keepTrial ? 1 : 0, now, deck.id);
+      ).run(JSON.stringify(chosenStyle), approved ? 1 : 0, nextStage, keepTrial ? 1 : 0, now, deck.id);
     } else if (gate === 'trial') {
       if (
         approved &&
@@ -874,6 +867,10 @@ export function openPptStore(dataDirectory) {
 
   function readAssetDataUrl(deckId, assetRef) {
     if (!assetRef) return null;
+    if (assetRef.startsWith('theme:')) {
+      const file = themeAsset(assetRef.slice(6));
+      return file ? 'data:image/jpeg;base64,' + fs.readFileSync(file).toString('base64') : null;
+    }
     const dir = deckDir(deckId);
     const resolved = path.isAbsolute(assetRef) ? assetRef : path.resolve(dir, assetRef);
     if (!resolved.startsWith(path.resolve(dir, 'assets') + path.sep) || !fs.existsSync(resolved)) return null;

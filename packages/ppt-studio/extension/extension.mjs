@@ -289,7 +289,7 @@ function buildAgentTools(
     {
       name: 'ppt_set_style',
       description:
-        '大纲确认后通过 style.familyId 推荐不同构图（business、warm-editorial、dark-tech），等待用户选定。',
+        '大纲确认后用 style.familyId 推荐适合文稿的构图，说明主要页面的排法，等待用户选定。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -457,6 +457,7 @@ function buildAgentTools(
                         'plain',
                         'square',
                         'columns',
+                        'grid',
                         'rows',
                         'focus',
                         'center',

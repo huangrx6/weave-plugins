@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Check, LayoutGrid, PanelBottom, Sparkles } from 'lucide-react';
+import { upload } from './VisualEditor';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, LayoutGrid, PanelBottom, Sparkles } from 'lucide-react';
 import { dispatchToAi, invoke, notifyHost } from '../bridge';
-import { buildDefaultStyle, DESIGNS, direction, report, type EditorDeck } from '../model';
-import type { SlideEntry, PptSnapshot, StyleSpec } from '../types';
+import { buildDefaultStyle, titleOf, report, type EditorDeck } from '../model';
+import type { SlideEntry, PptSnapshot, StyleSpec, PrototypeId } from '../types';
 import { SlideCanvas } from './SlideCanvas';
 
 export function requestPages(deck: EditorDeck, snapshot: PptSnapshot) {
@@ -17,15 +18,32 @@ export function requestPages(deck: EditorDeck, snapshot: PptSnapshot) {
   );
 }
 
-const STYLE_TAGLINES: Record<string, string> = {
-  business: '电子杂志 × 电子墨水 · 暗墨封面 + 暖米纸衬线正文',
-  minimal: '瑞士国际主义 · 极细无衬线大字 + 1px 克莱因蓝网格',
-  'dark-tech': '靛蓝瓷暗夜刊物 · 深靛蓝画布 + 瓷白衬线 + 微透细线卡',
-  'warm-editorial': '牛皮纸人文画册 · 温润纸底 + 左图封面 + 竖细线双栏',
-  'bold-contrast': '瑞士安全橙 · 满版锚点色封面 + 直角齐平格 + 单格焦点',
-  'oriental-minimal': '沙丘东方留白 · 暖沙纸底 + 衬线排印 + 极细留白目录',
-  'fresh-nature': '森林墨叙事 · 深林绿封面 + 象牙纸底 + 柔和圆角卡片',
-};
+// A finished slide keeps the user's explicit layout. Before authoring, use
+// labelled examples instead of inventing values or recycling outline titles.
+function styleSamples(deck: EditorDeck, snapshot: PptSnapshot): SlideEntry[] {
+  if (deck.slides.length) return deck.slides;
+  const cover = deck.outline.find((o) => o.prototype === 'cover');
+  const types = new Set<PrototypeId>(deck.outline.map((o) => o.prototype));
+  types.delete('cover');
+  for (const type of ['stats', 'process', 'chart'] as const) if (types.size < 3) types.add(type);
+  return [
+    {
+      id: 'cover',
+      prototype: 'cover',
+      slots: {
+        title: cover?.title || deck.title,
+        subtitle: cover?.coreMessage || deck.brief.coreMessage,
+        meta: deck.author,
+        eyebrow: deck.brief.occasion,
+      },
+    },
+    ...Array.from(types, (prototype) => ({
+      id: prototype,
+      prototype,
+      slots: snapshot.prototypeMeta[prototype].defaultSlots,
+    })),
+  ];
+}
 
 export function StyleView({
   deck,
@@ -41,79 +59,55 @@ export function StyleView({
   const [previewMode, setPreviewMode] = useState<'single' | 'grid'>('grid');
   const [busy, setBusy] = useState(false);
 
+  const logoInput = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = gallery.current;
+    if (!list) return;
+    const reveal = () =>
+      list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [selected.familyId]);
+
   const families = snapshot.styleFamilies;
-  const orderedIds = ['business', 'minimal', 'dark-tech', 'warm-editorial', 'bold-contrast', 'oriental-minimal', 'fresh-nature']
-    .filter((id) => families.some((f) => f.id === id));
+  const orderedIds = [
+    'enterprise',
+    'anime',
+    'sketch',
+    'business',
+    'minimal',
+    'dark-tech',
+    'warm-editorial',
+    'bold-contrast',
+    'oriental-minimal',
+    'fresh-nature',
+  ].filter((id) => families.some((f) => f.id === id));
   const font = snapshot.env.recommendedFont;
   const family = families.find((f) => f.id === selected.familyId);
   const isDirty = JSON.stringify(selected) !== JSON.stringify(deck.style);
 
-  const samples: SlideEntry[] = deck.slides.length
-    ? deck.slides.map((s) =>
-        s.slots?.variant && s.slots.variant !== 'plain' && s.slots.variant !== 'auto'
-          ? { ...s, slots: { ...s.slots, variant: 'auto' } }
-          : s,
-      )
-    : deck.outline.length
-      ? deck.outline.map((o, i) => {
-          const title = o.title;
-          const sub = o.coreMessage;
-          if (i === 0 || o.prototype === 'cover')
-            return {
-              id: o.id,
-              prototype: 'cover',
-              slots: { title, subtitle: sub, meta: deck.author || '演示团队', eyebrow: deck.brief.occasion || 'PROPOSAL · v1.0' },
-            };
-          const items = deck.outline.slice(1, 4).map((v) => ({ heading: v.title, body: v.coreMessage }));
-          if (o.prototype === 'split') return { id: o.id, prototype: 'split', slots: { title, body: sub } };
-          if (o.prototype === 'points' || (i === 1 && items.length > 1))
-            return { id: o.id, prototype: 'points', slots: { title, items } };
-          return {
-            id: o.id,
-            prototype: 'statement',
-            slots: { title, statement: sub || title, supporting: o.dataNote },
-          };
-        })
-      : [
-          {
-            id: 'demo-cover',
-            prototype: 'cover',
-            slots: { eyebrow: 'PROPOSAL · v1.0', title: deck.title || '演示文稿标题', subtitle: deck.brief.coreMessage || '用清晰的结构与视觉层次传达核心判断', meta: deck.author || '汇报团队' },
-          },
-          {
-            id: 'demo-points',
-            prototype: 'points',
-            slots: {
-              title: '三项核心策略',
-              items: [
-                { heading: '聚焦高频场景', body: '先跑通核心业务闭环，再逐步横向扩展。' },
-                { heading: '统一底层能力', body: '沉淀可复用的标准模块与权限体系。' },
-                { heading: '量化阶段交付', body: '以可验收指标驱动每阶段推进节奏。' },
-              ],
-            },
-          },
-          {
-            id: 'demo-stats',
-            prototype: 'stats',
-            slots: {
-              title: '关键阶段目标',
-              metrics: [
-                { value: '99.9%', label: '服务可用性', detail: '核心链路稳定达标' },
-                { value: '-45%', label: '平均响应耗时', detail: '端到端链路优化' },
-                { value: '90天', label: '试点交付周期', detail: '快速上线验证价值' },
-              ],
-            },
-          },
-          {
-            id: 'demo-statement',
-            prototype: 'statement',
-            slots: { title: '核心判断', statement: '好风格不是换颜色，而是构图、留白与信息层级的统一。', supporting: '预览与导出 .pptx 完全同构。' },
-          },
-        ];
-
-  const coverSlide = samples[0];
+  const samples = styleSamples(deck, snapshot);
   const sample = samples[Math.min(index, samples.length - 1)];
-  const matrixSlides = samples.slice(0, 4);
+  // The catalogue always shows each template. The stage retains user photos
+  // and manual placement, even in an older deck with a plain cover.
+  const original = samples.find((s) => s.prototype === 'cover')?.slots;
+  const coverSlide: SlideEntry = {
+    id: 'catalogue',
+    prototype: 'cover',
+    slots: {
+      title: original?.title || deck.title,
+      eyebrow: original?.eyebrow,
+      subtitle: original?.subtitle,
+      meta: original?.meta,
+    },
+  };
+  const customCover =
+    original &&
+    (original.image ||
+      original.visuals?.some((v: any) => v.image) ||
+      (original.variant && original.variant !== 'auto'));
 
   async function lock(send: boolean) {
     setBusy(true);
@@ -138,20 +132,21 @@ export function StyleView({
   return (
     <section className="style-shell">
       <div className="style-workspace">
-        {/* Left Gallery Rail: Real 16:9 miniature style cards + palettes + accordion */}
         <aside className="style-rail" aria-label="设计风格目录">
           <div className="style-rail-head">
             <b>设计风格</b>
-            <small>{orderedIds.length} 套独立构图</small>
+            <small>{orderedIds.length} 种风格</small>
           </div>
           <div className="style-rail-body">
             {deck.styleCandidates.length > 0 && (
               <div className="style-section">
-                <span className="style-section-label">AI 推荐方案</span>
                 <div className="palette-row">
                   {deck.styleCandidates.map((c) => (
-                    <button key={c.id} className="secondary" onClick={() => set(c.style)}>
-                      <Sparkles />
+                    <button
+                      key={c.id}
+                      className="secondary"
+                      onClick={() => set({ ...c.style, brand: c.style.brand || selected.brand })}
+                    >
                       {c.label}
                     </button>
                   ))}
@@ -159,68 +154,168 @@ export function StyleView({
               </div>
             )}
 
-            <div className="style-gallery-grid">
-              {orderedIds.map((id) => {
-                const preset = buildDefaultStyle(font, id) as StyleSpec;
-                const fam = families.find((f) => f.id === id);
-                const active = selected.familyId === id;
-                return (
-                  <button
-                    key={id}
-                    className="style-thumb-card"
-                    aria-pressed={active}
-                    onClick={() => set(preset)}
-                  >
-                    <div className="style-thumb-preview">
-                      {coverSlide && (
-                        <SlideCanvas
-                          slide={coverSlide}
-                          deckId={deck.id}
-                          style={preset}
-                          pageNum={1}
-                          totalPages={samples.length}
-                        />
-                      )}
-                      {active && (
-                        <span className="style-thumb-check" aria-hidden="true">
-                          <Check />
-                        </span>
-                      )}
-                    </div>
-                    <div className="style-thumb-meta">
-                      <b>{fam?.name || id}</b>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <div className="style-browser">
+              <button
+                className="style-scroll"
+                aria-label="查看前面的风格"
+                onClick={() => gallery.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+              >
+                <ChevronLeft />
+              </button>
+              <div className="style-gallery-grid" ref={gallery}>
+                {orderedIds.map((id) => {
+                  const preset =
+                    selected.familyId === id ? selected : (buildDefaultStyle(font, id) as StyleSpec);
+                  const fam = families.find((f) => f.id === id);
+                  const active = selected.familyId === id;
+                  return (
+                    <button
+                      key={id}
+                      className="style-thumb-card"
+                      aria-pressed={active}
+                      onClick={() => set({ ...preset, brand: selected.brand })}
+                    >
+                      <div className="style-thumb-preview">
+                        {coverSlide && (
+                          <SlideCanvas
+                            slide={coverSlide}
+                            deckId={deck.id}
+                            style={preset}
+                            pageNum={1}
+                            totalPages={samples.length}
+                          />
+                        )}
+                        {active && (
+                          <span className="style-thumb-check" aria-hidden="true">
+                            <Check />
+                          </span>
+                        )}
+                      </div>
+                      <div className="style-thumb-meta">
+                        <b>{fam?.name || id}</b>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
 
+              <button
+                className="style-scroll"
+                aria-label="查看更多风格"
+                onClick={() => gallery.current?.scrollBy({ left: 240, behavior: 'smooth' })}
+              >
+                <ChevronRight />
+              </button>
+            </div>
             {family && family.palettes.length > 0 && (
               <div className="style-section">
-                <span className="style-section-label">当前风格色板</span>
-                <div className="palette-row">
+                <div className="palette-row palette-options">
                   {family.palettes.map((p) => (
                     <button
                       key={p.id}
+                      title={p.label}
+                      aria-label={p.label}
                       aria-pressed={selected.paletteId === p.id}
-                      onClick={() => set(buildDefaultStyle(font, family.id, p.id) as StyleSpec)}
+                      onClick={() =>
+                        set({
+                          ...selected,
+                          paletteId: p.id,
+                          name: family.name + ' · ' + p.label,
+                          colors: { ...selected.colors, ...p.colors },
+                        })
+                      }
                     >
                       <span className="swatches">
                         {[p.colors.primary, p.colors.accent, p.colors.surface].map((color, k) => (
                           <i key={k} style={{ background: '#' + color }} />
                         ))}
                       </span>
-                      {p.label}
+                      <span className="palette-label">
+                        {p.label.split(' ')[0]}
+                        <span className="palette-rest">{p.label.slice(p.label.split(' ')[0].length)}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            <details className="accordion-card">
+            {selected.familyId === 'enterprise' && (
+              <details
+                className="accordion-card brand-fields"
+                onToggle={(e) => {
+                  if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' });
+                }}
+              >
+                <summary>企业名称、标志与页脚</summary>
+                <div className="accordion-body">
+                  <label>
+                    企业或部门名称
+                    <input
+                      maxLength={32}
+                      placeholder="可留空"
+                      value={selected.brand?.name || ''}
+                      onChange={(e) =>
+                        set({ ...selected, brand: { ...selected.brand, name: e.target.value } })
+                      }
+                    />
+                  </label>
+                  <label>
+                    页脚
+                    <input
+                      maxLength={72}
+                      placeholder="如  内部培训资料"
+                      value={selected.brand?.footer || ''}
+                      onChange={(e) =>
+                        set({ ...selected, brand: { ...selected.brand, footer: e.target.value } })
+                      }
+                    />
+                  </label>
+                  <div className="palette-row">
+                    <button className="secondary" disabled={busy} onClick={() => logoInput.current?.click()}>
+                      {selected.brand?.logo ? '更换标志' : '上传标志'}
+                    </button>
+                    {selected.brand?.logo && (
+                      <button
+                        className="secondary"
+                        onClick={() => set({ ...selected, brand: { ...selected.brand, logo: undefined } })}
+                      >
+                        移除
+                      </button>
+                    )}
+                    <input
+                      style={{ display: 'none' }}
+                      type="file"
+                      ref={logoInput}
+                      accept="image/png,image/jpeg"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        e.target.value = '';
+                        setBusy(true);
+                        try {
+                          if (!/\.(png|jpe?g)$/i.test(file.name)) throw Error('请使用 PNG 或 JPG 标志');
+                          const logo = await upload(deck, file);
+                          set((current) => ({ ...current, brand: { ...current.brand, logo } }));
+                        } catch (err) {
+                          report(err);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+              </details>
+            )}
+            <details
+              className="accordion-card"
+              onToggle={(e) => {
+                if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' });
+              }}
+            >
               <summary>
-                <span>微调色彩与字体</span>
-                <small>{selected.fonts.title} · {selected.rules.bodySize}pt</small>
+                <span>自定义颜色与字体</span>
               </summary>
               <div className="accordion-body">
                 <div className="form-grid">
@@ -244,7 +339,9 @@ export function StyleView({
                     <span>标题字体</span>
                     <input
                       value={selected.fonts.title}
-                      onChange={(e) => set({ ...selected, fonts: { ...selected.fonts, title: e.target.value } })}
+                      onChange={(e) =>
+                        set({ ...selected, fonts: { ...selected.fonts, title: e.target.value } })
+                      }
                     />
                   </label>
                   <label>
@@ -265,29 +362,34 @@ export function StyleView({
           </div>
         </aside>
 
-        {/* Right Live Preview Stage: 4-slide matrix OR single-slide zoom */}
         <div className="style-stage">
           <div className="style-stage-bar">
             <div className="style-stage-title">
-              <b>{family?.name || DESIGNS[direction(selected) as keyof typeof DESIGNS].name}</b>
-              <small>{STYLE_TAGLINES[selected.familyId || ''] || DESIGNS[direction(selected) as keyof typeof DESIGNS].summary}</small>
+              <b>{family?.name || selected.name}</b>
+              <small>
+                {deck.slides.length
+                  ? customCover
+                    ? '保留当前封面设置，可在版式中选择「跟随主题」'
+                    : family?.tagline
+                  : '内页使用示例内容，未写入文稿'}
+              </small>
             </div>
             <div className="modes">
               <button aria-pressed={previewMode === 'grid'} onClick={() => setPreviewMode('grid')}>
                 <LayoutGrid />
-                多页对照
+                总览
               </button>
               <button aria-pressed={previewMode === 'single'} onClick={() => setPreviewMode('single')}>
                 <PanelBottom />
-                单页精看
+                单页
               </button>
             </div>
           </div>
 
-          <div className="style-stage-canvas">
+          <div className="style-stage-canvas" key={previewMode}>
             {previewMode === 'grid' ? (
               <div className="style-matrix">
-                {matrixSlides.map((s, i) => (
+                {samples.map((s, i) => (
                   <button
                     key={s.id}
                     className="style-matrix-item"
@@ -306,8 +408,11 @@ export function StyleView({
                       />
                     </div>
                     <div className="style-matrix-caption">
-                      <span>{String(i + 1).padStart(2, '0')} · {snapshot.prototypeMeta[s.prototype]?.short || s.prototype}</span>
-                      <small>{s.slots.title || ''}</small>
+                      <span>
+                        {!deck.slides.length && i > 0 ? '示例' : String(i + 1).padStart(2, '0')} ·{' '}
+                        {snapshot.prototypeMeta[s.prototype]?.short || s.prototype}
+                      </span>
+                      <small>{titleOf(s)}</small>
                     </div>
                   </button>
                 ))}
@@ -337,7 +442,7 @@ export function StyleView({
                         </button>
                       ))}
                     </div>
-                    <small>{deck.slides.length ? '当前文稿实时预览' : '大纲样页实时预览'}</small>
+                    <small>{deck.slides.length ? '当前文稿实时预览' : '示例预览'}</small>
                   </div>
                 </div>
               )
@@ -351,9 +456,9 @@ export function StyleView({
         <small className="actionbar-meta">
           {deck.styleLocked
             ? isDirty
-              ? '已切换新风格，应用后将即时重排全部幻灯片（保留文字内容）'
-              : `✓ 风格已锁定 · ${family?.name || selected.name}`
-            : `当前预览：${family?.name || selected.name}`}
+              ? '将应用到整份文稿'
+              : `当前风格 · ${family?.name || selected.name}`
+            : `预览 · ${family?.name || selected.name}`}
         </small>
         <div className="row">
           {!deck.styleLocked ? (

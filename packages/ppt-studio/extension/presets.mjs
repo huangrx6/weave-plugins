@@ -28,10 +28,10 @@ export const PROTOTYPE_META = Object.freeze({
     short: '封面',
     description: '主标题、副标题、眉标与元信息，右侧配主视觉图或几何母题',
     defaultSlots: {
-      eyebrow: 'FY2026 专题汇报',
-      title: '季度经营回顾',
-      subtitle: '业务表现与下季度计划',
-      meta: '汇报团队 · 20 分钟',
+      eyebrow: '门店运营组    /    试点记录',
+      title: '午间取餐提速',
+      subtitle: '八家门店的两周试验',
+      meta: '六月月报   ·   示例文稿',
     },
   },
   section: {
@@ -41,8 +41,8 @@ export const PROTOTYPE_META = Object.freeze({
     description: '主色深底章节编号 + 章节标题与导语',
     defaultSlots: {
       number: '01',
-      title: '第一部分：现状与核心问题',
-      subtitle: '先对齐关键指标，再拆解结构性机会',
+      title: '午高峰的排队时间',
+      subtitle: '从下单到取餐，顾客在哪一步等得最久？',
     },
   },
   statement: {
@@ -51,37 +51,25 @@ export const PROTOTYPE_META = Object.freeze({
     short: '结论',
     description: '单页一句醒目结论与支撑论据',
     defaultSlots: {
-      title: '核心判断',
-      statement: '增长放缓不是流量见顶，而是转化结构错配。',
-      supporting: '过去三个季度自然流量维持 +14%，但中段激活漏斗流失扩大了 9 个百分点。',
-      source: '季度经营分析',
+      title: '现场观察',
+      statement: '餐做好了，顾客还在等。',
+      supporting: '午高峰的八分钟里，有三分钟花在找订单和核对尾号上。',
+      source: '模拟门店观察记录',
     },
   },
   points: {
     id: 'points',
-    label: '要点卡片',
+    label: '要点',
     short: '要点',
-    description: '3–4 张等宽要点卡片（最多 4 项），配圆形图标母题',
+    description: '3–4 张等宽要点（最多 4 项），配圆形图标母题',
     maxItems: 4,
     defaultSlots: {
-      title: '三项最关键的突破动作',
-      source: '项目复盘纪要',
+      title: '取餐台做了三处调整',
+      source: '模拟试点记录',
       items: [
-        {
-          icon: 'fa/FaChartLine',
-          heading: '聚焦高转化路径',
-          body: '将 70% 投放预算收敛至 ROI 最高的两条自然增长渠道。',
-        },
-        {
-          icon: 'fa/FaUsers',
-          heading: '重塑首日引导',
-          body: '将新客首次核心动作完成时间从 8 分钟缩短至 90 秒。',
-        },
-        {
-          icon: 'fa/FaFlag',
-          heading: '建立周度复盘',
-          body: '以留存与净收入为主指标，替代单一获客数量考核。',
-        },
+        { heading: '按尾号分区', body: '把取餐架分成三个区，顾客按订单尾号找位置。' },
+        { heading: '提前报号', body: '封袋时同步叫号，顾客有时间走到取餐区。' },
+        { heading: '单独处理异常', body: '改餐和补单移到侧台，取餐队伍可以继续往前走。' },
       ],
     },
   },
@@ -92,37 +80,29 @@ export const PROTOTYPE_META = Object.freeze({
     description: '左文右图或左图右文（6+6 列），最多 6 条要点',
     maxBullets: 6,
     defaultSlots: {
-      title: '架构升级后的核心变化',
-      imageSide: 'right',
-      heading: '端到端延迟下降 62%',
+      title: '怎样判断改动有效',
+      heading: '只改变取餐流程',
       bullets: [
-        '热点元数据全面下沉至边缘缓存层',
-        '同步阻塞调用改为异步事件编排',
-        '峰值并发下的尾延迟 P99 稳定在 120ms 内',
+        '选择八家客流相近的门店，四家试点，四家对照。',
+        '每天午间 12 点到 14 点记录订单。',
+        '两组门店都维持原有菜单和排班。',
       ],
-      icon: 'fa/FaLayerGroup',
-      visualNote: '可在此上传系统架构图或界面截图',
-      source: '压测基线报告',
+      source: '模拟试验方案',
     },
   },
   stats: {
     id: 'stats',
     label: '大数字指标',
     short: '指标',
-    description: '2–4 个核心指标卡（最多 4 项）',
+    description: '1–4 个核心指标，数字与口径对齐',
     maxMetrics: 4,
     defaultSlots: {
-      title: '关键业务指标达成情况',
-      source: '财务与运营看板',
+      title: '试点店平均快了三分钟',
+      source: '模拟订单记录，按午间订单统计',
       metrics: [
-        {
-          icon: 'fa/FaRocket',
-          value: '+24.6%',
-          label: '年度营收同比',
-          detail: '超额完成年度目标 4.6 个百分点',
-        },
-        { icon: 'fa/FaUsers', value: '86.2%', label: '核心客户留存', detail: '续约周期缩短 12 天' },
-        { icon: 'fa/FaCheckCircle', value: '99.95%', label: '服务可用性', detail: '全年零 P0 级线上事故' },
+        { value: '8 分钟', label: '试点前', detail: '两组门店的平均用时相同' },
+        { value: '5 分钟', label: '试点后', detail: '对照店仍需 8 分钟' },
+        { value: '37.5%', label: '用时降幅', detail: '从下单到取餐的全程用时' },
       ],
     },
   },
@@ -132,21 +112,16 @@ export const PROTOTYPE_META = Object.freeze({
     short: '图表',
     description: '原生柱图/条形图/折线图/饼图/环形图 + 右侧关键洞察',
     defaultSlots: {
-      title: '各季度收入结构趋势（亿元）',
-      chartType: 'col',
-      stacked: false,
-      categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+      title: '第二周，取餐用时降到五分钟',
+      categories: ['试点前', '第一周', '第二周'],
       series: [
-        { name: '订阅收入', values: [3.2, 3.8, 4.5, 5.4] },
-        { name: '专业服务', values: [1.4, 1.5, 1.6, 1.9] },
+        { name: '试点店', values: [8, 6.5, 5] },
+        { name: '对照店', values: [8, 8, 8] },
       ],
-      takeawayTitle: '关键洞察',
-      takeaways: [
-        '订阅收入全年复合增长 68%，占比提升至 74%',
-        'Q4 企业级大单集中交付带动季度新高',
-        '专业服务维持稳步增长并有效撬动续费',
-      ],
-      source: 'FY2026 经营快报',
+      chartType: 'col',
+      takeawayTitle: '平均用时（分钟）',
+      takeaways: ['试点店每周缩短 1.5 分钟。', '对照店的平均用时保持在 8 分钟。'],
+      source: '模拟门店订单记录',
     },
   },
   compare: {
@@ -157,20 +132,19 @@ export const PROTOTYPE_META = Object.freeze({
     minColumns: 2,
     maxColumns: 3,
     defaultSlots: {
-      title: '两种推进方案对比评估',
-      source: '技术评审委员会',
+      title: '两种取餐方式',
+      source: '模拟试点记录',
       columns: [
         {
-          tag: '现有方案',
-          heading: '渐进式局部优化',
-          highlight: false,
-          points: ['改造范围小、上线周期 2 周', '无法解决跨库事务瓶颈', '长期维护成本持续上升'],
+          tag: '对照店',
+          heading: '单队取餐',
+          points: ['按下单顺序排队', '店员逐一核对尾号', '补单时暂停取餐'],
         },
         {
-          tag: '推荐方案',
-          heading: '统一核心服务重构',
+          tag: '试点店',
+          heading: '分区取餐',
           highlight: true,
-          points: ['一次性收敛 4 套冗余状态机', '研发交付效率提升 2 倍', '支持未来 3 年多租户扩展'],
+          points: ['按尾号选择取餐区', '顾客凭号码取餐', '补单交给侧台处理'],
         },
       ],
     },
@@ -182,18 +156,12 @@ export const PROTOTYPE_META = Object.freeze({
     description: '3–6 步横向阶段流程（最多 6 步）',
     maxSteps: 6,
     defaultSlots: {
-      title: '下季度四阶段落地路线图',
-      source: '项目排期表',
+      title: '下个月再试六家店',
       steps: [
-        { step: '01', icon: 'fa/FaCompass', heading: '需求锁定', detail: '完成核心指标口径与边界评审' },
-        {
-          step: '02',
-          icon: 'fa/FaDraftingCompass',
-          heading: '方案验证',
-          detail: '选取 2 个标杆业务灰度试跑',
-        },
-        { step: '03', icon: 'fa/FaCogs', heading: '全量上线', detail: '自动化迁移存量数据与监控告警' },
-        { step: '04', icon: 'fa/FaTrophy', heading: '复盘固化', detail: '沉淀标准手册并交付业务团队' },
+        { heading: '选店', detail: '按客流量匹配三组门店。' },
+        { heading: '培训', detail: '开店前演练分区、报号和异常处理。' },
+        { heading: '记录', detail: '连续两周记录取餐时间和错单数。' },
+        { heading: '复核', detail: '核对高峰期用时和错单率。' },
       ],
     },
   },
@@ -204,16 +172,15 @@ export const PROTOTYPE_META = Object.freeze({
     description: '结构化数据表（超过 8 行必须拆页）',
     maxRows: 8,
     defaultSlots: {
-      title: '各业务线关键里程碑核对',
-      headers: ['业务线', '负责人', '当前进度', '目标节点', '风险状态'],
+      title: '六家门店的准备进度',
+      headers: ['门店组', '负责人', '取餐架', '培训安排'],
       rows: [
-        ['核心交易', '研发一组', '85%', 'Q1 末', '低'],
-        ['数据平台', '架构团队', '70%', 'Q2 中', '中（依赖上游）'],
-        ['增长中台', '产品二组', '92%', '本月内', '低'],
-        ['安全合规', '安全组', '100%', '已完成', '无'],
+        ['东区', '周宁', '已安装', '7 月 2 日'],
+        ['南区', '陈岚', '已安装', '7 月 3 日'],
+        ['西区', '许阳', '配送中', '7 月 5 日'],
       ],
-      note: '注：进度口径以灰度环境验收通过为准。',
-      source: 'PMO 周报',
+      note: '每组含两家门店，其中一家沿用原有流程。',
+      source: '模拟门店排期',
     },
   },
   quote: {
@@ -222,9 +189,9 @@ export const PROTOTYPE_META = Object.freeze({
     short: '引言',
     description: '居中大字引言与出处署名',
     defaultSlots: {
-      quote: '优秀的架构不是增加更多概念，而是让正确的事自然发生。',
-      author: '技术委员会',
-      role: '年度工程原则',
+      quote: '以前要一直听着叫号，现在看一眼就知道该去哪儿。',
+      author: '试点店顾客',
+      role: '模拟访谈',
     },
   },
   closing: {
@@ -233,14 +200,10 @@ export const PROTOTYPE_META = Object.freeze({
     short: '结尾',
     description: '主色底谢幕标题 + 右侧下一步行动清单',
     defaultSlots: {
-      title: '谢谢聆听，欢迎交流',
-      subtitle: '期待在本次评审后即刻启动第一阶段灰度落地',
-      contact: '演示团队 · 内部评审版',
-      nextSteps: [
-        '本周五前确认最终优先级与资源配比',
-        '下周一启动核心模块技术评审',
-        '两周后交付首轮灰度数据复盘',
-      ],
+      title: '再验证两周',
+      subtitle: '在更多门店跟踪速度和准确率。',
+      nextSteps: ['周五前确认门店名单', '下周完成培训和试运行', '月底汇总用时与错单率'],
+      contact: '门店运营组   ·   示例文稿',
     },
   },
 });
@@ -273,16 +236,20 @@ export const ICON_CATALOG = Object.freeze([
 ]);
 
 /**
- * 7 official style families from references/styles-and-fonts.md,
+ * Seven built-in families with stable ids for existing documents,
  * each with 3 compliant 6-digit hex palettes (no gradients, no '#').
  */
+function palette(id, label, bg, surface, border, text, muted, primary, secondary, accent) {
+  return { id, label, colors: { bg, surface, border, text, muted, primary, secondary, accent } };
+}
+
 export const STYLE_FAMILIES = Object.freeze([
   {
     id: 'business',
-    name: '墨水经典',
-    tagline: '电子杂志 × 电子墨水，克制稳重',
+    name: '墨印',
+    tagline: '深色扉页，正文按行对照',
     audience: '商业发布、方案评审、年度汇报、通用默认',
-    motif: '黑墨暗底封面 + 暖米纸正文 + 杂志眉脚与细线层级',
+    motif: '墨色扉页与横向明细表',
     palettes: [
       {
         id: 'business-navy',
@@ -330,10 +297,10 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'minimal',
-    name: '瑞士克莱因',
-    tagline: '高级暖白灰阶 + 单一克莱因蓝锚点',
+    name: '网格',
+    tagline: '左对齐标题，等宽数据列',
     audience: '商业发布、AI 产品、方法论、设计评审',
-    motif: '超大极细无衬线标题 + 1px 瑞士细线网格 + 克莱因蓝锚点',
+    motif: '等宽网格与单色圆阵',
     palettes: [
       {
         id: 'minimal-ink',
@@ -381,10 +348,10 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'dark-tech',
-    name: '靛蓝瓷',
-    tagline: '深靛蓝/墨黑暗底，衬线高阶刊物感',
+    name: '夜场',
+    tagline: '暗底，单个关键数字优先',
     audience: '技术发布、AI 架构、研究报告、深度分享',
-    motif: '深靛蓝暗夜画布 + 瓷白衬线大字 + 极微弱半透细线卡',
+    motif: '同心线条与暗底大字',
     palettes: [
       {
         id: 'dark-cyan',
@@ -432,10 +399,10 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'fresh-nature',
-    name: '森林墨',
-    tagline: '象牙纸底 × 深森林绿，沉静有呼吸感',
+    name: '林间',
+    tagline: '自然色块与横向时间线',
     audience: '生态、品牌叙事、文化观察、产品增长',
-    motif: '森林绿深墨大字 + 暖象牙画布 + 柔和圆角卡片',
+    motif: '深色扉页与浅色正文',
     palettes: [
       {
         id: 'nature-sage',
@@ -483,23 +450,23 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'warm-editorial',
-    name: '牛皮纸',
-    tagline: '怀旧纸感与衬线排印，人文杂志美学',
+    name: '日照',
+    tagline: '杂志扉页，衬线标题与大图',
     audience: '品牌故事、案例复盘、人文阅读、创意提案',
-    motif: '温润牛皮纸底 + 竖细线双栏排印 + 经典衬线大标题',
+    motif: '日落图形与衬线标题',
     palettes: [
       {
         id: 'warm-terracotta',
-        label: '牛皮纸 · 棕墨',
+        label: '奶油白 · 朱橙',
         colors: {
-          bg: 'EEDFC7',
-          surface: 'E5D3B6',
-          border: 'CEBA9A',
-          text: '2A1E13',
-          muted: '634E39',
-          primary: '2A1E13',
-          secondary: '5C432C',
-          accent: '804212',
+          bg: 'FFF8E9',
+          surface: 'F6EEDC',
+          border: 'D9CCBD',
+          text: '241D19',
+          muted: '674C40',
+          primary: '241D19',
+          secondary: 'BC411C',
+          accent: 'FB5525',
         },
       },
       {
@@ -534,10 +501,10 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'bold-contrast',
-    name: '瑞士安全橙',
-    tagline: '极简暖白底 + 单一高饱和高亮锚点',
+    name: '海报',
+    tagline: '满版色彩，粗体标题',
     audience: '工业发布、路演开场、强视觉焦点、数据陈述',
-    motif: '满版锚点色封面 + 直角 1px 瑞士齐平格 + 单格高亮焦点',
+    motif: '整页强调色与粗体大字',
     palettes: [
       {
         id: 'bold-cobalt',
@@ -585,10 +552,10 @@ export const STYLE_FAMILIES = Object.freeze([
   },
   {
     id: 'oriental-minimal',
-    name: '沙丘留白',
-    tagline: '画廊级沙色留白与东方印记，沉静克制',
+    name: '素笺',
+    tagline: '居中题签与宽页边距',
     audience: '设计提案、艺术文化、高端品牌、画廊手册',
-    motif: '沙丘暖纸 + 衬线大字 + 极细留白目录与朱砂点睛',
+    motif: '居中题签与宽页边距',
     palettes: [
       {
         id: 'oriental-ink',
@@ -634,6 +601,141 @@ export const STYLE_FAMILIES = Object.freeze([
       },
     ],
   },
+  {
+    id: 'enterprise',
+    name: '企业蓝图',
+    tagline: '玻璃环封面，统一页眉与编号',
+    audience: '员工培训、技术方案、部门汇报',
+    motif: '橙绿双线与品牌页脚',
+    palettes: [
+      palette(
+        'enterprise-blue',
+        '科技蓝',
+        'FFFFFF',
+        'F1F6FA',
+        'CAD8E5',
+        '202C3D',
+        '44566C',
+        '005BAA',
+        '409647',
+        'ED7718',
+      ),
+      palette(
+        'enterprise-teal',
+        '松石青',
+        'FCFEFE',
+        'E7F5F1',
+        'C4DFDB',
+        '103336',
+        '325956',
+        '006660',
+        '2FA598',
+        'B47010',
+      ),
+      palette(
+        'enterprise-gray',
+        '石墨灰',
+        'FDFDFD',
+        'EFF1F5',
+        'CBD0D5',
+        '1E2633',
+        '485365',
+        '343F53',
+        '6587AC',
+        'B2412F',
+      ),
+    ],
+  },
+  {
+    id: 'anime',
+    name: '晴空动漫',
+    tagline: '动画场景，漫画分镜与醒目数字',
+    audience: '新人入职、校园宣讲、故事分享',
+    motif: '夏日晴空与描边分镜',
+    palettes: [
+      palette(
+        'anime-sky',
+        '晴空蓝',
+        'F6FBFF',
+        'DFEFFF',
+        'B9D7EF',
+        '102651',
+        '324974',
+        '0649AF',
+        '39A9EB',
+        'FC8126',
+      ),
+      palette(
+        'anime-evening',
+        '晚霞紫',
+        'FFFAFE',
+        'F0E7FE',
+        'D9C6ED',
+        '2D1946',
+        '593F74',
+        '603A9A',
+        'A98ED2',
+        'FF775F',
+      ),
+      palette(
+        'anime-sea',
+        '浅海青',
+        'F3FFFD',
+        'D3F4EF',
+        'A8DCD9',
+        '002B36',
+        '295360',
+        '006369',
+        '43B5C0',
+        'EE5D38',
+      ),
+    ],
+  },
+  {
+    id: 'sketch',
+    name: '手绘笔记',
+    tagline: '彩铅插图，圈注和横线笔记',
+    audience: '工作坊、复盘、课程讲义',
+    motif: '铅笔线条与纸张',
+    palettes: [
+      palette(
+        'sketch-ink',
+        '蓝铅笔',
+        'FFFBF1',
+        'FFE79C',
+        'D8CEB9',
+        '29251F',
+        '595146',
+        '204791',
+        '4C856C',
+        'BE4027',
+      ),
+      palette(
+        'sketch-moss',
+        '苔绿',
+        'FBFCF2',
+        'D7EBB6',
+        'C7D6BA',
+        '212D28',
+        '445945',
+        '235B46',
+        '98B451',
+        'AE412D',
+      ),
+      palette(
+        'sketch-berry',
+        '莓红',
+        'FFF9F3',
+        'FAD1BE',
+        'DFCEC1',
+        '342222',
+        '604949',
+        '902D50',
+        'CD7958',
+        '305189',
+      ),
+    ],
+  },
 ]);
 
 export function sanitizeHex6(raw, fallback = '1F2937') {
@@ -646,15 +748,12 @@ export function sanitizeHex6(raw, fallback = '1F2937') {
   return cleaned.toUpperCase();
 }
 
-const SERIF_FAMILIES = new Set(['business', 'dark-tech', 'warm-editorial', 'oriental-minimal', 'fresh-nature']);
+const SERIF_FAMILIES = new Set(['business', 'warm-editorial', 'oriental-minimal']);
 
 /** @param {string|null} [paletteId] */
 export function buildDefaultStyle(recommendedFont = 'PingFang SC', familyId = 'business', paletteId = null) {
   const family = STYLE_FAMILIES.find((item) => item.id === familyId) || STYLE_FAMILIES[0];
   const palette = (paletteId && family.palettes.find((item) => item.id === paletteId)) || family.palettes[0];
-  const titleFont = SERIF_FAMILIES.has(family.id)
-    ? `'Songti SC', 'Noto Serif CJK SC', 'STSong', Georgia, serif`
-    : `'Helvetica Neue', '${recommendedFont}', 'Inter', sans-serif`;
   return normalizeStyle(
     {
       name: `${family.name} · ${palette.label}`,
@@ -663,10 +762,9 @@ export function buildDefaultStyle(recommendedFont = 'PingFang SC', familyId = 'b
       colors: { ...palette.colors },
       motif: family.motif,
       fonts: {
-        title: titleFont,
         body: recommendedFont,
         zh: recommendedFont,
-        latin: SERIF_FAMILIES.has(family.id) ? 'Georgia' : 'Helvetica Neue',
+        latin: 'Helvetica Neue',
       },
     },
     recommendedFont,
@@ -674,10 +772,31 @@ export function buildDefaultStyle(recommendedFont = 'PingFang SC', familyId = 'b
 }
 
 export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
+  // PowerPoint accepts a single typeface. Older styles stored CSS fallback lists.
+  const face = (value) =>
+    String(value || '')
+      .split(',')[0]
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
+  const bodyFont = face(raw?.fonts?.body || raw?.fonts?.zh || recommendedFont) || 'PingFang SC';
+  const serif = SERIF_FAMILIES.has(raw?.familyId);
+  const serifFace = /YaHei|SimHei/i.test(bodyFont)
+    ? 'SimSun'
+    : /Noto|WenQuan/i.test(bodyFont)
+      ? 'Noto Serif CJK SC'
+      : '宋体-简';
+  const title =
+    raw?.fonts?.title ||
+    (raw?.familyId === 'sketch'
+      ? /YaHei|SimHei/i.test(bodyFont)
+        ? 'KaiTi'
+        : /Noto|WenQuan/i.test(bodyFont)
+          ? serifFace
+          : '楷体-简'
+      : null);
   const baseFont =
-    String(raw?.fonts?.title || raw?.fonts?.zh || recommendedFont || 'PingFang SC').trim() || 'PingFang SC';
-  const bodyFont = String(raw?.fonts?.body || raw?.fonts?.zh || baseFont).trim() || baseFont;
-  const latinFont = String(raw?.fonts?.latin || 'Calibri').trim() || 'Calibri';
+    typeof title === 'string' && title && !title.includes(',') ? face(title) : serif ? serifFace : bodyFont;
+  const latinFont = face(raw?.fonts?.latin) || 'Helvetica Neue';
   const family = STYLE_FAMILIES.find((f) => f.id === raw?.familyId);
   const palette = family?.palettes.find((p) => p.id === raw?.paletteId) || family?.palettes[0];
   const colorsIn = { ...palette?.colors, ...raw?.colors };
@@ -689,6 +808,21 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
       .trim()
       .slice(0, 80),
     familyId: typeof raw?.familyId === 'string' ? raw.familyId : undefined,
+    ...(raw?.brand && {
+      brand: {
+        name: String(raw.brand.name || '')
+          .trim()
+          .slice(0, 32),
+        footer: String(raw.brand.footer || '')
+          .trim()
+          .slice(0, 72),
+        logo:
+          typeof raw.brand.logo === 'string' &&
+          /^assets\/[\p{L}\p{N}_.-]+\.(png|jpe?g)$/iu.test(raw.brand.logo)
+            ? raw.brand.logo
+            : undefined,
+      },
+    }),
     paletteId: typeof raw?.paletteId === 'string' ? raw.paletteId : undefined,
     size: {
       layout: 'LAYOUT_WIDE',
@@ -716,7 +850,7 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
     fonts: {
       title: baseFont,
       body: bodyFont,
-      zh: String(raw?.fonts?.zh || baseFont).trim() || baseFont,
+      zh: String(raw?.fonts?.zh || bodyFont).trim() || baseFont,
       latin: latinFont,
     },
     colors: {
@@ -734,14 +868,14 @@ export function normalizeStyle(raw = {}, recommendedFont = 'PingFang SC') {
         accent: colorsIn.weights?.accent || '10%',
       },
     },
-    motif: String(raw?.motif || '圆形图标底：每个要点与指标模块左上配纯色圆形图标底托')
+    motif: String(raw?.motif || '以文字与数据为主')
       .trim()
       .slice(0, 180),
     rules: {
       titleAlign: rulesIn.titleAlign === 'center' ? 'center' : 'left',
       titleSize: Math.max(36, Number(rulesIn.titleSize) || 36),
       coverTitleSize: Math.max(44, Number(rulesIn.coverTitleSize) || 44),
-      bodySize: Math.max(14, Number(rulesIn.bodySize) || 15),
+      bodySize: Math.max(14, Number(rulesIn.bodySize) || 18),
       captionSize: Math.max(10, Number(rulesIn.captionSize) || 11),
       cardRadius: Number.isFinite(rulesIn.cardRadius)
         ? Math.min(0.4, Math.max(0, Number(rulesIn.cardRadius)))
@@ -829,17 +963,6 @@ export function validateSlideEntry(entry, pageNum) {
 
 export function createSampleDeckPayload(recommendedFont = 'PingFang SC') {
   const style = buildDefaultStyle(recommendedFont, 'warm-editorial');
-  Object.assign(style, { name: '昼野 · 品牌画册', paletteId: 'daylight' });
-  Object.assign(style.colors, {
-    bg: 'FFF8E9',
-    surface: 'FFF8E9',
-    primary: '241D19',
-    secondary: 'E55022',
-    accent: 'C03912',
-    text: '241D19',
-    muted: '674C40',
-    border: 'D9CCBD',
-  });
   const pages = [
     [
       'cover',
@@ -848,7 +971,6 @@ export function createSampleDeckPayload(recommendedFont = 'PingFang SC') {
         eyebrow: 'YÉ.　/　SUMMER',
         subtitle: '夏季新品提案',
         meta: '品牌企划组　·　示例文稿',
-        variant: 'plain',
       },
     ],
     [
@@ -925,7 +1047,7 @@ export function createSampleDeckPayload(recommendedFont = 'PingFang SC') {
     slides,
     outline,
     style,
-    styleCandidates: [{ id: 'daylight', label: style.name, tagline: '编辑示例', style }],
+    styleCandidates: [],
     styleLocked: true,
     stage: 'full',
   };

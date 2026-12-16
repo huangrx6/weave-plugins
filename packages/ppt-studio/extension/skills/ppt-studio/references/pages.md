@@ -28,7 +28,20 @@
 | quote | quote、author、role |
 | closing | title、subtitle、nextSteps 文本数组、contact |
 
-来源写入支持的页面的 source。超长内容按逻辑拆页。版式默认 auto。points 和 stats 可选 rows、columns、focus；cover 和 split 可选 left、right、square、plain（无图）。按需填写 layout.variant。
+## 选版式
+
+优先保留已有页面的手动版式。新页默认用 auto，只有明确需要时才写 layout.variant。
+
+- 一句话能讲清的判断用 statement，statement 写结论，supporting 写证据。title 可省略，避免重复结论。引语用 quote 并核对原话。
+- 数字可平等比较时用 stats 的 columns。要逐项解释时用 rows。只有第一个数字最重要时才用 focus。四项并列可用 grid。需要精确读数或比较趋势时用 table 或 chart。
+- 并列观点用 points，步骤用 process，两种选择用 compare。连续出现相同版式时先检查段落是否重复，保留必要的同口径对照。
+- cover 和 split 可以用 left、right、square 或 plain。没提供图片线索时省略 visuals。仅使用材料中已有的眉标、来源和署名，不添加装饰性英文、版式名或页码。来源写入 source。
+
+## 三种插画模板
+
+- enterprise 的封面用两行以内的标题，每行建议不超过 10 个汉字。版本或材料类型放 eyebrow，受众和日期放 meta。企业或部门与页脚可写入 style.brand，如 `{"familyId":"enterprise","brand":{"name":"门店运营组","footer":"内部培训资料"}}`。只使用用户提供的品牌信息，缺省时留空。需要标志时在面板上传。
+- anime 的 points 和短流程用分镜。每格写一个动作，3–4 格即可。sketch 的 points 会圈注编号，process 会分区记录步骤。勿在 heading 里重复编号。
+- 三种模板的自动封面均有离线底图。想保留底图就省略 visuals、imagePrompt、image 和 imageSide。用户指定主图时再写相应画面。图文页配图的画法和光影会跟随所选风格。
 
 ## 配图
 

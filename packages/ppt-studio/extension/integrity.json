@@ -4,13 +4,13 @@
   "files": [
     {
       "path": "builder.mjs",
-      "sha256": "e087216bbf13f0f704274650e42424d0f6d5cfcc91624af3b259f6cc1bb6206f",
-      "size": 24216
+      "sha256": "0b448ceff7a71ecfba68cb9dfb0ff947ab97fb6fd23ffd3c343fa72fbad322f8",
+      "size": 24314
     },
     {
       "path": "design.mjs",
-      "sha256": "0926f03310bd6899d51bb822f1132e0132a458b04b212edaab9e1962cf32d4d0",
-      "size": 12180
+      "sha256": "7f067b0ebd975202542d9f0e902aaf95c64c53c413cf430c91ab3c5a73adc32b",
+      "size": 13971
     },
     {
       "path": "examples/cold-brew.png",
@@ -19,23 +19,23 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "62879f2d558096246618fb187c3f83df46b1ac1cc410cd197a62a8064942e3ae",
-      "size": 43724
+      "sha256": "2433ac63a551d08b9652a3746439269341cfc31440a9456ff55a8c5902987866",
+      "size": 43749
     },
     {
       "path": "layout.mjs",
-      "sha256": "7d99381c82ee26e7d18d77453969480f2c6d55d66c8f81bc6ddd98582a35370f",
-      "size": 67644
+      "sha256": "28d450f026fb1632b570355316c9c8ad61f4d62954f578da0635fc3af03f21f2",
+      "size": 27072
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "25659b6a2d12835e0bf8867935e0299389373871144f6096a6206a1df9a55610",
-      "size": 3921
+      "sha256": "44aef1949873d85d232f51f6e77959c3324a61cdf5eeca2bb58630a8fa44fb70",
+      "size": 3914
     },
     {
       "path": "presets.mjs",
-      "sha256": "741c174757911d5c2b407e6390508475b10d87ba320e20c1bef6837517700c91",
-      "size": 30428
+      "sha256": "45db1aa3755e54af061dc9ba833a9706100ecb38ed0d03ac41180c282dde371f",
+      "size": 31892
     },
     {
       "path": "scripts/check_env.py",
@@ -79,32 +79,67 @@
     },
     {
       "path": "skills/ppt-studio/references/pages.md",
-      "sha256": "f26fbfd4dbb909e29daf8c30407a2db9c41543f0289af1d6a5c806623d1791ff",
-      "size": 3208
+      "sha256": "080feb64cae550f8614474bb2217de0d383ca35a9fa8e95831fc199a91199a6c",
+      "size": 4682
     },
     {
       "path": "skills/ppt-studio/SKILL.md",
-      "sha256": "cc52186e5f07cbc7688f625336f66f79f8acdd7139656b4bb1680bc2165d8d7e",
-      "size": 2699
+      "sha256": "f5177a969da84f788fad7dc9d3cdade4bc0617e2ba7662953f0a340042307994",
+      "size": 3086
     },
     {
       "path": "store.mjs",
-      "sha256": "3db4eb5e6b246678941ec0c412671135a5cf94a2e81e43234098638b0acba09e",
-      "size": 34795
+      "sha256": "29ab2a7d39cc38b75290a8d02d45672201a4af4f81ebc4b340570dbc2c87ac5a",
+      "size": 34610
     },
     {
-      "path": "ui/assets/index-B1sI4jmh.js",
-      "sha256": "2df50be54e76decffe691b5a0687f0458154d7d19369c69236d261c10b437079",
-      "size": 293320
+      "path": "templates.mjs",
+      "sha256": "18e0b09ae2afa61a527f81acbe8ff9426ab9849c80466c0191a870b8ef9351cb",
+      "size": 11910
     },
     {
-      "path": "ui/assets/index-BichC2Lg.css",
-      "sha256": "81204ff2ddb715bc6dfc607777e352547399d536e237d872df127353c6b1142c",
-      "size": 37341
+      "path": "theme-assets.mjs",
+      "sha256": "f7290aecc7dfc3793d25124d09bc1e42ac5166615c42d6c4bc8cdf5b55c6a817",
+      "size": 347
+    },
+    {
+      "path": "themes/anime-scene.jpg",
+      "sha256": "35ed249545b06b88a41884d4f041ab219c6a35f782abc86bfc3829f687c67ed5",
+      "size": 366174
+    },
+    {
+      "path": "themes/anime.jpg",
+      "sha256": "d399c46875e10ef8417dde617e333c6fe87820bdfe9edf5d5b5b7ebe1ecabf22",
+      "size": 498969
+    },
+    {
+      "path": "themes/enterprise.jpg",
+      "sha256": "4cf4001ebc996adabb3d3f1e6c5cac12530d65a8dc411e6ffbd988e9c4b1ff2c",
+      "size": 204258
+    },
+    {
+      "path": "themes/sketch-paper.jpg",
+      "sha256": "598554bfe71f015e18626030c1b3483528cb5f875febc085787b9068645a272a",
+      "size": 401541
+    },
+    {
+      "path": "themes/sketch.jpg",
+      "sha256": "3c8d59ba9f3b097ae635ea86ed54b44201cc518cbe5ef8b87be801cee4b96312",
+      "size": 635414
+    },
+    {
+      "path": "ui/assets/index-B014mfYl.css",
+      "sha256": "2c7d43d513a9676a5e462695df7410210369654d2894f5a5ab54b16b1222fa9f",
+      "size": 38785
+    },
+    {
+      "path": "ui/assets/index-fcyBA5is.js",
+      "sha256": "2b8f5489785b586bdaca00ad06498f3354a35cb485ae601744b52cc1745a21bf",
+      "size": 283954
     },
     {
       "path": "ui/index.html",
-      "sha256": "048d716bbab25f8fc93af7f076506b3e40efa6dcd9b39b237b24e4190d80300c",
+      "sha256": "2ad271216a6ed8c844772a2fde32bb2f5b6c44837b597accfe87cfd3954f4935",
       "size": 400
     },
     {

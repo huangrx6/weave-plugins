@@ -4,7 +4,7 @@ import { invoke, notifyHost } from '../bridge';
 import { visualPlan, promptSheet, report, type EditorDeck } from '../model';
 import type { SlideEntry } from '../types';
 
-async function upload(deck: EditorDeck, file: File) {
+export async function upload(deck: EditorDeck, file: File) {
   if (file.size > 12 * 1024 * 1024) throw Error('单张图片不能超过 12 MB');
   const dataUrl = await new Promise<string>((res, rej) => {
     const reader = new FileReader();
@@ -163,8 +163,8 @@ export function VisualEditor({
             <b>
               {p.file} · {p.ratio}
             </b>
-            <span className={`qa-badge ${p.disabled ? '' : p.path ? 'is-ok' : 'is-warn'}`}>
-              {p.disabled ? '当前无图' : p.path ? '已导入' : '待导入'}
+            <span className={`qa-badge ${p.disabled || p.optional ? '' : p.path ? 'is-ok' : 'is-warn'}`}>
+              {p.disabled ? '当前无图' : p.path ? '已导入' : p.optional ? '可选' : '待导入'}
             </span>
           </div>
           <small>建议尺寸 {p.pixels}</small>
@@ -261,7 +261,7 @@ export function VisualEditor({
         <div className="visual-chip-list">
           {all.map((p) => {
             const targetIdx = plans.findIndex((ps) => ps.includes(p));
-            const statusClass = p.disabled ? '' : p.path ? 'is-ok' : 'is-warn';
+            const statusClass = p.disabled || p.optional ? '' : p.path ? 'is-ok' : 'is-warn';
             return (
               <button
                 key={p.file}
@@ -270,7 +270,7 @@ export function VisualEditor({
               >
                 <span className={`tool-dot ${statusClass}`} />
                 <span>{p.file}</span>
-                <small>{p.disabled ? '无图' : p.path ? '已导入' : '待补'}</small>
+                <small>{p.disabled ? '无图' : p.path ? '已导入' : p.optional ? '可选' : '待补'}</small>
               </button>
             );
           })}

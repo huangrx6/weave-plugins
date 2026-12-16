@@ -38,6 +38,7 @@ export interface OutlineItem {
 export interface StyleSpec {
   name: string;
   familyId?: string;
+  brand?: {name?: string; footer?: string; logo?: string};
   paletteId?: string;
   size: { layout: string; width: number; height: number };
   grid: {

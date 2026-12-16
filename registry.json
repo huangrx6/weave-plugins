@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-16T08:23:26.890Z",
+  "updatedAt": "2026-12-16T09:28:28.085Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -510,7 +510,7 @@
             },
             {
               "name": "ppt_set_style",
-              "description": "大纲确认后通过 style.familyId 推荐不同构图（business、warm-editorial、dark-tech），等待用户选定。"
+              "description": "大纲确认后用 style.familyId 推荐适合文稿的构图，说明主要页面的排法，等待用户选定。"
             },
             {
               "name": "ppt_confirm_gate",
@@ -558,9 +558,9 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.3.0",
+          "version": "2.5.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "96a32c4b3a3ea57b6781a6dbf206291e967404ca502d51664815e4c5721bc4fd",
+          "sha256": "2d051b258a11652d2cd87a231749ac459b5622fc16baff8092fc3c42d0bbab7f",
           "publishedAt": "2026-12-05T00:00:00.000Z"
         }
       ]

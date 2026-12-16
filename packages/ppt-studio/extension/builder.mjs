@@ -1,3 +1,4 @@
+import { themeAsset } from './theme-assets.mjs';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -378,7 +379,7 @@ export async function buildDeckPptx(deck, deckDir) {
   fs.writeFileSync(path.join(deckDir, 'render.json'), JSON.stringify(plans, null, 2));
   for (const [idx, plan] of plans.entries()) {
     const slide = pptx.addSlide();
-    slide.background = plan.background;
+    slide.background = plan.artwork ? {path:themeAsset(plan.artwork)} : plan.background;
     for (const { type, data, options, kind } of plan.elements) {
       const opt = structuredClone(options);
       switch (type) {

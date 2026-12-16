@@ -45,7 +45,7 @@ export function QaView({
     [working, set] = useState(false);
   const missing = deck.slides.flatMap((s, i) =>
     visualPlan(s, deck.style, i)
-      .filter((p) => !p.disabled && !p.path)
+      .filter((p) => !p.disabled && !p.path && !p.optional)
       .map((p) => ({ i, file: p.file })),
   );
   const busy = snapshot.building || working;

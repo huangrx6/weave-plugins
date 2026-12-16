@@ -212,7 +212,7 @@ test('actual export retains weak-model text and a table with notes and source on
   }
 });
 
-test('all 21 palettes keep readable contrast and dark-tech preserves dark chrome', () => {
+test('all palettes keep readable contrast and dark-tech preserves dark chrome', () => {
   const relLum = (hex) => {
     const n = parseInt(hex, 16);
     const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
@@ -229,7 +229,10 @@ test('all 21 palettes keep readable contrast and dark-tech preserves dark chrome
   for (const fam of STYLE_FAMILIES) {
     for (const p of fam.palettes) {
       const s = buildDefaultStyle('PingFang SC', fam.id, p.id);
-      const sec = compileSlide({ id: 'sec', prototype: 'section', slots: PROTOTYPE_META.section.defaultSlots }, s);
+      const sec = compileSlide(
+        { id: 'sec', prototype: 'section', slots: PROTOTYPE_META.section.defaultSlots },
+        s,
+      );
       for (const el of sec.elements.filter((e) => e.type === 'text')) {
         const min = el.options.fontSize >= 24 ? 3.0 : 4.5;
         assert.ok(
@@ -237,16 +240,182 @@ test('all 21 palettes keep readable contrast and dark-tech preserves dark chrome
           `${fam.id}/${p.id} ${el.options.objectName} low contrast`,
         );
       }
-      const tbl = compileSlide({ id: 'tbl', prototype: 'table', slots: PROTOTYPE_META.table.defaultSlots }, s);
+      const tbl = compileSlide(
+        { id: 'tbl', prototype: 'table', slots: PROTOTYPE_META.table.defaultSlots },
+        s,
+      );
       const th = tbl.elements.find((e) => e.type === 'table').data[0][0].options;
       assert.ok(contrast(th.color, th.fill.color) >= 4.5, `${fam.id}/${p.id} table header low contrast`);
       if (fam.id === 'dark-tech') {
         assert.equal(sec.background.color, s.colors.bg);
-        const ch = compileSlide({ id: 'ch', prototype: 'chart', slots: PROTOTYPE_META.chart.defaultSlots }, s);
+        const ch = compileSlide(
+          { id: 'ch', prototype: 'chart', slots: PROTOTYPE_META.chart.defaultSlots },
+          s,
+        );
         const chartOpt = ch.elements.find((e) => e.type === 'chart').options;
         assert.equal(chartOpt.catAxisLabelColor, s.colors.text);
         assert.equal(chartOpt.legendColor, s.colors.text);
       }
+    }
+  }
+});
+
+test('each family renders all default pages without fake headers, duplicate folios or invalid geometry', () => {
+  const covers = new Set();
+  const metrics = new Set();
+  for (const family of STYLE_FAMILIES) {
+    for (const palette of family.palettes) {
+      const theme = buildDefaultStyle('Hiragino Sans GB', family.id, palette.id);
+      for (const [prototype, meta] of Object.entries(PROTOTYPE_META)) {
+        const page = compileSlide({ prototype, slots: meta.defaultSlots }, theme, 3, 12);
+        const text = page.elements.filter((e) => e.type === 'text');
+        const context = family.id + ' / ' + prototype;
+        assert.ok(text.length > 0, context);
+        assert.ok(text.filter((e) => e.options.objectName === 'footer-page').length <= 1, context);
+        assert.doesNotMatch(
+          text.map((e) => e.data).join(' '),
+          /SWISS SYSTEM|BRIEFING|JOURNAL|EDITION|FOLIO|CHAPTER|PROPOSAL/,
+        );
+        for (const { options: o } of page.elements) {
+          assert.ok(
+            o.x >= 0 &&
+              o.y >= 0 &&
+              o.w > 0 &&
+              o.h > 0 &&
+              o.x + o.w <= page.width + 0.001 &&
+              o.y + o.h <= page.height + 0.001,
+            context + ' / ' + o.objectName,
+          );
+          if (o.fontFace) assert.doesNotMatch(o.fontFace, /,/);
+        }
+        if (prototype === 'cover') covers.add(page.layout);
+        if (prototype === 'stats') metrics.add(page.layout);
+        if (prototype === 'chart')
+          assert.equal(page.elements.find((e) => e.type === 'chart').options.dataLabelFormatCode, 'General');
+      }
+    }
+  }
+  assert.equal(covers.size, STYLE_FAMILIES.length);
+  assert.ok(metrics.size >= 3);
+});
+
+test('style changes retain manual placement and notes, automatic pages follow the new design', (t) => {
+  const { store } = fixture(t);
+  const deck = store.createDeck({ sample: true });
+  const before = store.upsertSlides(deck.id, {
+    mode: 'patch',
+    slides: [{ slideIndex: 3, slots: { variant: 'left' }, notes: '保留备注' }],
+  });
+  const after = store.confirmGate(deck.id, {
+    gate: 'style',
+    style: buildDefaultStyle('Hiragino Sans GB', 'dark-tech'),
+  });
+  assert.deepEqual(after.slides, before.slides);
+  assert.equal(compileSlide(after.slides[2], after.style).frames[0].side, '左');
+  assert.notEqual(
+    compileSlide(before.slides[3], before.style).layout,
+    compileSlide(after.slides[3], after.style).layout,
+  );
+});
+
+test('unillustrated cover is complete, explicit art brief keeps its frame and real photos replace cover motifs', () => {
+  const theme = buildDefaultStyle('Hiragino Sans GB', 'warm-editorial');
+  const page = { prototype: 'cover', slots: { title: '昼野冷萃' } };
+  const plain = compileSlide(page, theme);
+  assert.ok(plain.frames[0].optional);
+  assert.deepEqual(compileSlide(page, theme, 1, 1, true), plain);
+  const brief = { ...page, visuals: [{ subject: '午间冷萃' }] };
+  assert.equal(
+    visualPlan({ ...page, slots: { ...page.slots, visuals: brief.visuals } }, theme)[0].optional,
+    false,
+  );
+  assert.ok(compileSlide(brief, theme, 1, 1, true).elements.some((e) => e.type === 'image'));
+  const photo = compileSlide({ ...page, visuals: [{ image: 'assets/can.png' }] }, theme);
+  assert.equal(photo.elements.filter((e) => e.type === 'image').length, 1);
+  assert.ok(!photo.elements.some((e) => e.options.objectName.startsWith('motif-')));
+});
+
+test('illustrated templates use bundled art and respect manual layouts, user images and illustration styles', (t) => {
+  const { store } = fixture(t);
+  const { id } = store.createDeck({ sample: true });
+  const page = { prototype: 'cover', slots: { title: '门店午高峰\n取餐流程培训' } };
+  const layouts = new Set();
+  for (const [family, pattern] of [
+    ['enterprise', /企业技术/],
+    ['anime', /赛璐璐/],
+    ['sketch', /彩色铅笔/],
+  ]) {
+    const style = buildDefaultStyle('Hiragino Sans GB', family);
+    const cover = compileSlide(page, style);
+    assert.equal(cover.artwork, family);
+    assert.match(store.readAssetDataUrl(id, 'theme:' + family), /^data:image\/jpeg;base64,/);
+    assert.match(cover.frames[0].prompt, pattern);
+    assert.equal(compileSlide({ ...page, layout: { variant: 'plain' } }, style).artwork, undefined);
+    const custom = compileSlide({ ...page, visuals: [{ image: 'assets/photo.jpg' }] }, style);
+    assert.equal(custom.artwork, undefined);
+    assert.ok(custom.elements.some((e) => e.type === 'image' && e.options.path === 'assets/photo.jpg'));
+    const process = compileSlide({ prototype: 'process', slots: PROTOTYPE_META.process.defaultSlots }, style);
+    layouts.add(process.layout);
+    const manual = compileSlide({ ...points, layout: { variant: 'columns' } }, style);
+    assert.equal(manual.layout, 'points-columns');
+  }
+  assert.equal(layouts.size, 3);
+  assert.equal(store.readAssetDataUrl(id, 'theme:../store.mjs'), null);
+});
+
+test('enterprise brand metadata survives style confirmation and coexists with sources and pagination', (t) => {
+  const { store } = fixture(t);
+  const { id } = store.createDeck({ sample: true });
+  const brand = { name: '运营组', footer: '内部资料', logo: 'assets/logo.png' };
+  const deck = store.confirmGate(id, { gate: 'style', style: { familyId: 'enterprise', brand } });
+  assert.deepEqual(deck.style.brand, brand);
+  const cover = compileSlide(
+    { prototype: 'cover', slots: { title: '智能语音服务平台\n基础技术蓝图与开工规范' } },
+    deck.style,
+    1,
+    14,
+  );
+  assert.equal(cover.artwork, 'enterprise');
+  assert.ok(cover.elements.some((e) => e.data === brand.name));
+  for (const variant of ['plain', 'left', 'right']) {
+    const page = compileSlide(
+      { prototype: 'cover', slots: { title: '入职指南', variant, image: 'assets/team.png' } },
+      deck.style,
+      1,
+      14,
+    );
+    assert.equal(page.artwork, undefined);
+    assert.ok(page.elements.some((e) => e.options.path === brand.logo));
+    assert.equal(
+      page.elements.some((e) => e.options.path === 'assets/team.png'),
+      variant !== 'plain',
+    );
+    assert.ok(page.elements.every(({ options: o }) => o.x + o.w <= page.width + 0.001));
+  }
+  const page = compileSlide({ ...points, slots: { ...points.slots, source: '试点记录' } }, deck.style, 3, 14);
+  assert.ok(page.elements.some((e) => e.options.path === brand.logo));
+  assert.ok(page.elements.some((e) => e.data === '3  /  14'));
+  assert.ok(page.elements.some((e) => /内部资料.*试点记录/.test(e.data)));
+  const unsafe = compileSlide(points, { ...deck.style, brand: { logo: 'assets/../../test.jpg' } });
+  assert.ok(!unsafe.elements.some((e) => e.type === 'image'));
+});
+
+test('illustrated slides export their art, editable content and native diagrams without layout errors', async (t) => {
+  const { directory } = fixture(t);
+  for (const family of ['enterprise', 'anime', 'sketch']) {
+    const style = buildDefaultStyle('Hiragino Sans GB', family);
+    const slides = Object.entries(PROTOTYPE_META).map(([prototype, m]) => ({
+      prototype,
+      slots: m.defaultSlots,
+    }));
+    const { qa, buildMeta } = await runBuildAndQa({ slides, style, revision: 1 }, directory, {
+      renderVisual: false,
+    });
+    assert.ok(buildMeta.pptxBytes > 150000, family);
+    if (qa.measure.available) assert.deepEqual(qa.measure.issues, [], family);
+    if (qa.structure.available) {
+      assert.equal(qa.structure.passed, true, family);
+      assert.match(qa.structure.rawText, /午间取餐提速/);
     }
   }
 });

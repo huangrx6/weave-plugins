@@ -81,6 +81,7 @@ function resolveLucideIcon(spec?: string) {
 }
 
 const assetCache = new Map<string, string>();
+const pendingAssets = new Map<string, Promise<{ dataUrl: string | null }>>();
 
 function useDeckImage(deckId: string | undefined, assetRef: string | undefined) {
   const [src, setSrc] = useState<string | null>(null);
@@ -97,17 +98,26 @@ function useDeckImage(deckId: string | undefined, assetRef: string | undefined) 
       setSrc(null);
       return;
     }
-    const key = `${deckId}::${assetRef}`;
+    const key = assetRef.startsWith('theme:') ? assetRef : `${deckId}::${assetRef}`;
     if (assetCache.has(key)) {
       setSrc(assetCache.get(key)!);
       return;
     }
     let alive = true;
-    invoke<{ dataUrl: string | null }>('getAssetDataUrl', { deckId, assetPath: assetRef })
+    let request = pendingAssets.get(key);
+    if (!request) {
+      request = invoke<{ dataUrl: string | null }>('getAssetDataUrl', {
+        deckId,
+        assetPath: assetRef,
+      }).finally(() => pendingAssets.delete(key));
+      pendingAssets.set(key, request);
+    }
+    request
       .then((res) => {
         if (!alive) return;
         if (res?.dataUrl) {
-          if (assetCache.size >= 24) assetCache.delete(assetCache.keys().next().value!);
+          if (!assetCache.has(key) && assetCache.size >= 24)
+            assetCache.delete(assetCache.keys().next().value!);
           assetCache.set(key, res.dataUrl);
           setSrc(res.dataUrl);
         } else {
@@ -130,7 +140,9 @@ function SvgChart({
   width,
   height,
   fontBody,
+  palette,
 }: {
+  palette: string[];
   slots: Record<string, any>;
   colors: {
     primary: string;
@@ -149,7 +161,6 @@ function SvgChart({
   const categories: string[] = Array.isArray(slots.categories) ? slots.categories : [];
   const series: Array<{ name: string; values: number[] }> = Array.isArray(slots.series) ? slots.series : [];
   const stacked = Boolean(slots.stacked);
-  const palette = [colors.primary, colors.secondary, colors.accent, colors.muted];
 
   if (categories.length === 0 || series.length === 0) {
     return (
@@ -515,9 +526,14 @@ export function SlideCanvas({
             width: BASE_W,
             height: BASE_H,
             transform: 'scale(' + scale + ')',
-            background: plan.background.gradient || '#' + plan.background.color,
+            background: '#' + plan.background.color,
           }}
         >
+          {plan.artwork && (
+            <div style={{ position: 'absolute', inset: 0 }}>
+              <Photo key={plan.artwork} path={'theme:' + plan.artwork} deckId={deckId} />
+            </div>
+          )}
           {plan.elements.map((element: any, k: number) => (
             <Element key={k} element={element} deckId={deckId} slide={slide} style={style} />
           ))}
@@ -569,7 +585,8 @@ function Element({
         style={{
           ...b,
           background: '#' + o.fill.color,
-          border: o.line.width + 'px solid #' + o.line.color,
+          transform: o.rotate ? 'rotate(' + o.rotate + 'deg)' : undefined,
+          border: ptPx(o.line.width) + 'px solid #' + o.line.color,
           borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
         }}
       />
@@ -614,6 +631,7 @@ function Element({
       <div style={b}>
         <SvgChart
           slots={slide.slots}
+          palette={o.chartColors.map((hex: string) => '#' + hex)}
           colors={colors}
           width={b.width}
           height={b.height}
@@ -655,8 +673,13 @@ function Element({
       style={{
         ...b,
         fontSize: ptPx(o.fontSize || 15),
-        fontFamily: o.fontFace,
-        fontWeight: o.fontWeight ?? (o.bold ? 700 : 400),
+        fontFamily:
+          o.fontFace === '宋体-简'
+            ? '"Songti SC", "宋体-简", serif'
+            : o.fontFace === '楷体-简'
+              ? '"Kaiti SC", "楷体-简", KaiTi, serif'
+              : o.fontFace,
+        fontWeight: o.bold ? 700 : 400,
         color: '#' + o.color,
         textAlign: o.align,
         letterSpacing: o.letterSpacing || ptPx(o.charSpacing || 0),
@@ -675,7 +698,13 @@ function Element({
               {r.text}
             </div>
           ))
-        : data}
+        : o.paraSpaceAfter && typeof data === 'string'
+          ? data.split('\n').map((line, i) => (
+              <div key={i} style={{ marginBottom: ptPx(o.paraSpaceAfter) }}>
+                {line}
+              </div>
+            ))
+          : data}
     </div>
   );
 }

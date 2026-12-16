@@ -80,7 +80,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   const slideVisualInfo = pages.map((s, i) => {
     const plan = visualPlan(s, deck.style, i);
     const activeSlots = plan.filter((p) => !p.disabled);
-    const missing = activeSlots.filter((p) => !p.path).length;
+    const missing = activeSlots.filter((p) => !p.path && !p.optional).length;
     const filled = activeSlots.filter((p) => Boolean(p.path)).length;
     return { supported: plan.length > 0, missing, filled };
   });

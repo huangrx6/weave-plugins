@@ -1,5 +1,8 @@
 // Only plain data here. This module runs in both the sandbox view and the extension.
 export const DIRECTIONS = {
+  enterprise: 'enterprise',
+  anime: 'anime',
+  sketch: 'sketch',
   business: 'report',
   minimal: 'editorial',
   'warm-editorial': 'editorial',
@@ -9,6 +12,28 @@ export const DIRECTIONS = {
   'bold-contrast': 'stage',
 };
 export const DESIGNS = {
+  enterprise: {
+    name: '企业蓝图',
+    summary: '品牌页眉 · 流程编号 · 指标对照',
+    photo: '浅灰白背景，企业技术手册风格，左上大面积柔光，真实材质与自然悬浮阴影，玻璃反光克制',
+    en: 'Clean technical illustration, near-white background, soft upper-left light, realistic surfaces and contact shadows, controlled glass reflections.',
+  },
+  anime: {
+    name: '晴空动漫',
+    summary: '晴空场景 · 连续分镜',
+    camera: '略低视角，中景，人物和动作轮廓清楚',
+    cameraEn: 'Medium shot from slightly below, clear silhouettes and actions.',
+    photo: '日系二维动画原画，靛蓝线稿，赛璐璐分层阴影，夏日天空漫射光，右后方暖色轮廓光，延续角色服饰和发型',
+    en: '2D anime key art, indigo contours, cel shadows, diffuse summer skylight, warm rim light at rear right. Keep wardrobe and hair consistent.',
+  },
+  sketch: {
+    name: '手绘笔记',
+    summary: '彩铅速写 · 重点圈注',
+    camera: '平视或微俯视，留出纸张边缘，轮廓完整',
+    cameraEn: 'Slight overhead view, clear outlines, blank paper edges.',
+    photo: '暖白纸上手绘，深色针管笔轮廓，彩色铅笔排线，保留纸纹和笔触，左上柔光，少量蓝色阴影',
+    en: 'Ink contours and colored pencil hatching on warm ivory stock, visible grain, soft upper-left light, sparse blue pencil shadows.',
+  },
   report: {
     name: '经营分析',
     summary: '结论标题 · 横向对照 · 数据来源',
@@ -121,7 +146,7 @@ export function visualPlan(slide, style, index = 0) {
         '侧文字区的边缘保持干净。' +
         (frameW > h ? '横向展开环境层次。' : '竖向突出主体，顶部和底部完整。'),
       '镜头与光影：' +
-        (v.camera || '等效 50 mm，平视，焦点落在主体，背景轻微虚化') +
+        (v.camera || DESIGNS[theme].camera || '等效 50 mm，平视，焦点落在主体，背景轻微虚化') +
         '。' +
         DESIGNS[theme].photo +
         '。' +
@@ -146,7 +171,10 @@ export function visualPlan(slide, style, index = 0) {
         '% across and 50% down, filling 65% of frame. Keep a 10% safe margin and the ' +
         (left ? 'right' : 'left') +
         ' edge clean.',
-      (v.cameraEn || v.camera || '50 mm lens at eye level, sharp subject, soft background.') +
+      (v.cameraEn ||
+        v.camera ||
+        DESIGNS[theme].cameraEn ||
+        '50 mm lens at eye level, sharp subject, soft background.') +
         ' ' +
         DESIGNS[theme].en +
         ' ' +
@@ -155,7 +183,21 @@ export function visualPlan(slide, style, index = 0) {
         colors +
         '. Match materials and setting throughout the series. No text, branding, watermark, borders, fabricated data or slide layout.',
     ].join('\n');
-    return { id, box, side, ratio, pixels, file, prompt, english, path, disabled: mode === 'plain', focus };
+    const optional = mode === 'auto' && !path && !s.visuals?.length && !s.imagePrompt && !s.visualSubject;
+    return {
+      id,
+      box,
+      side,
+      ratio,
+      pixels,
+      file,
+      prompt,
+      english,
+      path,
+      disabled: mode === 'plain',
+      optional,
+      focus,
+    };
   });
 }
 export function promptSheet(slides, style, english = false) {
