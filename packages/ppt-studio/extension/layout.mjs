@@ -113,115 +113,98 @@ function createHelpers(pptx, style, grid) {
   }
 
   const family = style.familyId || '';
+  const isSwissFamily = family === 'minimal' || family === 'bold-contrast';
+  const titleFontWeight = isSwissFamily ? 300 : 600;
+  const titleBold = !isSwissFamily;
 
-  function addHeader(slide, titleText) {
+  function addHeader(slide, titleText, meta = {}) {
     const full = grid.span(1, grid.cols);
-    const titleBox = { x: full.x, y: grid.header.y, w: full.w, h: grid.header.h };
-    if (family === 'business') {
-      // Executive left vertical accent bar + crisp bottom divider rule
-      slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-motif-badge',
+    // Editorial / Swiss running top chrome (10pt tracked micro-label + hairline)
+    const chromeLabel = isSwissFamily
+      ? `SWISS SYSTEM · ${String(meta.pageNum || 1).padStart(2, '0')}`
+      : family === 'dark-tech'
+        ? `EDITION · ${String(meta.pageNum || 1).padStart(2, '0')}`
+        : family === 'warm-editorial'
+          ? `JOURNAL · ${String(meta.pageNum || 1).padStart(2, '0')}`
+          : family === 'oriental-minimal'
+            ? `FOLIO · ${String(meta.pageNum || 1).padStart(2, '0')}`
+            : family === 'fresh-nature'
+              ? `CHAPTER · ${String(meta.pageNum || 1).padStart(2, '0')}`
+              : `BRIEFING · ${String(meta.pageNum || 1).padStart(2, '0')}`;
+    if (meta.pageNum) {
+      slide.addText(chromeLabel, {
+        objectName: 'header-chrome-badge',
+        isTextBox: true,
         x: full.x,
-        y: grid.header.y + 0.16,
-        w: 0.08,
-        h: 0.64,
-        rectRadius: 0.03,
-        fill: { color: C.accent },
-        line: { color: C.accent, width: 0 },
+        y: 0.5,
+        w: 5.5,
+        h: 0.24,
+        fontFace: F.body,
+        fontSize: 10,
+        bold: isSwissFamily,
+        fontWeight: isSwissFamily ? 600 : 400,
+        letterSpacing: '0.12em',
+        color: C.muted,
+        align: 'left',
+        valign: 'middle',
+        margin: 0,
       });
+      slide.addText(`${String(meta.pageNum).padStart(2, '0')} / ${String(meta.totalPages || 1).padStart(2, '0')}`, {
+        objectName: 'header-page-badge',
+        isTextBox: true,
+        x: full.x + full.w - 2.2,
+        y: 0.5,
+        w: 2.2,
+        h: 0.24,
+        fontFace: F.body,
+        fontSize: 10,
+        fontWeight: 500,
+        letterSpacing: '0.08em',
+        color: C.muted,
+        align: 'right',
+        valign: 'middle',
+        margin: 0,
+      });
+    }
+    const titleBox = { x: full.x, y: meta.pageNum ? 0.8 : grid.header.y, w: full.w, h: meta.pageNum ? 0.72 : grid.header.h };
+    if (family === 'minimal' || family === 'bold-contrast') {
+      // Swiss International: crisp 1px full-width top/bottom rules, ExtraLight title
       slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-rule-badge',
+        objectName: 'header-top-badge',
         x: full.x,
-        y: 1.52,
+        y: 0.78,
         w: full.w,
-        h: 0.025,
+        h: 0.015,
         rectRadius: 0,
         fill: { color: C.border },
         line: { color: C.border, width: 0 },
       });
-      titleBox.x = full.x + 0.24;
-      titleBox.w = full.w - 0.24;
-    } else if (family === 'minimal') {
-      // Swiss Grid full-width hairline beneath title
-      slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-rule-badge',
-        x: full.x,
-        y: 1.52,
-        w: full.w,
-        h: 0.03,
-        rectRadius: 0,
-        fill: { color: C.primary },
-        line: { color: C.primary, width: 0 },
-      });
-    } else if (family === 'dark-tech') {
-      // Obsidian Keynote short luminous top bar
-      slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-motif-badge',
-        x: R.titleAlign === 'center' ? full.x + (full.w - 0.72) / 2 : full.x,
-        y: 0.52,
-        w: 0.72,
-        h: 0.06,
-        rectRadius: 0.03,
-        fill: { color: C.accent },
-        line: { color: C.accent, width: 0 },
-      });
-      titleBox.y = 0.66;
-      titleBox.h = 0.84;
-    } else if (family === 'warm-editorial') {
-      // Editorial top masthead hairline
-      slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-rule-badge',
-        x: full.x,
-        y: 0.52,
-        w: full.w,
-        h: 0.025,
-        rectRadius: 0,
-        fill: { color: C.border },
-        line: { color: C.border, width: 0 },
-      });
-      titleBox.y = 0.64;
-      titleBox.h = 0.86;
-    } else if (family === 'bold-contrast') {
-      // Neo-Brutalist thick accent underline block
-      slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-rule-badge',
-        x: full.x,
-        y: 1.48,
-        w: 1.65,
-        h: 0.08,
-        rectRadius: 0,
-        fill: { color: C.accent },
-        line: { color: C.accent, width: 0 },
-      });
-      titleBox.h = 0.88;
     } else if (family === 'oriental-minimal') {
-      // Zen vermilion square seal accent on left
+      // Gallery Sand: subtle small square seal beside title
       slide.addShape(pptx.ShapeType.roundRect, {
         objectName: 'header-seal-badge',
         x: full.x,
-        y: grid.header.y + 0.36,
-        w: 0.22,
-        h: 0.22,
+        y: titleBox.y + 0.27,
+        w: 0.16,
+        h: 0.16,
         rectRadius: 0.02,
         fill: { color: C.accent },
         line: { color: C.accent, width: 0 },
       });
-      titleBox.x = full.x + 0.38;
-      titleBox.w = full.w - 0.38;
-    } else if (family === 'fresh-nature') {
-      // Soft rounded accent capsule above title
+      titleBox.x = full.x + 0.3;
+      titleBox.w = full.w - 0.3;
+    } else {
+      // Editorial Magazine (Ink Classic / Indigo Porcelain / Kraft Paper / Forest Ink): whisper-thin hairline
       slide.addShape(pptx.ShapeType.roundRect, {
-        objectName: 'header-pill-badge',
+        objectName: 'header-rule-badge',
         x: full.x,
-        y: 0.52,
-        w: 0.58,
-        h: 0.09,
-        rectRadius: 0.045,
-        fill: { color: C.accent },
-        line: { color: C.accent, width: 0 },
+        y: 1.54,
+        w: full.w,
+        h: 0.015,
+        rectRadius: 0,
+        fill: { color: C.border },
+        line: { color: C.border, width: 0 },
       });
-      titleBox.y = 0.68;
-      titleBox.h = 0.82;
     }
     slide.addText(titleText || '', {
       objectName: 'slide-title',
@@ -232,7 +215,10 @@ function createHelpers(pptx, style, grid) {
       h: titleBox.h,
       fontFace: F.title,
       fontSize: R.titleSize,
-      bold: true,
+      bold: titleBold,
+      fontWeight: titleFontWeight,
+      letterSpacing: isSwissFamily ? '-0.03em' : '-0.02em',
+      lineHeight: 1.12,
       color: C.primary,
       align: R.titleAlign,
       valign: 'middle',
@@ -444,7 +430,7 @@ const PROTOTYPES = {
 
   statement(h, grid, slots, meta) {
     const slide = h.newSlide(h.C.bg);
-    if (slots.title) h.addHeader(slide, slots.title);
+    if (slots.title) h.addHeader(slide, slots.title, meta);
     const box = grid.span(1, 12);
     const card = { x: box.x, y: grid.body.y + 0.2, w: box.w, h: grid.body.h - 0.5 };
     if (meta.theme === 'report')
@@ -606,7 +592,7 @@ const PROTOTYPES = {
 
   chart(h, grid, slots, meta) {
     const slide = h.newSlide(h.C.bg);
-    h.addHeader(slide, slots.title);
+    h.addHeader(slide, slots.title, meta);
     const hasNotes = Array.isArray(slots.takeaways) && slots.takeaways.length > 0;
     const chartCol = hasNotes ? grid.span(1, 8) : grid.span(1, 12);
     const typeMap = {
@@ -690,7 +676,7 @@ const PROTOTYPES = {
 
   compare(h, grid, slots, meta) {
     const slide = h.newSlide(h.C.bg);
-    h.addHeader(slide, slots.title);
+    h.addHeader(slide, slots.title, meta);
     const family = meta.familyId || '';
     const colsData = Array.isArray(slots.columns) ? slots.columns : [];
     const cols = grid.equalColumns(Math.max(2, colsData.length), 0.38);
@@ -776,7 +762,7 @@ const PROTOTYPES = {
 
   process(h, grid, slots, meta) {
     const slide = h.newSlide(h.C.bg);
-    h.addHeader(slide, slots.title);
+    h.addHeader(slide, slots.title, meta);
     const family = meta.familyId || '';
     const steps = Array.isArray(slots.steps) ? slots.steps : [];
     const n = Math.max(1, steps.length);
@@ -1130,7 +1116,7 @@ const PROTOTYPES = {
 
   table(h, grid, slots, meta) {
     const slide = h.newSlide(h.C.bg);
-    h.addHeader(slide, slots.title);
+    h.addHeader(slide, slots.title, meta);
     const headers = Array.isArray(slots.headers) ? slots.headers : [];
     const rows = Array.isArray(slots.rows) ? slots.rows : [];
     const full = grid.span(1, grid.cols);
@@ -1348,113 +1334,222 @@ function picturePage(h, grid, s, meta) {
   const cover = meta.proto === 'cover',
     stage = theme === 'stage',
     editorial = theme === 'editorial';
+  const isSwiss = family === 'minimal' || family === 'bold-contrast';
   const pics = frames.filter((f) => (f.path || meta.previewFrames) && !f.disabled);
-  const bg = editorial ? h.C.surface : h.C.bg;
-  const slide = h.newSlide(bg),
-    ink = h.C.text,
-    accent = h.C.primary;
+  const slide = h.newSlide(h.C.bg);
+  const ink = h.C.text;
+  const accent = h.C.primary;
 
-  // Distinct architectural cover compositions when no photo is imported
-  if (cover && !pics.length) {
-    const addBar = (box, color, name, radius = 0) =>
-      h.addCard(slide, box, { fill: color, lineColor: color, lineWidth: 0, radius, name });
-    const put = (name, value, box, size, bold = false, color = ink, align = 'left') => {
+  const addRule = (box, color, name, radius = 0) =>
+    h.addCard(slide, box, { fill: color, lineColor: color, lineWidth: 0, radius, name });
+
+  // ── 1. MUSEUM-GRADE COVERS (both with & without photo, inspired by guizang-ppt-skill) ──
+  if (cover) {
+    const left = pics[0]?.side === '左';
+    const hasPic = pics.length > 0;
+    const tx = hasPic
+      ? left
+        ? pics[0].box.x + pics[0].box.w + 0.56
+        : 0.72
+      : 0.82;
+    const tw = hasPic
+      ? left
+        ? grid.width - 0.72 - tx
+        : pics[0].box.x - 0.56 - tx
+      : 10.8;
+
+    const put = (name, value, box, size, color, opts = {}) => {
       if (!value) return;
       slide.addText(String(value), {
         objectName: name,
         isTextBox: true,
         ...box,
         margin: 0,
-        fontFace: bold ? h.F.title : h.F.body,
+        fontFace: opts.serif || opts.title ? h.F.title : h.F.body,
         fontSize: size,
-        bold,
-        align,
-        valign: 'middle',
+        bold: opts.bold ?? false,
+        fontWeight: opts.fontWeight ?? (opts.bold ? 600 : 400),
+        letterSpacing: opts.letterSpacing,
+        lineHeight: opts.lineHeight || 1.18,
+        align: opts.align || 'left',
+        valign: opts.valign || 'middle',
         color,
       });
     };
 
-    if (family === 'business') {
-      // Executive Pro: deep primary left architectural panel + crisp right typography
-      addBar({ x: 0.55, y: 0.55, w: 3.9, h: 6.4 }, h.C.primary, 'cover-motif-panel', 0.1);
-      addBar({ x: 0.9, y: 1.25, w: 0.65, h: 0.08 }, h.C.accent, 'cover-motif-rule', 0.04);
-      put('cover-eyebrow', s.eyebrow, { x: 0.9, y: 1.65, w: 3.2, h: 0.72 }, 15, true, h.C.onPrimary);
-      put('cover-meta', s.meta, { x: 0.9, y: 5.65, w: 3.2, h: 0.9 }, 14, false, h.C.onPrimaryMuted);
-      put('cover-title', s.title, { x: 5.05, y: 1.65, w: 7.55, h: 2.2 }, Math.max(h.R.coverTitleSize, 46), true, h.C.primary);
-      addBar({ x: 5.05, y: 4.18, w: 1.4, h: 0.06 }, h.C.accent, 'cover-motif-div', 0.03);
-      put('cover-subtitle', s.subtitle, { x: 5.05, y: 4.58, w: 7.4, h: 1.2 }, 19, false, ink);
-      return slide;
-    }
-
-    if (family === 'bold-contrast') {
-      // Bold Signal: vivid split accent block on left + massive high-contrast right title
-      const onAccent = onColor(h.C.accent);
-      addBar({ x: 0.55, y: 0.55, w: 4.15, h: 6.4 }, h.C.accent, 'cover-motif-signal', 0.06);
-      put('cover-eyebrow', s.eyebrow || '01', { x: 0.9, y: 1.15, w: 3.45, h: 0.75 }, 16, true, onAccent);
-      addBar({ x: 0.9, y: 2.22, w: 1.1, h: 0.07 }, onAccent, 'cover-motif-bar');
-      put('cover-meta', s.meta, { x: 0.9, y: 5.65, w: 3.45, h: 0.9 }, 14, false, onAccent);
-      put('cover-title', s.title, { x: 5.3, y: 1.7, w: 7.35, h: 2.35 }, Math.max(h.R.coverTitleSize, 52), true, h.C.primary);
-      put('cover-subtitle', s.subtitle, { x: 5.3, y: 4.45, w: 7.2, h: 1.2 }, 20, false, ink);
-      return slide;
-    }
-
-    if (family === 'minimal') {
-      // Swiss Modern: top/bottom structural hairlines + right solid accent pillar
-      addBar({ x: 0.72, y: 0.72, w: 10.8, h: 0.03 }, h.C.border, 'cover-motif-top');
-      addBar({ x: 0.72, y: 6.72, w: 10.8, h: 0.03 }, h.C.border, 'cover-motif-bot');
-      addBar({ x: 11.95, y: 0.72, w: 0.66, h: 6.03 }, h.C.accent, 'cover-motif-pillar');
-      put('cover-eyebrow', s.eyebrow, { x: 0.72, y: 1.1, w: 10.6, h: 0.5 }, 14, true, h.C.accent);
-      put('cover-title', s.title, { x: 0.72, y: 1.98, w: 10.6, h: 2.2 }, Math.max(h.R.coverTitleSize, 52), true, h.C.primary);
-      put('cover-subtitle', s.subtitle, { x: 0.72, y: 4.52, w: 10.2, h: 1.0 }, 19, false, ink);
-      put('cover-meta', s.meta, { x: 0.72, y: 5.88, w: 10.2, h: 0.48 }, 14, false, h.C.muted);
-      return slide;
-    }
-
-    if (family === 'oriental-minimal') {
-      // Zen Minimal: generous xuan-paper whitespace + vermilion seal stamp motif on top-right
-      addBar({ x: 11.85, y: 0.82, w: 0.54, h: 0.54 }, h.C.accent, 'cover-motif-seal', 0.04);
-      addBar({ x: 0.88, y: 4.35, w: 1.15, h: 0.035 }, h.C.accent, 'cover-motif-zen');
-      put('cover-eyebrow', s.eyebrow, { x: 0.88, y: 1.0, w: 9.8, h: 0.5 }, 14, true, h.C.muted);
-      put('cover-title', s.title, { x: 0.88, y: 1.9, w: 10.4, h: 2.1 }, Math.max(h.R.coverTitleSize, 50), true, h.C.primary);
-      put('cover-subtitle', s.subtitle, { x: 0.88, y: 4.72, w: 9.6, h: 1.0 }, 18, false, ink);
-      put('cover-meta', s.meta, { x: 0.88, y: 6.1, w: 9.6, h: 0.48 }, 14, false, h.C.muted);
-      return slide;
-    }
-
-    if (family === 'warm-editorial' || family === 'fresh-nature') {
-      // Editorial Magazine / Organic: masthead rule + asymmetric right geometric architectural block
-      addBar({ x: 0.75, y: 0.78, w: 11.83, h: 0.03 }, h.C.border, 'cover-motif-head');
-      h.addCard(
-        slide,
-        { x: 9.05, y: 1.25, w: 3.53, h: 5.5 },
-        { fill: h.C.bg, lineColor: h.C.border, lineWidth: 1, radius: family === 'fresh-nature' ? 0.2 : 0.04, name: 'cover-motif-frame' },
+    const emitCoverChrome = (fgMuted, ruleColor, label) => {
+      put('cover-chrome-l-badge', label, { x: 0.72, y: 0.52, w: 5.2, h: 0.24 }, 10, fgMuted, {
+        fontWeight: isSwiss ? 600 : 400,
+        letterSpacing: '0.12em',
+      });
+      put(
+        'cover-chrome-r-badge',
+        `01 / ${String(meta.totalPages || 1).padStart(2, '0')}`,
+        { x: 10.4, y: 0.52, w: 2.2, h: 0.24 },
+        10,
+        fgMuted,
+        { align: 'right', letterSpacing: '0.1em' },
       );
-      addBar({ x: 9.45, y: 1.7, w: 2.73, h: 2.35 }, h.C.primary, 'cover-motif-block1', family === 'fresh-nature' ? 0.14 : 0.02);
-      addBar({ x: 9.45, y: 4.42, w: 1.65, h: 1.85 }, h.C.accent, 'cover-motif-block2', family === 'fresh-nature' ? 0.14 : 0.02);
-      put('cover-eyebrow', s.eyebrow, { x: 0.75, y: 1.18, w: 7.8, h: 0.5 }, 14, true, h.C.accent);
-      put('cover-title', s.title, { x: 0.75, y: 2.1, w: 7.8, h: 2.2 }, Math.max(h.R.coverTitleSize, 48), true, h.C.primary);
-      put('cover-subtitle', s.subtitle, { x: 0.75, y: 4.65, w: 7.6, h: 1.05 }, 19, false, ink);
-      put('cover-meta', s.meta, { x: 0.75, y: 6.1, w: 7.6, h: 0.48 }, 14, false, h.C.muted);
+      if (ruleColor) {
+        addRule({ x: 0.72, y: 0.84, w: 11.89, h: 0.015 }, ruleColor, 'cover-top-badge');
+        addRule({ x: 0.72, y: 6.66, w: 11.89, h: 0.015 }, ruleColor, 'cover-bot-badge');
+      }
+    };
+
+    const renderGalleryPhotos = (rounded = 0.14, shadow = true) => {
+      for (const f of pics) {
+        slide.addImage({
+          objectName: 'photo-' + f.id,
+          path: f.path,
+          frameLabel: f.ratio,
+          borderRadius: rounded,
+          shadow,
+          ...f.box,
+        });
+      }
+    };
+
+    // 1A. 墨水经典 (business) & 森林墨 (fresh-nature): Deep Ink/Forest Editorial Hero Cover
+    if (family === 'business' || family === 'fresh-nature') {
+      const darkBg = h.C.primary;
+      const fg = h.C.onPrimary;
+      const fgMuted = h.C.onPrimaryMuted;
+      const glow = family === 'fresh-nature' ? 'rgba(134, 196, 161, 0.14)' : 'rgba(212, 180, 131, 0.13)';
+      slide.background = {
+        color: darkBg,
+        gradient: `radial-gradient(ellipse 68% 65% at 78% 32%, ${glow}, transparent 72%), #${darkBg}`,
+      };
+      emitCoverChrome(fgMuted, blendHex(darkBg, fg, 0.16), s.eyebrow || (family === 'fresh-nature' ? 'FOREST INK · EDITION' : 'INK CLASSIC · EDITION'));
+      put('cover-title', s.title, { x: tx, y: 1.85, w: tw, h: 2.3 }, Math.max(h.R.coverTitleSize, hasPic ? 46 : 56), fg, {
+        title: true,
+        bold: true,
+        fontWeight: 600,
+        letterSpacing: '-0.02em',
+        lineHeight: 1.12,
+      });
+      put('cover-subtitle', s.subtitle, { x: tx, y: 4.5, w: tw, h: 1.05 }, 18, fgMuted, { lineHeight: 1.45 });
+      put('cover-meta', s.meta, { x: tx, y: 6.08, w: tw, h: 0.44 }, 14, fgMuted, { letterSpacing: '0.03em' });
+      renderGalleryPhotos(0.14, true);
       return slide;
     }
 
-    if (stage) {
-      // Dark Keynote: monumental centered stage + luminous accent bar
-      addBar({ x: 6.16, y: 1.38, w: 1.0, h: 0.07 }, h.C.accent, 'cover-motif-glow', 0.035);
-      addBar({ x: 0.65, y: 0.65, w: 0.45, h: 0.03 }, h.C.border, 'cover-motif-tl');
-      addBar({ x: 12.23, y: 6.82, w: 0.45, h: 0.03 }, h.C.border, 'cover-motif-br');
-      put('cover-eyebrow', s.eyebrow, { x: 1.4, y: 1.78, w: 10.53, h: 0.5 }, 15, true, h.C.accent, 'center');
-      put('cover-title', s.title, { x: 1.1, y: 2.6, w: 11.13, h: 1.85 }, Math.max(h.R.coverTitleSize, 58), true, h.C.primary, 'center');
-      put('cover-subtitle', s.subtitle, { x: 1.8, y: 4.8, w: 9.73, h: 0.95 }, 20, false, ink, 'center');
-      put('cover-meta', s.meta, { x: 2.0, y: 6.15, w: 9.33, h: 0.48 }, 14, false, h.C.muted, 'center');
+    // 1B. 靛蓝瓷 (dark-tech): Deep Porcelain Indigo + Subtle Translucent Bottom Quote Card
+    if (family === 'dark-tech') {
+      slide.background = {
+        color: h.C.bg,
+        gradient: `radial-gradient(ellipse 70% 60% at 80% 28%, rgba(107, 163, 229, 0.18), transparent 70%), #${h.C.bg}`,
+      };
+      emitCoverChrome(h.C.muted, h.C.border, s.eyebrow || 'INDIGO PORCELAIN · ISSUE');
+      put('cover-title', s.title, { x: tx, y: 1.75, w: tw, h: 2.25 }, Math.max(h.R.coverTitleSize, hasPic ? 46 : 56), h.C.primary, {
+        title: true,
+        bold: true,
+        fontWeight: 600,
+        letterSpacing: '-0.02em',
+        lineHeight: 1.12,
+      });
+      put('cover-subtitle', s.subtitle, { x: tx, y: 4.3, w: tw, h: 0.95 }, 18, h.C.secondary, { lineHeight: 1.45 });
+      if (s.meta) {
+        h.addCard(
+          slide,
+          { x: tx, y: 5.58, w: Math.min(tw, 6.2), h: 0.82 },
+          { fill: h.C.surface, lineColor: h.C.border, lineWidth: 1, radius: 0.08, name: 'cover-meta-card' },
+        );
+        put('cover-meta', s.meta, { x: tx + 0.24, y: 5.66, w: Math.min(tw, 6.2) - 0.48, h: 0.66 }, 14, h.C.muted);
+      }
+      renderGalleryPhotos(0.12, true);
       return slide;
     }
+
+    // 1C. 瑞士安全橙 / 克莱因蓝 (bold-contrast): Iconic Full-Bleed Anchor Color Flood Cover (guizang Style B!)
+    if (family === 'bold-contrast') {
+      const anchorBg = h.C.accent;
+      const fg = onColor(anchorBg);
+      const fgSub = fg === 'FFFFFF' ? blendHex(anchorBg, 'FFFFFF', 0.78) : blendHex(anchorBg, '0A0A0A', 0.72);
+      const ruleCol = blendHex(anchorBg, fg, 0.25);
+      slide.background = { color: anchorBg };
+      emitCoverChrome(fgSub, ruleCol, s.eyebrow || 'SWISS INTERNATIONAL · EDITION');
+      put('cover-title', s.title, { x: tx, y: 1.78, w: tw, h: 2.45 }, Math.max(h.R.coverTitleSize, hasPic ? 48 : 60), fg, {
+        title: true,
+        bold: false,
+        fontWeight: 300,
+        letterSpacing: '-0.035em',
+        lineHeight: 1.06,
+      });
+      put('cover-subtitle', s.subtitle, { x: tx, y: 4.55, w: tw, h: 1.0 }, 19, fgSub, { fontWeight: 400, lineHeight: 1.45 });
+      put('cover-meta', s.meta, { x: tx, y: 6.08, w: tw, h: 0.44 }, 14, fgSub, { fontWeight: 500 });
+      renderGalleryPhotos(0, true);
+      return slide;
+    }
+
+    // 1D. 瑞士克莱因 (minimal): Stark Warm-White Swiss Gallery + ExtraLight 300 Display + Single Anchor Line
+    if (family === 'minimal') {
+      slide.background = { color: h.C.bg };
+      emitCoverChrome(h.C.muted, h.C.border, s.eyebrow || 'SWISS GRID · 01');
+      if (hasPic && !left) {
+        addRule({ x: pics[0].box.x - 0.3, y: 1.15, w: 0.025, h: 5.15 }, h.C.accent, 'cover-swiss-div-badge');
+      } else if (!hasPic) {
+        addRule({ x: 11.75, y: 1.15, w: 0.86, h: 5.15 }, h.C.accent, 'cover-swiss-pillar-badge');
+      }
+      put('cover-title', s.title, { x: tx, y: 1.8, w: tw, h: 2.35 }, Math.max(h.R.coverTitleSize, hasPic ? 48 : 58), h.C.primary, {
+        title: true,
+        bold: false,
+        fontWeight: 300,
+        letterSpacing: '-0.035em',
+        lineHeight: 1.06,
+      });
+      put('cover-subtitle', s.subtitle, { x: tx, y: 4.5, w: tw, h: 1.0 }, 18, h.C.muted, { fontWeight: 400 });
+      put('cover-meta', s.meta, { x: tx, y: 6.08, w: tw, h: 0.44 }, 14, h.C.accent, { fontWeight: 600 });
+      renderGalleryPhotos(0, false);
+      return slide;
+    }
+
+    // 1E. 牛皮纸 (warm-editorial): Tactile Kraft Parchment + Left Photo + Right Serif Magazine Column
+    if (family === 'warm-editorial') {
+      slide.background = {
+        color: h.C.bg,
+        gradient: `radial-gradient(ellipse 80% 70% at 25% 20%, rgba(255, 250, 240, 0.45), transparent 68%), #${h.C.bg}`,
+      };
+      emitCoverChrome(h.C.muted, h.C.border, s.eyebrow || 'KRAFT JOURNAL · VOL.01');
+      if (!hasPic) {
+        addRule({ x: 0.72, y: 4.42, w: 1.2, h: 0.03 }, h.C.accent, 'cover-kraft-rule-badge');
+      }
+      put('cover-title', s.title, { x: tx, y: 1.78, w: tw, h: 2.3 }, Math.max(h.R.coverTitleSize, hasPic ? 46 : 56), h.C.primary, {
+        title: true,
+        bold: true,
+        fontWeight: 600,
+        letterSpacing: '-0.02em',
+        lineHeight: 1.14,
+      });
+      put('cover-subtitle', s.subtitle, { x: tx, y: 4.6, w: tw, h: 1.0 }, 18, h.C.secondary, { lineHeight: 1.48 });
+      put('cover-meta', s.meta, { x: tx, y: 6.08, w: tw, h: 0.44 }, 14, h.C.muted);
+      renderGalleryPhotos(0.06, true);
+      return slide;
+    }
+
+    // 1F. 沙丘留白 (oriental-minimal): Gallery Dune Sand + Quiet Serif + Vermilion Seal
+    slide.background = {
+      color: h.C.bg,
+      gradient: `radial-gradient(ellipse 75% 65% at 72% 28%, rgba(255, 255, 255, 0.5), transparent 70%), #${h.C.bg}`,
+    };
+    emitCoverChrome(h.C.muted, h.C.border, s.eyebrow || 'DUNE FOLIO · 01');
+    addRule({ x: tx, y: 1.22, w: 0.28, h: 0.28 }, h.C.accent, 'cover-seal-badge', 0.03);
+    put('cover-title', s.title, { x: tx, y: 1.85, w: tw, h: 2.25 }, Math.max(h.R.coverTitleSize, hasPic ? 46 : 54), h.C.primary, {
+      title: true,
+      bold: true,
+      fontWeight: 600,
+      letterSpacing: '-0.02em',
+      lineHeight: 1.14,
+    });
+    put('cover-subtitle', s.subtitle, { x: tx, y: 4.5, w: tw, h: 1.0 }, 18, h.C.secondary, { lineHeight: 1.48 });
+    put('cover-meta', s.meta, { x: tx, y: 6.08, w: tw, h: 0.44 }, 14, h.C.muted);
+    renderGalleryPhotos(0.08, true);
+    return slide;
   }
 
+  // ── 2. SPLIT CONTENT PAGE (`split`) ──
   const left = pics[0]?.side === '左';
   const x = left ? pics[0].box.x + pics[0].box.w + 0.46 : grid.marginX;
   const w = pics.length ? (left ? grid.width - grid.marginX - x : pics[0].box.x - 0.46 - x) : grid.contentW;
-  const align = stage && !pics.length ? 'center' : 'left';
   function text(name, value, y, height, size, bold = false, color = ink, opts = {}) {
     if (value)
       slide.addText(value, {
@@ -1467,180 +1562,96 @@ function picturePage(h, grid, s, meta) {
         margin: 0,
         fontFace: bold ? h.F.title : h.F.body,
         fontSize: size,
-        bold,
-        align: opts.align ?? align,
-        valign: 'middle',
+        bold: opts.bold ?? bold,
+        fontWeight: opts.fontWeight ?? (bold ? 600 : 400),
+        align: 'left',
+        valign: opts.valign || 'middle',
         color,
       });
   }
-  const addRule = (box, color, name, radius = 0) =>
-    h.addCard(slide, box, { fill: color, lineColor: color, lineWidth: 0, radius, name });
 
-  // Architectural cover framing when a photo IS present — every style gets its own unmistakable structure
-  if (cover && pics.length) {
-    if (family === 'business') {
-      // Executive Split: solid primary architectural left panel + right framed photo
-      const panelW = Math.max(4.6, pics[0].box.x - 0.95);
-      const panelX = left ? pics[0].box.x + pics[0].box.w + 0.4 : 0.55;
-      const pW = left ? grid.width - 0.55 - panelX : panelW;
-      h.addCard(
-        slide,
-        { x: panelX, y: 0.55, w: pW, h: 6.4 },
-        { fill: h.C.primary, lineColor: h.C.primary, lineWidth: 0, radius: 0.1, name: 'cover-panel' },
-      );
-      addRule({ x: panelX + 0.45, y: 1.05, w: 0.72, h: 0.08 }, h.C.accent, 'cover-rule-badge', 0.04);
-      const tx = panelX + 0.45;
-      const tw = pW - 0.9;
-      text('cover-eyebrow', s.eyebrow, 1.35, 0.5, 14, true, h.C.onPrimaryMuted, { x: tx, w: tw });
-      text('cover-title', s.title, 2.05, 2.1, Math.max(h.R.coverTitleSize, 42), true, h.C.onPrimary, { x: tx, w: tw });
-      text('cover-subtitle', s.subtitle, 4.45, 1.05, 18, false, h.C.onPrimaryMuted, { x: tx, w: tw });
-      text('cover-meta', s.meta, 5.9, 0.55, 14, false, h.C.onPrimaryMuted, { x: tx, w: tw });
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
-
-    if (family === 'bold-contrast') {
-      // Neo-Brutalist Signal: vivid solid accent Bauhaus left block + sharp right photo
-      const onAccent = onColor(h.C.accent);
-      const panelX = left ? pics[0].box.x + pics[0].box.w + 0.4 : 0.55;
-      const pW = left ? grid.width - 0.55 - panelX : Math.max(4.6, pics[0].box.x - 0.95);
-      h.addCard(
-        slide,
-        { x: panelX, y: 0.55, w: pW, h: 6.4 },
-        { fill: h.C.accent, lineColor: h.C.primary, lineWidth: 2, radius: 0, name: 'cover-signal-panel' },
-      );
-      const tx = panelX + 0.45;
-      const tw = pW - 0.9;
-      text('cover-eyebrow', s.eyebrow, 0.95, 0.5, 15, true, onAccent, { x: tx, w: tw });
-      addRule({ x: tx, y: 1.62, w: 1.2, h: 0.07 }, onAccent, 'cover-bar-badge');
-      text('cover-title', s.title, 2.0, 2.25, Math.max(h.R.coverTitleSize, 46), true, onAccent, { x: tx, w: tw });
-      text('cover-subtitle', s.subtitle, 4.55, 1.0, 18, false, onAccent, { x: tx, w: tw });
-      text('cover-meta', s.meta, 5.95, 0.5, 14, false, onAccent, { x: tx, w: tw });
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
-
-    if (family === 'fresh-nature') {
-      // Apple Soft Bento: tinted sage canvas + large crisp white rounded Bento card on left + right photo
-      slide.background = { color: h.C.surface };
-      const panelX = left ? pics[0].box.x + pics[0].box.w + 0.4 : 0.55;
-      const pW = left ? grid.width - 0.55 - panelX : Math.max(4.8, pics[0].box.x - 0.95);
-      h.addCard(
-        slide,
-        { x: panelX, y: 0.62, w: pW, h: 6.26 },
-        { fill: h.C.bg, lineColor: h.C.border, lineWidth: 1, radius: 0.24, name: 'cover-bento-card' },
-      );
-      const tx = panelX + 0.48;
-      const tw = pW - 0.96;
-      addRule({ x: tx, y: 1.05, w: 0.72, h: 0.1 }, h.C.accent, 'cover-pill-badge', 0.05);
-      text('cover-eyebrow', s.eyebrow, 1.38, 0.48, 14, true, h.C.accent, { x: tx, w: tw });
-      text('cover-title', s.title, 2.1, 2.15, Math.max(h.R.coverTitleSize, 44), true, h.C.primary, { x: tx, w: tw });
-      text('cover-subtitle', s.subtitle, 4.52, 1.0, 18, false, ink, { x: tx, w: tw });
-      text('cover-meta', s.meta, 5.9, 0.5, 14, false, h.C.muted, { x: tx, w: tw });
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
-
-    if (family === 'minimal') {
-      // Swiss Grid: crisp full-width top/bottom rules + accent vertical divider separating text & photo
-      slide.background = { color: h.C.bg };
-      addRule({ x: 0.6, y: 0.66, w: 12.13, h: 0.03 }, h.C.primary, 'cover-swiss-top-badge');
-      addRule({ x: 0.6, y: 6.84, w: 12.13, h: 0.03 }, h.C.border, 'cover-swiss-bot-badge');
-      if (!left) {
-        addRule({ x: pics[0].box.x - 0.28, y: 1.05, w: 0.06, h: 5.4 }, h.C.accent, 'cover-swiss-div-badge');
+  // No-photo Split: Balanced 2-Column Editorial Feature (Left 42% Headline + Summary, Right 54% Numbered Hairline Rows)
+  if (!pics.length) {
+    h.addHeader(slide, s.title, meta);
+    const items = Array.isArray(s.bullets) && s.bullets.length ? s.bullets : s.body ? [s.body] : [];
+    const hasHeading = Boolean(s.heading);
+    if (items.length >= 2) {
+      const leftCol = grid.span(1, 4);
+      const rightCol = grid.span(5, 8);
+      // Left summary column (only when heading or body exists alongside bullets; otherwise use clean full-width editorial rows)
+      const listCol = hasHeading ? rightCol : grid.span(1, 12);
+      if (hasHeading) {
+        h.addCard(
+          slide,
+          { x: leftCol.x, y: grid.body.y, w: leftCol.w, h: grid.body.h },
+          {
+            fill: h.C.surface,
+            lineColor: h.C.border,
+            lineWidth: 1,
+            radius: isSwiss ? 0 : 0.1,
+            name: 'split-lead-card',
+          },
+        );
+        text('split-heading', s.heading, grid.body.y + 0.36, 1.35, 22, true, h.C.primary, {
+          x: leftCol.x + 0.32,
+          w: leftCol.w - 0.64,
+          valign: 'top',
+          fontWeight: isSwiss ? 400 : 600,
+        });
+        if (s.body) {
+          text('split-body', s.body, grid.body.y + 1.86, grid.body.h - 2.2, 15, false, h.C.muted, {
+            x: leftCol.x + 0.32,
+            w: leftCol.w - 0.64,
+            valign: 'top',
+          });
+        }
       }
-      text('cover-eyebrow', s.eyebrow, 1.02, 0.48, 14, true, h.C.accent);
-      text('cover-title', s.title, 2.0, 2.15, Math.max(h.R.coverTitleSize, 48), true, h.C.primary);
-      text('cover-subtitle', s.subtitle, 4.5, 1.0, 19, false, ink);
-      text('cover-meta', s.meta, 5.95, 0.48, 14, false, h.C.muted);
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
+      const rowH = (grid.body.h + 0.34) / items.length;
+      items.forEach((lineTxt, i) => {
+        const ry = grid.body.y + i * rowH;
+        const rh = rowH - 0.34;
+        addRule({ x: listCol.x, y: ry, w: listCol.w, h: i === 0 && isSwiss ? 0.04 : 0.015 }, i === 0 ? h.C.accent : h.C.border, `split-rule-${i}-badge`);
+        text(`split-idx-${i}-badge`, `0${i + 1}`, ry + 0.22, Math.max(0.45, rh - 0.22), 14, true, i === 0 ? h.C.accent : h.C.muted, {
+          x: listCol.x,
+          w: 0.56,
+          valign: 'middle',
+          fontWeight: 600,
+        });
+        text(`split-item-${i}`, String(lineTxt), ry + 0.22, Math.max(0.45, rh - 0.22), 17, false, ink, {
+          x: listCol.x + 0.68,
+          w: listCol.w - 0.68,
+          valign: 'middle',
+        });
+      });
+    } else {
+      const full = grid.span(1, 12);
+      if (s.heading) {
+        text('split-heading', s.heading, grid.body.y, 0.72, 22, true, h.C.primary, { x: full.x, w: full.w });
+      }
+      const by = s.heading ? grid.body.y + 1.04 : grid.body.y;
+      text('split-body', s.body || items[0] || '', by, grid.body.y + grid.body.h - by, 18, false, ink, {
+        x: full.x,
+        w: full.w,
+        valign: 'top',
+      });
     }
-
-    if (family === 'warm-editorial') {
-      // Kinfolk Magazine: photo flipped to LEFT + editorial masthead hairline on right
-      addRule({ x, y: 0.72, w, h: 0.03 }, h.C.border, 'cover-ed-top-badge');
-      addRule({ x, y: 4.35, w: 1.15, h: 0.04 }, h.C.accent, 'cover-ed-rule-badge');
-      text('cover-eyebrow', s.eyebrow, 0.96, 0.48, 14, true, h.C.accent);
-      text('cover-title', s.title, 1.88, 2.15, Math.max(h.R.coverTitleSize, 46), true, h.C.primary);
-      text('cover-subtitle', s.subtitle, 4.68, 1.0, 19, false, ink);
-      text('cover-meta', s.meta, 6.08, 0.48, 14, false, h.C.muted);
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
-
-    if (family === 'oriental-minimal') {
-      // Zen Minimal: xuan paper + vermilion square seal stamp top-left + restrained negative space + museum inset photo
-      addRule({ x: 0.66, y: 0.76, w: 0.36, h: 0.36 }, h.C.accent, 'cover-zen-seal-badge', 0.03);
-      addRule({ x: 0.66, y: 4.38, w: 0.95, h: 0.03 }, h.C.accent, 'cover-zen-rule-badge');
-      text('cover-eyebrow', s.eyebrow, 1.38, 0.46, 14, true, h.C.muted, { x: 0.66, w: w - 0.1 });
-      text('cover-title', s.title, 2.1, 2.0, Math.max(h.R.coverTitleSize, 46), true, h.C.primary, { x: 0.66, w: w - 0.1 });
-      text('cover-subtitle', s.subtitle, 4.68, 1.0, 18, false, ink, { x: 0.66, w: w - 0.1 });
-      text('cover-meta', s.meta, 6.12, 0.48, 14, false, h.C.muted, { x: 0.66, w: w - 0.1 });
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
-
-    if (family === 'dark-tech') {
-      // Obsidian Keynote: glowing accent indicator bar + bold bright display title + full-height stage photo
-      addRule({ x, y: 1.02, w: 0.96, h: 0.07 }, h.C.accent, 'cover-glow-badge', 0.035);
-      text('cover-eyebrow', s.eyebrow, 1.32, 0.48, 15, true, h.C.accent);
-      text('cover-title', s.title, 2.08, 2.2, Math.max(h.R.coverTitleSize, 52), true, h.C.primary);
-      text('cover-subtitle', s.subtitle, 4.58, 1.0, 19, false, ink);
-      text('cover-meta', s.meta, 6.1, 0.48, 14, false, h.C.muted);
-      for (const f of pics)
-        slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-      return slide;
-    }
+    h.addFooter(slide, s.source, meta.pageNum, meta.totalPages);
+    return slide;
   }
 
   for (const f of pics)
-    slide.addImage({ objectName: 'photo-' + f.id, path: f.path, frameLabel: f.ratio, ...f.box });
-  if (cover) {
-    text('cover-eyebrow', s.eyebrow, editorial ? 0.8 : 1.05, 0.48, 15, true, accent);
-    text(
-      'cover-title',
-      s.title,
-      editorial ? 2.15 : 1.88,
-      2.05,
-      Math.max(h.R.coverTitleSize, stage ? 60 : editorial ? 50 : 44),
-      true,
-      accent,
-    );
-    text('cover-subtitle', s.subtitle, 4.55, 0.98, 19);
-    text('cover-meta', s.meta, 6.15, 0.48, 14);
-  } else {
-    const hero = editorial && !s.body && !s.bullets?.length;
-    if (hero) {
-      text('split-eyebrow', s.eyebrow, 0.7, 0.57, 18, true);
-      text('slide-title', s.title, 2.02, 1.63, 56, true, accent);
-      text('split-heading', s.heading, 4.02, 1.12, 22);
-      text(
-        'footer-source',
-        [s.source, meta.pageNum + ' / ' + meta.totalPages].filter(Boolean).join('    ·    '),
-        6.76,
-        0.34,
-        11,
-      );
-      return slide;
-    }
-    text('slide-title', s.title, 0.56, 1.55, stage ? 42 : 36, true, accent);
-    text('split-heading', s.heading, 2.45, 0.68, 21, true);
-    const y = s.heading ? 3.48 : 2.5;
-    if (s.bullets?.length)
-      h.addBullets(
-        slide,
-        s.body ? [s.body, ...s.bullets] : s.bullets,
-        { x, w, y, h: 6.4 - y },
-        { name: 'split-bullets', color: ink },
-      );
-    else text('split-body', s.body, y, 6.4 - y, Math.max(h.R.bodySize, 18));
+    slide.addImage({
+      objectName: 'photo-' + f.id,
+      path: f.path,
+      frameLabel: f.ratio,
+      borderRadius: isSwiss ? 0 : 0.08,
+      ...f.box,
+    });
+  const hero = editorial && !s.body && !s.bullets?.length;
+  if (hero) {
+    text('split-eyebrow', s.eyebrow, 0.7, 0.57, 18, true);
+    text('slide-title', s.title, 2.02, 1.63, 52, true, accent, { fontWeight: isSwiss ? 300 : 600 });
+    text('split-heading', s.heading, 4.02, 1.12, 22);
     text(
       'footer-source',
       [s.source, meta.pageNum + ' / ' + meta.totalPages].filter(Boolean).join('    ·    '),
@@ -1648,26 +1659,46 @@ function picturePage(h, grid, s, meta) {
       0.34,
       11,
     );
+    return slide;
   }
+  text('slide-title', s.title, 0.56, 1.45, 36, !isSwiss, accent, { fontWeight: isSwiss ? 300 : 600 });
+  text('split-heading', s.heading, 2.35, 0.68, 21, true);
+  const y = s.heading ? 3.38 : 2.38;
+  if (s.bullets?.length)
+    h.addBullets(
+      slide,
+      s.body ? [s.body, ...s.bullets] : s.bullets,
+      { x, w, y, h: 6.4 - y },
+      { name: 'split-bullets', color: ink },
+    );
+  else text('split-body', s.body, y, 6.4 - y, Math.max(h.R.bodySize, 18));
+  text(
+    'footer-source',
+    [s.source, meta.pageNum + ' / ' + meta.totalPages].filter(Boolean).join('    ·    '),
+    6.76,
+    0.34,
+    11,
+  );
   return slide;
 }
 
 function listPage(h, grid, s, meta) {
   const slide = h.newSlide(h.C.bg);
-  h.addHeader(slide, s.title);
+  h.addHeader(slide, s.title, meta);
   const metrics = meta.proto === 'stats',
     list = metrics ? s.metrics : s.items;
   const region = grid.body;
   const family = meta.familyId || '';
   const isBusiness = family === 'business';
-  const isSwiss = family === 'minimal';
+  const isSwissMin = family === 'minimal';
   const isDarkStage = family === 'dark-tech';
   const isEditorial = family === 'warm-editorial';
-  const isBrutalist = family === 'bold-contrast';
+  const isSwissBold = family === 'bold-contrast';
   const isZen = family === 'oriental-minimal';
-  const isBento = family === 'fresh-nature';
+  const isForest = family === 'fresh-nature';
+  const isSwiss = isSwissMin || isSwissBold;
 
-  function text(name, value, x, y, w, height, fontSize, bold, color, valign = 'middle') {
+  function text(name, value, x, y, w, height, fontSize, bold, color, opts = {}) {
     if (value !== undefined && value !== '')
       slide.addText(String(value), {
         objectName: name,
@@ -1675,107 +1706,134 @@ function listPage(h, grid, s, meta) {
         y,
         w,
         h: height,
-        fontFace: bold ? h.F.title : h.F.body,
+        fontFace: opts.serif ? h.F.title : bold ? h.F.title : h.F.body,
         fontSize,
-        bold,
+        bold: opts.bold ?? bold,
+        fontWeight: opts.fontWeight ?? (bold ? 600 : 400),
+        letterSpacing: opts.letterSpacing,
+        lineHeight: opts.lineHeight || 1.35,
         color,
         align: 'left',
-        valign,
+        valign: opts.valign || 'middle',
         margin: 0,
         isTextBox: true,
       });
   }
 
+  // Never create an ugly 2+1 orphan box for 3 items: 3 items render as 3 balanced columns!
+  const effectiveVariant = meta.variant === 'grid' && list.length === 3 ? 'columns' : meta.variant;
+  const focalIdx = isSwissBold ? list.length - 1 : 0;
+
   function line(item, i, x, y, w, height, lead = false) {
     const top = metrics ? item.value : item.heading,
       detail = metrics ? [item.label, item.detail].filter(Boolean).join(' · ') : item.body;
-    const horizontal = !lead && (meta.variant === 'rows' || meta.variant === 'focus');
-    const isSignalLead = isBrutalist && i === 0;
-    const borderless = isSwiss || isEditorial || isZen;
-    const boxed = !borderless && (lead || isSignalLead || isBusiness || isDarkStage || isBrutalist || isBento);
+    const horizontal = !lead && (effectiveVariant === 'rows' || effectiveVariant === 'focus');
+    const isAnchorCell = isSwissBold && i === focalIdx;
+    const borderless = isSwissMin || isEditorial || isZen;
+    const boxed = !borderless && (lead || isSwissBold || isBusiness || isDarkStage || isForest);
+
+    const anchorFg = isAnchorCell ? onColor(h.C.accent) : h.C.primary;
+    const anchorSub = isAnchorCell
+      ? anchorFg === 'FFFFFF'
+        ? blendHex(h.C.accent, 'FFFFFF', 0.85)
+        : blendHex(h.C.accent, '0A0A0A', 0.8)
+      : h.C.text;
 
     if (boxed) {
       h.addCard(
         slide,
         { x, y, w, h: height },
         {
-          fill: isSignalLead ? h.C.primary : isBrutalist ? h.C.bg : h.C.surface,
-          lineColor: isSignalLead
-            ? h.C.primary
-            : isBrutalist
-              ? h.C.primary
-              : lead || isDarkStage
-                ? i === 0
-                  ? h.C.accent
-                  : h.C.border
-                : h.C.border,
-          lineWidth: isBrutalist ? 2 : isBento ? 0 : lead ? 1.5 : 1,
-          radius: isBrutalist ? 0 : isBento ? 0.22 : h.R.cardRadius,
+          fill: isAnchorCell ? h.C.accent : isSwissBold ? h.C.bg : h.C.surface,
+          lineColor: isAnchorCell ? h.C.accent : h.C.border,
+          lineWidth: 1,
+          radius: isSwissBold ? 0 : isForest ? 0.16 : isDarkStage ? 0.08 : 0.06,
           name: lead ? 'item-motif-lead-' + i : 'item-card-' + i,
         },
       );
-      if (isBusiness) {
-        // Executive left vertical accent stripe inside each card
-        h.addCard(
-          slide,
-          { x: x + 0.08, y: y + 0.14, w: 0.07, h: Math.max(0.32, height - 0.28) },
-          { fill: i === 0 ? h.C.accent : h.C.primary, lineColor: h.C.primary, lineWidth: 0, radius: 0.03, name: 'item-stripe-' + i + '-badge' },
-        );
+      if (isSwissBold) {
+        // Swiss Safety Orange cell: crisp small mono index top-left
+        text('item-idx-' + i + '-badge', `0${i + 1}`, x + 0.28, y + 0.22, 0.65, 0.3, 12, true, isAnchorCell ? anchorSub : h.C.muted, {
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+        });
       } else if (isDarkStage) {
-        // Glowing short indicator bar at top of dark stage card
+        // Indigo Porcelain: quiet refined index number (no loud cyan bar!)
+        text('item-idx-' + i + '-badge', `0${i + 1}`, x + 0.28, y + 0.2, 0.65, 0.3, 12, true, i === 0 ? h.C.accent : h.C.muted, {
+          fontWeight: 600,
+          letterSpacing: '0.08em',
+        });
+      } else if (isForest) {
         h.addCard(
           slide,
-          { x: x + 0.24, y: y + 0.16, w: lead ? 0.85 : 0.48, h: 0.05 },
-          { fill: i === 0 ? h.C.accent : h.C.primary, lineColor: h.C.accent, lineWidth: 0, radius: 0.025, name: 'item-glow-' + i + '-badge' },
+          { x: x + 0.28, y: y + 0.22, w: 0.38, h: 0.08 },
+          { fill: h.C.accent, lineColor: h.C.accent, lineWidth: 0, radius: 0.04, name: 'item-pill-' + i + '-badge' },
         );
-      } else if (isBento) {
-        // Soft colored pill indicator inside Apple Bento card
-        h.addCard(
-          slide,
-          { x: x + 0.26, y: y + 0.2, w: 0.42, h: 0.12 },
-          { fill: i === 0 ? h.C.accent : h.C.primary, lineColor: h.C.accent, lineWidth: 0, radius: 0.06, name: 'item-pill-' + i + '-badge' },
-        );
+      } else if (isBusiness) {
+        text('item-idx-' + i + '-badge', `0${i + 1}`, x + 0.26, y + Math.max(0.16, (height - 0.34) / 2), 0.45, 0.34, 12, true, h.C.muted, {
+          fontWeight: 600,
+        });
       }
     } else if (isZen) {
-      // Oriental Zen: ultra-delicate hairline divider + vermilion square seal marker (zero card box!)
+      // Sand Folio: ultra-delicate hairline divider + quiet seal dot
       h.addCard(
         slide,
-        { x, y, w, h: 0.02 },
+        { x, y, w, h: 0.015 },
         { fill: h.C.border, lineColor: h.C.border, lineWidth: 0, radius: 0, name: 'item-zen-rule-' + i + '-badge' },
       );
       h.addCard(
         slide,
-        { x, y: y + Math.max(0.24, height * 0.42), w: 0.14, h: 0.14 },
-        { fill: i === 0 ? h.C.accent : h.C.primary, lineColor: h.C.accent, lineWidth: 0, radius: 0.02, name: 'item-zen-seal-' + i + '-badge' },
+        { x, y: y + Math.max(0.24, height * 0.44), w: 0.12, h: 0.12 },
+        { fill: i === 0 ? h.C.accent : h.C.secondary, lineColor: h.C.accent, lineWidth: 0, radius: 0.02, name: 'item-zen-seal-' + i + '-badge' },
       );
-    } else if (isSwiss) {
-      // Swiss Grid: sharp top structural hairline (zero card box!)
-      const ruleColor = i === 0 ? h.C.accent : h.C.primary;
+    } else if (isSwissMin) {
+      // Swiss Klein Grid: crisp 1px top hairline (first item in IKB blue, rest neutral grey) + small bold index
       h.addCard(
         slide,
-        { x, y, w, h: i === 0 ? 0.06 : 0.03 },
-        { fill: ruleColor, lineColor: ruleColor, lineWidth: 0, radius: 0, name: 'item-swiss-rule-' + i + '-badge' },
+        { x, y, w, h: i === 0 ? 0.04 : 0.015 },
+        { fill: i === 0 ? h.C.accent : h.C.border, lineColor: h.C.border, lineWidth: 0, radius: 0, name: 'item-swiss-rule-' + i + '-badge' },
       );
+      text('item-idx-' + i + '-badge', `0${i + 1}`, x, y + 0.18, 0.65, 0.3, 12, true, i === 0 ? h.C.accent : h.C.muted, {
+        fontWeight: 600,
+        letterSpacing: '0.08em',
+      });
     } else {
-      // Warm Editorial: fine top rule + large editorial index numeral (zero card box!)
-      h.addCard(
-        slide,
-        { x, y, w, h: 0.03 },
-        { fill: i === 0 ? h.C.accent : h.C.border, lineColor: h.C.border, lineWidth: 0, radius: 0, name: 'item-ed-rule-' + i + '-badge' },
-      );
-      text('item-idx-' + i + '-badge', `0${i + 1}`, x, y + 0.14, 0.72, 0.46, 22, true, i === 0 ? h.C.accent : h.C.muted, 'middle');
+      // Kraft Paper Editorial: vertical hairline between columns (like guizang Image 5 row 4!) + refined serif index
+      if (i > 0 && effectiveVariant === 'columns') {
+        h.addCard(
+          slide,
+          { x: x - 0.2, y: y + 0.08, w: 0.015, h: height - 0.16 },
+          { fill: h.C.border, lineColor: h.C.border, lineWidth: 0, radius: 0, name: 'item-ed-vsep-' + i + '-badge' },
+        );
+      }
+      text('item-idx-' + i + '-badge', `0${i + 1}`, x, y + 0.06, 0.72, 0.42, 13, true, h.C.accent, {
+        fontWeight: 600,
+        letterSpacing: '0.1em',
+      });
     }
 
-    const padX = isBusiness ? 0.3 : boxed ? 0.26 : isZen ? 0.28 : 0;
-    const padTop = isBento ? 0.42 : isDarkStage ? 0.3 : isEditorial ? 0.72 : isSwiss ? 0.2 : boxed ? 0.16 : 0.12;
-    const padBot = boxed ? 0.16 : 0.08;
+    const padX = isBusiness ? 0.78 : boxed ? 0.28 : isZen ? 0.28 : 0;
+    const padTop = isSwissBold || isDarkStage ? 0.64 : isSwissMin ? 0.6 : isEditorial ? 0.6 : isForest ? 0.48 : boxed ? 0.18 : 0.12;
+    const padBot = boxed ? 0.22 : 0.1;
     const innerX = x + padX;
     const innerY = y + padTop;
-    const innerW = Math.max(0.6, w - padX - (boxed ? 0.26 : 0));
+    const innerW = Math.max(0.6, w - padX - (boxed ? 0.28 : 0));
     const innerH = Math.max(0.5, height - padTop - padBot);
     const keyW = horizontal ? innerW * 0.34 : innerW;
-    const headH = horizontal ? innerH : borderless ? Math.min(innerH * 0.36, 0.66) : Math.min(innerH * 0.46, 0.95);
-    const headGap = horizontal ? 0.32 : borderless ? 0.32 : Math.min(0.22, Math.max(0.14, innerH * 0.12));
+    const headH = horizontal ? innerH : borderless ? Math.min(innerH * 0.32, 0.74) : Math.min(innerH * 0.4, 0.88);
+    const headGap = horizontal ? 0.32 : borderless ? 0.32 : Math.min(0.24, Math.max(0.16, innerH * 0.1));
+
+    const headColor = isAnchorCell
+      ? anchorFg
+      : isSwissMin
+        ? h.C.primary
+        : isDarkStage
+          ? h.C.primary
+          : isEditorial || isBusiness || isForest
+            ? h.C.primary
+            : i === 0
+              ? h.C.accent
+              : h.C.primary;
 
     text(
       'item-head-' + i,
@@ -1784,10 +1842,14 @@ function listPage(h, grid, s, meta) {
       innerY,
       keyW,
       headH,
-      metrics ? (lead ? 54 : horizontal ? 24 : meta.variant === 'grid' ? 36 : 40) : lead ? 28 : 20,
-      true,
-      isSignalLead ? h.C.onPrimary : i === 0 ? h.C.accent : h.C.primary,
-      horizontal ? 'middle' : 'top',
+      metrics ? (lead ? 54 : horizontal ? 26 : effectiveVariant === 'grid' ? 38 : 42) : lead ? 28 : 22,
+      !isSwiss,
+      headColor,
+      {
+        serif: !isSwiss,
+        fontWeight: isSwiss ? (metrics ? 300 : 500) : 600,
+        valign: horizontal ? 'middle' : 'top',
+      },
     );
     text(
       'item-desc-' + i,
@@ -1796,37 +1858,28 @@ function listPage(h, grid, s, meta) {
       horizontal ? innerY : innerY + headH + headGap,
       horizontal ? Math.max(0.6, innerW - keyW - headGap) : innerW,
       horizontal ? innerH : Math.max(0.4, innerH - headH - headGap),
-      lead ? 17 : 15,
+      lead ? 17 : 15.5,
       false,
-      isSignalLead ? h.C.onPrimaryMuted : h.C.text,
-      horizontal ? 'middle' : 'top',
+      isAnchorCell ? anchorSub : h.C.text,
+      { valign: horizontal ? 'middle' : 'top', lineHeight: 1.48 },
     );
   }
 
-  const focus = meta.variant === 'focus';
-  const gridMode = meta.variant === 'grid' && list.length >= 3;
-  const cols = grid.equalColumns(list.length, 0.38);
+  const focus = effectiveVariant === 'focus';
+  const gridMode = effectiveVariant === 'grid' && list.length >= 4;
+  const cols = grid.equalColumns(list.length, isSwissBold ? 0.3 : 0.4);
   const count = Math.max(1, list.length - (focus ? 1 : 0));
   const rh = (region.h + 0.34) / count;
 
   if (gridMode) {
-    // 2×2 modular grid (Swiss Grid, Neo-Brutalist Signal, Apple Soft Bento)
-    const gapX = 0.4;
-    const gapY = 0.36;
+    const gapX = isSwissBold ? 0.3 : 0.4;
+    const gapY = isSwissBold ? 0.3 : 0.36;
     const cellW = (grid.contentW - gapX) / 2;
     const cellH = (region.h - gapY) / 2;
     list.forEach((item, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const spanFull = list.length === 3 && i === 2;
-      line(
-        item,
-        i,
-        grid.marginX + (spanFull ? 0 : col * (cellW + gapX)),
-        region.y + row * (cellH + gapY),
-        spanFull ? grid.contentW : cellW,
-        cellH,
-      );
+      line(item, i, grid.marginX + col * (cellW + gapX), region.y + row * (cellH + gapY), cellW, cellH);
     });
   } else {
     list.forEach((item, i) => {
@@ -1840,7 +1893,7 @@ function listPage(h, grid, s, meta) {
           region.h,
           true,
         );
-      else if (meta.variant === 'columns') line(item, i, cols[i].x, region.y, cols[i].w, region.h);
+      else if (effectiveVariant === 'columns') line(item, i, cols[i].x, region.y, cols[i].w, region.h);
       else
         line(
           item,
@@ -1878,7 +1931,7 @@ export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previ
     FAMILY_LIST_VARIANT[style.familyId] || { stage: 'focus', editorial: 'columns', report: 'rows' }[theme];
   const variant = slots.variant && slots.variant !== 'auto' ? slots.variant : defaultVariant;
   if (['left', 'center'].includes(variant)) style.rules.titleAlign = variant;
-  else if (style.familyId === 'dark-tech') style.rules.titleAlign = 'center';
+  else style.rules.titleAlign = 'left';
   const elements = [];
   const plan = {
     width: grid.width,

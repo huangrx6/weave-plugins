@@ -63,29 +63,33 @@ export function visualPlan(slide, style, index = 0) {
   let offset = inset ? 64 : 0;
   if (isCover && mode === 'auto' && visuals.length === 1) {
     if (family === 'warm-editorial') {
-      frameW = 480;
-      frameH = 600;
-      offset = 60;
-    } else if (family === 'oriental-minimal') {
-      frameW = 432;
-      frameH = 432;
-      offset = 72;
-    } else if (family === 'minimal') {
-      frameW = 540;
-      frameH = 528;
-      offset = 60;
-    } else if (family === 'fresh-nature') {
-      frameW = 480;
-      frameH = 552;
-      offset = 60;
-    } else if (family === 'bold-contrast') {
-      frameW = 504;
-      frameH = 612;
-      offset = 54;
-    } else if (family === 'business') {
-      frameW = 504;
+      frameW = 456;
       frameH = 540;
-      offset = 60;
+      offset = 72;
+    } else if (family === 'oriental-minimal') {
+      frameW = 420;
+      frameH = 420;
+      offset = 78;
+    } else if (family === 'minimal') {
+      frameW = 468;
+      frameH = 468;
+      offset = 66;
+    } else if (family === 'fresh-nature') {
+      frameW = 456;
+      frameH = 480;
+      offset = 72;
+    } else if (family === 'bold-contrast') {
+      frameW = 444;
+      frameH = 480;
+      offset = 72;
+    } else if (family === 'dark-tech') {
+      frameW = 432;
+      frameH = 468;
+      offset = 78;
+    } else if (family === 'business') {
+      frameW = 432;
+      frameH = 468;
+      offset = 78;
     }
   }
   const gutter = 32,

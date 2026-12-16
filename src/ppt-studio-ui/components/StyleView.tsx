@@ -18,13 +18,13 @@ export function requestPages(deck: EditorDeck, snapshot: PptSnapshot) {
 }
 
 const STYLE_TAGLINES: Record<string, string> = {
-  business: 'McKinsey 商务 · 深色侧栏封面 · 左侧色条矩阵',
-  minimal: 'Swiss 瑞士网格 · 顶底细线封面 · 无框四宫网格',
-  'dark-tech': 'Obsidian 暗夜发布 · 发光标线 · 非对称焦点 Bento',
-  'warm-editorial': 'Kinfolk 杂志画册 · 左图右文封面 · 无框大数字分栏',
-  'bold-contrast': 'Neo-Brutalist 路演 · 零圆角撞色块 · 首卡反白高亮',
-  'oriental-minimal': '东方禅意留白 · 朱砂印章 · 宣纸细线目录',
-  'fresh-nature': 'Apple Soft Bento · 柔白圆角卡片 · 胶囊色标',
+  business: '电子杂志 × 电子墨水 · 暗墨封面 + 暖米纸衬线正文',
+  minimal: '瑞士国际主义 · 极细无衬线大字 + 1px 克莱因蓝网格',
+  'dark-tech': '靛蓝瓷暗夜刊物 · 深靛蓝画布 + 瓷白衬线 + 微透细线卡',
+  'warm-editorial': '牛皮纸人文画册 · 温润纸底 + 左图封面 + 竖细线双栏',
+  'bold-contrast': '瑞士安全橙 · 满版锚点色封面 + 直角齐平格 + 单格焦点',
+  'oriental-minimal': '沙丘东方留白 · 暖沙纸底 + 衬线排印 + 极细留白目录',
+  'fresh-nature': '森林墨叙事 · 深林绿封面 + 象牙纸底 + 柔和圆角卡片',
 };
 
 export function StyleView({

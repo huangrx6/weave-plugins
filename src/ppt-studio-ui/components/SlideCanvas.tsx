@@ -515,7 +515,7 @@ export function SlideCanvas({
             width: BASE_W,
             height: BASE_H,
             transform: 'scale(' + scale + ')',
-            background: '#' + plan.background.color,
+            background: plan.background.gradient || '#' + plan.background.color,
           }}
         >
           {plan.elements.map((element: any, k: number) => (
@@ -592,7 +592,14 @@ function Element({
     const [iconSpec, iconHex] = o.path.split('::');
     const Icon = resolveLucideIcon(iconSpec);
     return (
-      <div style={b}>
+      <div
+        style={{
+          ...b,
+          borderRadius: o.borderRadius ? inPx(o.borderRadius) : undefined,
+          overflow: o.borderRadius ? 'hidden' : undefined,
+          boxShadow: o.shadow ? '0 18px 42px rgba(0,0,0,0.22), 0 0 0 1px rgba(255,255,255,0.12)' : undefined,
+        }}
+      >
         {o.path.startsWith('icon:') ? (
           <Icon style={{ width: b.width, height: b.height, color: '#' + (iconHex || 'FFFFFF') }} />
         ) : (
@@ -649,16 +656,16 @@ function Element({
         ...b,
         fontSize: ptPx(o.fontSize || 15),
         fontFamily: o.fontFace,
-        fontWeight: o.bold ? 700 : 400,
+        fontWeight: o.fontWeight ?? (o.bold ? 700 : 400),
         color: '#' + o.color,
         textAlign: o.align,
-        letterSpacing: ptPx(o.charSpacing || 0),
+        letterSpacing: o.letterSpacing || ptPx(o.charSpacing || 0),
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: o.valign === 'middle' ? 'center' : 'flex-start',
+        justifyContent: o.valign === 'middle' ? 'center' : o.valign === 'bottom' ? 'flex-end' : 'flex-start',
         whiteSpace: 'pre-wrap',
         overflowWrap: 'anywhere',
-        lineHeight: 1.24,
+        lineHeight: o.lineHeight || 1.24,
       }}
     >
       {Array.isArray(data)
