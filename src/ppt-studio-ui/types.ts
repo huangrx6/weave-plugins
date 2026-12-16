@@ -163,6 +163,7 @@ export interface DeckRecord {
 }
 
 export interface DeckSummary {
+  preview?: { style: StyleSpec; slide: SlideEntry };
   id: string;
   code: string;
   title: string;

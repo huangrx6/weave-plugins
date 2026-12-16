@@ -176,6 +176,7 @@ function buildAgentTools(
 
         if (action === 'detach') {
           if (convId) store.attachDeck(convId, null);
+          setHint(convId, null, true);
           notifyAll();
           return jsonResult({ ok: true, attachedDeckId: null });
         }
@@ -197,7 +198,7 @@ function buildAgentTools(
           });
         }
 
-        setHint({ deckId: deck.id, tab: deck.slides.length > 0 ? 'slides' : 'outline', ts: Date.now() });
+        setHint(convId, { deckId: deck.id, tab: deck.slides.length > 0 ? 'slides' : 'outline', ts: Date.now() }, true);
         safeReveal(revealPanel, convId);
         notifyAll();
         return jsonResult({
@@ -255,7 +256,8 @@ function buildAgentTools(
         const convId = resolveConversationId(api);
         const env = await checkEnvironment();
         let targetRef = args.deckRef;
-        if (!targetRef && !store.resolveDeck(null, convId)) {
+        const newDeck = !targetRef && !store.resolveDeck(null, convId);
+        if (newDeck) {
           const created = store.createDeck({
             title: args.title || '未命名演示文稿',
             author: args.author || '',
@@ -266,7 +268,7 @@ function buildAgentTools(
         }
         const deck = store.setOutline(targetRef, { ...args, byAgent: true }, convId);
         markGateOpened(deck.id, 'outline');
-        setHint({ deckId: deck.id, tab: 'outline', ts: Date.now() });
+        setHint(convId, { deckId: deck.id, tab: 'outline', ts: Date.now() }, newDeck);
         safeReveal(revealPanel, convId);
         notifyAll();
         return jsonResult({
@@ -327,7 +329,7 @@ function buildAgentTools(
           convId,
         );
         markGateOpened(deck.id, 'style');
-        setHint({ deckId: deck.id, tab: 'style', ts: Date.now() });
+        setHint(convId, { deckId: deck.id, tab: 'style', ts: Date.now() });
         safeReveal(revealPanel, convId);
         notifyAll();
         return jsonResult({
@@ -399,7 +401,7 @@ function buildAgentTools(
           convId,
         );
         const nextTab = args.gate === 'outline' ? 'style' : 'slides';
-        setHint({ deckId: deck.id, tab: nextTab, ts: Date.now() });
+        setHint(convId, { deckId: deck.id, tab: nextTab, ts: Date.now() });
         notifyAll();
         return jsonResult({
           ok: true,
@@ -572,7 +574,7 @@ function buildAgentTools(
             : [];
         const deck = store.upsertSlides(args.deckRef, { mode: 'merge', ...args, byAgent: true }, convId);
         const focusSlide = args.slideIndex || args.slides?.[0]?.slideIndex || 1;
-        setHint({
+        setHint(convId, {
           deckId: deck.id,
           tab: 'slides',
           slideIndex: Math.min(focusSlide, Math.max(1, deck.slides.length)),
@@ -704,7 +706,7 @@ function buildAgentTools(
           },
           convId,
         );
-        setHint({ deckId: updated.id, tab: 'slides', slideIndex: args.slideIndex, ts: Date.now() });
+        setHint(convId, { deckId: updated.id, tab: 'slides', slideIndex: args.slideIndex, ts: Date.now() });
         safeReveal(revealPanel, convId);
         notifyAll();
 
@@ -755,7 +757,7 @@ function buildAgentTools(
             buildMeta,
             markReady: Boolean(args.markReady),
           });
-          setHint({
+          setHint(convId, {
             deckId: updated.id,
             tab: updated.pendingGate === 'trial' ? 'slides' : 'qa',
             ts: Date.now(),
@@ -808,9 +810,10 @@ export function activate(context) {
   const projector = createPptSectionProjector(store);
   const subscribers = new Set();
   const buildingDecks = new Set();
-  const selectedDeckBySession = new Map();
+  // Panel navigation is independent from the deck attached to the conversation.
+  // An explicit null selection keeps the library open across snapshot refreshes.
+  const panels = new Map();
   const gateOpenedAt = new Map();
-  let lastHint = null;
   let envSnapshot = null;
 
   const markGateOpened = (deckId, gate) => gateOpenedAt.set(`${deckId}:${gate}`, Date.now());
@@ -832,17 +835,17 @@ export function activate(context) {
   }
 
   function resolvePanelDeck(convId) {
-    const decks = store.listDecks();
     const attachedId = convId ? store.getAttachedDeckId(convId) : null;
-    const pinnedId = convId ? selectedDeckBySession.get(convId) : selectedDeckBySession.get('__global__');
-    const candidateId = attachedId || pinnedId || decks[0]?.id || null;
-    const activeDeck = candidateId ? store.getDeck(candidateId) : null;
-    return { decks, attachedId, activeDeck: activeDeck || (decks[0] ? store.getDeck(decks[0].id) : null) };
+    const panel = panels.get(convId || '__global__');
+    const id = panel ? panel.deckId : attachedId;
+    const activeDeck = id ? store.getDeck(id) : null;
+    const decks = store.listDecks({ includeCovers: !activeDeck });
+    return { decks, attachedId, activeDeck, uiHint: panel?.hint || null };
   }
 
   function buildMainSnapshot(ctx = {}) {
     const convId = resolveConversationId(null, ctx);
-    const { decks, attachedId, activeDeck } = resolvePanelDeck(convId);
+    const { decks, attachedId, activeDeck, uiHint } = resolvePanelDeck(convId);
     return {
       viewData: {
         conversationId: convId,
@@ -860,7 +863,7 @@ export function activate(context) {
         styleFamilies: STYLE_FAMILIES,
         prototypeMeta: PROTOTYPE_META,
         iconCatalog: ICON_CATALOG,
-        uiHint: lastHint,
+        uiHint,
       },
     };
   }
@@ -908,8 +911,11 @@ export function activate(context) {
       tools: buildAgentTools(store, {
         revealPanel: context.revealPanel,
         notifyAll,
-        setHint: (hint) => {
-          lastHint = hint;
+        setHint: (convId, hint, open = false) => {
+          const key = convId || '__global__';
+          const panel = panels.get(key);
+          if (!open && panel && panel.deckId !== hint.deckId) return;
+          panels.set(key, { deckId: hint?.deckId ?? null, hint });
         },
         getBuilding: (id) => buildingDecks.has(id),
         setBuilding: (id, flag) => {
@@ -924,7 +930,7 @@ export function activate(context) {
           key: 'ppt-studio-active-deck',
           tag: false,
           render(input) {
-            return projector.renderForConversation(input?.conversationId);
+            return projector.renderForConversation(input?.conversationId) || undefined;
           },
         },
       ],
@@ -944,6 +950,11 @@ export function activate(context) {
               notifyAll();
               return envSnapshot;
             }
+            case 'showHome': {
+              panels.set(sessionKey, { deckId: null });
+              notifyAll();
+              return { ok: true };
+            }
             case 'createDeck': {
               const env = await checkEnvironment();
               const deck = store.createDeck({
@@ -954,20 +965,20 @@ export function activate(context) {
                 conversationId: convId,
                 sample: Boolean(params.sample),
               });
-              selectedDeckBySession.set(sessionKey, deck.id);
-              lastHint = {
+              const hint = {
                 deckId: deck.id,
                 tab: params.sample ? 'slides' : 'outline',
                 slideIndex: params.sample ? 3 : 1,
                 ts: Date.now(),
               };
+              panels.set(sessionKey, { deckId: deck.id, hint });
               notifyAll();
               return deck;
             }
             case 'selectDeck': {
               const deck = store.getDeck(params.deckId || params.deckRef);
               if (!deck) throw new Error('目标文稿不存在');
-              selectedDeckBySession.set(sessionKey, deck.id);
+              panels.set(sessionKey, { deckId: deck.id });
               if (convId && params.attach !== false) {
                 store.attachDeck(convId, deck.id);
               }
@@ -977,7 +988,7 @@ export function activate(context) {
             case 'attachSession': {
               if (!convId) throw new Error('当前面板未关联活动对话，请先在对话中打开或点击「临时对话」');
               const attached = store.attachDeck(convId, params.deckId ?? null);
-              if (attached) selectedDeckBySession.set(sessionKey, attached.id);
+              panels.set(sessionKey, { deckId: attached?.id ?? null });
               notifyAll();
               return { attachedDeckId: attached?.id || null };
             }
@@ -988,8 +999,8 @@ export function activate(context) {
             }
             case 'deleteDeck': {
               const res = store.deleteDeck(params.deckId);
-              if (selectedDeckBySession.get(sessionKey) === res.deletedId) {
-                selectedDeckBySession.delete(sessionKey);
+              for (const [key, panel] of panels) {
+                if (panel.deckId === res.deletedId) panels.delete(key);
               }
               notifyAll();
               return res;

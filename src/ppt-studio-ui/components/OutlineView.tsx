@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -27,11 +27,13 @@ export function OutlineView({
   deck,
   snapshot,
   next,
+  onChanged,
   goSlides,
 }: {
   deck: DeckRecord;
   snapshot: PptSnapshot;
   next: () => void;
+  onChanged: (changed: boolean) => void;
   goSlides?: () => void;
 }) {
   const [title, setTitle] = useState(deck.title);
@@ -46,6 +48,10 @@ export function OutlineView({
     title !== deck.title ||
     JSON.stringify(brief) !== JSON.stringify(deck.brief) ||
     JSON.stringify(items) !== JSON.stringify(deck.outline);
+  useEffect(() => {
+    onChanged(isDirty);
+    return () => onChanged(false);
+  }, [isDirty, onChanged]);
 
   function resetChanges() {
     setTitle(deck.title);

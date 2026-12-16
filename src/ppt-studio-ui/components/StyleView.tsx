@@ -1,5 +1,5 @@
 import { upload } from './VisualEditor';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, LayoutGrid, PanelBottom, Sparkles } from 'lucide-react';
 import { dispatchToAi, invoke, notifyHost } from '../bridge';
 import { buildDefaultStyle, titleOf, report, type EditorDeck } from '../model';
@@ -49,10 +49,12 @@ export function StyleView({
   deck,
   snapshot,
   next,
+  onChanged,
 }: {
   deck: EditorDeck;
   snapshot: PptSnapshot;
   next: () => void;
+  onChanged: (changed: boolean) => void;
 }) {
   const [selected, set] = useState(deck.style);
   const [index, pick] = useState(0);
@@ -87,6 +89,10 @@ export function StyleView({
   const font = snapshot.env.recommendedFont;
   const family = families.find((f) => f.id === selected.familyId);
   const isDirty = JSON.stringify(selected) !== JSON.stringify(deck.style);
+  useEffect(() => {
+    onChanged(isDirty);
+    return () => onChanged(false);
+  }, [isDirty, onChanged]);
 
   const samples = styleSamples(deck, snapshot);
   const sample = samples[Math.min(index, samples.length - 1)];

@@ -110,9 +110,11 @@ function hydrateDeckRow(row) {
   };
 }
 
-function summarizeDeckRow(row) {
+function summarizeDeckRow(row, includeCover) {
   const deck = hydrateDeckRow(row);
+  const first = includeCover && deck.style && deck.slides[0];
   return {
+    ...(first && { preview: { style: deck.style, slide: { id: first.id, prototype: first.prototype, slots: first.slots } } }),
     id: deck.id,
     code: deck.code,
     title: deck.title,
@@ -270,11 +272,11 @@ export function openPptStore(dataDirectory) {
     return null;
   }
 
-  function listDecks({ includeArchived = false } = {}) {
+  function listDecks({ includeArchived = false, includeCovers = false } = {}) {
     const rows = includeArchived
       ? db.prepare(`SELECT * FROM decks ORDER BY updated_at DESC`).all()
       : db.prepare(`SELECT * FROM decks WHERE archived = 0 ORDER BY updated_at DESC`).all();
-    return rows.map(summarizeDeckRow);
+    return rows.map((row) => summarizeDeckRow(row, includeCovers));
   }
 
   function createDeck({

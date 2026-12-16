@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -17,6 +18,7 @@ import {
 import { usePptBridge, dispatchToAi, invoke, notifyHost, retryBridge, openTemporaryChat } from './bridge';
 import { report, type EditorDeck } from './model';
 import type { PptSnapshot, StudioTab, DeckRecord } from './types';
+import { DeckLibrary } from './components/DeckLibrary';
 import { OutlineView } from './components/OutlineView';
 import { StyleView } from './components/StyleView';
 import { SlidesView, type Mode } from './components/SlidesView';
@@ -54,6 +56,7 @@ export function PptStudioApp() {
       </div>
     );
   const d = snapshot.activeDeck;
+  if (!d && snapshot.decks.length) return <DeckLibrary snapshot={snapshot} />;
   if (!d) return <Welcome conversationId={snapshot.conversationId} />;
   return <Studio key={d.id} snapshot={snapshot} deck={d as EditorDeck} />;
 }
@@ -125,6 +128,14 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
     [draft, dirty] = useState(false);
   const [name, rename] = useState(deck.title),
     [query, search] = useState('');
+  const [pageChanged, setPageChanged] = useState(false);
+  function home() {
+    if (draft || pageChanged || (menu === 'decks' && name !== deck.title)) {
+      setMenu('leave');
+      return;
+    }
+    invoke('showHome').catch(report);
+  }
   const last = useRef(0),
     playing = tab === 'slides' && mode === 'play',
     active = Math.max(0, Math.min(index, deck.slides.length - 1));
@@ -164,6 +175,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
   }, []);
   const canEdit = !!deck.styleLocked && deck.outlineConfirmed;
   const commands: [string, () => void][] = [
+    ['返回文稿首页', home],
     ['查看大纲', () => visit('outline')],
     ['新建文稿', () => create()],
     ['检查交付', () => visit('qa')],
@@ -181,6 +193,7 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
   const menuContent =
     menu === 'decks' ? (
       <>
+        <button className="line" onClick={home}><ArrowLeft />返回文稿首页</button>
         <div className="popover-quick-actions">
           <button
             className="secondary"
@@ -247,6 +260,17 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
             <Trash2 />
             <span>删除当前稿</span>
           </button>
+        </div>
+      </>
+    ) : menu === 'leave' ? (
+      <>
+        <div className="popover-confirm">
+          <b>还有未保存的修改</b>
+          <small>返回首页会放弃这些修改，已保存的内容会保留。</small>
+        </div>
+        <div className="row popover-confirm-actions">
+          <button className="secondary" onClick={dismiss}>继续编辑</button>
+          <button className="secondary danger" onClick={() => invoke('showHome').catch(report)}>放弃修改并返回</button>
         </div>
       </>
     ) : menu === 'delete' ? (
@@ -338,8 +362,10 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
       {!playing && (
         <header className="header">
           <div className="doc">
+            <button className="back-home" title="返回文稿首页" aria-label="返回文稿首页" onClick={home}>
+              <ArrowLeft /><span>首页</span>
+            </button>
             <button className="docname" title={deck.title} aria-expanded={menu === 'decks'} onClick={() => showMenu('decks')}>
-              <b className="logo">P</b>
               <span>{deck.title}</span>
               <ChevronDown className="doc-chevron" />
             </button>
@@ -422,10 +448,11 @@ function Studio({ deck, snapshot }: { deck: EditorDeck; snapshot: PptSnapshot })
           deck={deck}
           snapshot={snapshot}
           next={() => visit('style')}
+          onChanged={setPageChanged}
           goSlides={canEdit ? () => visit('slides') : undefined}
         />
       ) : tab === 'style' ? (
-        <StyleView key={deck.revision} deck={deck} snapshot={snapshot} next={() => visit('slides')} />
+        <StyleView onChanged={setPageChanged} key={deck.revision} deck={deck} snapshot={snapshot} next={() => visit('slides')} />
       ) : tab === 'qa' ? (
         <QaView
           deck={deck}

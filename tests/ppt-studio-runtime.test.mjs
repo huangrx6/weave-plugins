@@ -32,9 +32,9 @@ test('ppt-studio v1.1: 3 physical human gates, regular/temp chat handoff, SVG vi
     const tempConv = 'temp-ephemeral-session-abc';
     const controller = new AbortController();
 
-    // 1. Unattached conversations get 0-token section injection
-    assert.equal(section.render({ conversationId: regularConv }), null);
-    assert.equal(section.render({ conversationId: tempConv }), null);
+    // 1. Unattached conversations get 0-token section injection (undefined omits section in Pi Durable)
+    assert.equal(section.render({ conversationId: regularConv }), undefined);
+    assert.equal(section.render({ conversationId: tempConv }), undefined);
 
     // 2. Create deck inside a temporary chat (non-numeric ID)
     const created = parseResult(await tools.get('ppt_create_or_attach').execute({
@@ -317,4 +317,46 @@ test('ppt-studio all 12 prototypes (with redesigned cover) pass build, 0-error m
     ext.dispose();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('PPT library navigation stays local to a panel and preserves the conversation binding', async (t) => {
+  const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'ppt-library-'));
+  const ext = extMod.activate({ dataDirectory });
+  t.after(() => {
+    ext.dispose();
+    fs.rmSync(dataDirectory, { recursive: true, force: true });
+  });
+  const api = ext.dataSources['ppt-data'];
+  const session = { durableSessionId: 'library-test' };
+  const other = { durableSessionId: 'other' };
+  const state = (ctx = session) => api.read(ctx).viewData;
+  const deck = await api.invoke(session, 'createDeck', { sample: true });
+  assert.equal(state().activeDeck.id, deck.id);
+  assert.equal(state().decks[0].preview, undefined);
+  assert.equal(state(other).activeDeck, null);
+  assert.equal(state({}).activeDeck, null);
+  await api.invoke(other, 'selectDeck', { deckId: deck.id });
+  await api.invoke(session, 'showHome');
+  const home = state();
+  assert.equal(home.activeDeck, null);
+  assert.equal(home.attachedDeckId, deck.id);
+  assert.equal(home.uiHint, null);
+  assert.equal(home.decks[0].preview.slide.prototype, 'cover');
+  assert.equal(home.decks[0].preview.slide.notes, undefined);
+  assert.equal(state(other).activeDeck.id, deck.id);
+
+  const attach = toolMap(ext).get('ppt_create_or_attach');
+  await attach.execute({ action: 'attach', deckRef: deck.code }, { conversationId: other.durableSessionId });
+  assert.equal(state().activeDeck, null);
+  await attach.execute({ action: 'attach', deckRef: deck.code }, { conversationId: session.durableSessionId });
+  assert.equal(state().activeDeck.id, deck.id);
+  await api.invoke(session, 'showHome');
+  const next = await api.invoke(session, 'createDeck', { title: '季度计划' });
+  assert.equal(state().activeDeck.id, next.id);
+  await api.invoke(session, 'deleteDeck', { deckId: next.id });
+  assert.equal(state().activeDeck, null);
+  assert.equal(state().decks.length, 1);
+  await api.invoke(session, 'selectDeck', { deckId: deck.id });
+  assert.equal(state().activeDeck.id, deck.id);
+  assert.equal(state().uiHint, null);
 });
