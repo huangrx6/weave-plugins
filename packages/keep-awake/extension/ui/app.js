@@ -124,7 +124,7 @@ function buildGuardSummary(snapshot) {
   const parts = [];
   if (snapshot.capabilities.batteryGuardSupported) {
     parts.push(BATTERY_POLICY_SHORT[opts.onBatteryPolicy] || '拔电结束');
-    if (opts.lowBatteryThreshold > 0) parts.push(`≤${opts.lowBatteryThreshold}%`);
+    if (opts.lowBatteryThreshold > 0) parts.push(`≤ ${opts.lowBatteryThreshold}%`);
   }
   if (snapshot.capabilities.displayGuardSupported && opts.stopOnExternalDisplayRemoved) {
     parts.push('断屏结束');
@@ -175,52 +175,27 @@ function renderHero(error) {
   else if (state?.active) heroState = 'active';
   els.hero.dataset.state = heroState;
 
-  if (!state) {
-    els.heroValue.textContent = error ? '状态异常' : '正在读取…';
-    els.heroTag.hidden = true;
-    els.heroSub.textContent = error || '正在连接防休眠引擎';
-    els.primaryToggle.hidden = true;
-    els.retry.hidden = !error;
-    els.progressWrap.hidden = true;
-    return;
-  }
-
+  els.heroTag.textContent = error ? '防休眠异常'
+    : !state ? '正在读取状态'
+    : state.paused ? '防休眠已暂停'
+    : state.active ? '防休眠已开启'
+    : hasSession ? '防休眠未生效' : '防休眠已关闭';
   els.retry.hidden = !error;
-  els.primaryToggle.hidden = false;
-
-  if (!hasSession) {
-    els.heroValue.textContent = '未开启';
-    els.heroTag.hidden = true;
-    els.heroSub.textContent = error || '开启后电脑将保持唤醒';
-    els.primaryToggle.textContent = '开启';
-    els.primaryToggle.classList.remove('is-stop');
-    els.progressWrap.hidden = true;
-    return;
-  }
-
-  els.heroTag.hidden = false;
-  els.heroTag.textContent = error ? '异常' : state.status;
-  els.primaryToggle.textContent = '关闭';
-  els.primaryToggle.classList.add('is-stop');
+  els.primaryToggle.hidden = !state;
+  els.primaryToggle.textContent = hasSession ? '关闭' : '开启';
   els.progressWrap.hidden = !isTimed;
 
-  if (isTimed) {
+  if (isTimed && heroState === 'active') {
     const end = new Date(state.endsAt);
-    const when = (end.toDateString() === new Date().toDateString() ? '' : '明天 ') +
-      end.toLocaleTimeString('zh-CN', { hour:'2-digit', minute:'2-digit', hour12:false });
-    els.heroSub.textContent = error
-      || (state.paused
-        ? '电池供电已暂停 · 插电后自动恢复'
-        : state.untilLabel
-          ? `直到 ${state.untilLabel} 自动结束`
-          : when + ' 结束');
-  } else {
-    els.heroValue.textContent = '持续唤醒';
-    els.heroSub.textContent = error
-      || (state.paused
-        ? '电池供电已暂停 · 插电后自动恢复'
-        : '点击「关闭」可恢复系统休眠');
+    const day = end.toDateString() === new Date().toDateString() ? ' ' : '明天 ';
+    const when = end.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    els.heroTag.textContent = `唤醒至${day}${when}`;
   }
+  if (!isTimed) {
+    els.heroValue.textContent = !state ? '防休眠' : hasSession ? '持续唤醒' : '正常休眠';
+  }
+  els.heroSub.textContent = error || (state?.paused ? '电池供电已暂停，插电后自动恢复' : '');
+  els.heroSub.hidden = !els.heroSub.textContent;
 }
 
 function durationLabel(minutes) {
@@ -241,11 +216,10 @@ function renderPresets() {
   if (pinned.nextElementSibling !== next) grid.insertBefore(pinned, next);
   for (const btn of [...fixed, pinned]) {
     const isFavorite = Number(btn.dataset.minutes) === favorite;
-    btn.classList.toggle('is-favorite', isFavorite);
     btn.title = isFavorite ? '常用时长' : '';
   }
   const mode = state?.mode;
-  $('#preset-title').textContent = mode && mode !== 'off' ? '重新定时' : '定时唤醒';
+  $('#preset-title').textContent = hasDeadline() ? '重新定时' : mode === 'indefinite' ? '定时结束' : '定时唤醒';
   const totalMinutes = state?.startedAt && state?.endsAt
     ? Math.round((state.endsAt - state.startedAt) / 60_000)
     : null;
@@ -254,7 +228,8 @@ function renderPresets() {
     button.classList.toggle('is-selected', selected);
     button.setAttribute('aria-pressed', String(selected));
   }
-  els.customToggle.classList.toggle('is-selected', !els.custom.hidden || mode === 'until');
+  grid.hidden = !els.custom.hidden;
+  els.customToggle.textContent = els.custom.hidden ? '自定义' : '返回预设';
 }
 
 function render() {
@@ -269,8 +244,8 @@ function render() {
     const options = state.options || {};
     els.displaySleep.checked = Boolean(options.allowDisplaySleep);
     els.displaySleepSub.textContent = options.allowDisplaySleep
-      ? '系统保持唤醒，屏幕可自动熄灭'
-      : '同时保持屏幕常亮不熄灭';
+      ? '屏幕熄灭后，电脑仍保持唤醒'
+      : '防休眠期间，屏幕保持常亮';
 
     els.screenSaverRow.hidden = !state.capabilities.screenSaverSupported;
     els.screenSaver.checked = Boolean(options.screenSaverEnabled);
@@ -305,6 +280,7 @@ function render() {
     }
 
     els.guardSummary.textContent = buildGuardSummary(state);
+    els.guardSummary.title = els.guardSummary.textContent;
   }
 
   const disabled = !actionable();
@@ -398,7 +374,9 @@ els.guardToggle.addEventListener('click', () => {
   const nextOpen = els.guardBody.hidden;
   els.guardBody.hidden = !nextOpen;
   els.guardToggle.setAttribute('aria-expanded', String(nextOpen));
+  els.guardToggle.setAttribute('aria-label', nextOpen ? '返回防休眠面板' : '电源保护');
   reportHeight();
+  window.scrollTo(0, 0);
 });
 
 document.addEventListener('click', event => {
@@ -480,7 +458,10 @@ els.lidSwitch.addEventListener('change', () => {
 
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  if (!els.custom.hidden) {
+  if (!els.guardBody.hidden) {
+    els.guardToggle.click();
+    els.guardToggle.focus();
+  } else if (!els.custom.hidden) {
     setCustomOpen(false);
     els.customToggle.focus();
   } else transport.close();

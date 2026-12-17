@@ -84,7 +84,7 @@
       "summary": "全局控制电脑休眠，可持续唤醒或定时关闭。",
       "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
       "keywords": ["防休眠", "保持唤醒", "屏幕保护", "电源", "合盖运行", "咖啡因", "amphetamine", "keep awake", "caffeine"],
-      "publishedAt": "2026-12-16T20:32:20.645Z",
+      "publishedAt": "2026-12-17T05:05:09.188Z",
       "media": {
         "cover": {
           "dark": "previews/keep-awake-cover-dark.webp",
