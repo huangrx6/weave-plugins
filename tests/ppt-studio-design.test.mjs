@@ -683,3 +683,15 @@ test('a full-width preference yields to side-by-side packing before asking for l
   assert.ok(plan.elements.some(e=>e.data==='确认日期'));
   assert.equal(blocks[1].wide,true);
 });
+
+test('a narrow metric keeps a time on one line alongside its checklist', () => {
+  const style = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  const blocks = [
+    { kind: 'number', title: '截止时间', text: '17:00' },
+    { kind: 'checks', primary: true, title: '逐项核对', rows: Array(4).fill(['门店名单', '对照本月记录确认范围与数量']) },
+  ];
+  const plan = compileSlide({ prototype: 'compose', slots: { title: '验收', blocks } }, style);
+  const metric = plan.elements.find(e => e.data === '17:00').options;
+  assert.ok(metric.fontSize * 5 * 0.59 * 1.12 <= metric.w * 72);
+  assert.ok(metric.fontSize >= 24);
+});

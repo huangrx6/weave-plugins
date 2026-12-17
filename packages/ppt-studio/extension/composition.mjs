@@ -208,7 +208,12 @@ export function compose(ctx) {
   for (const { rects } of choices) {
     plan.elements.length = cursor;
     renderCandidate(ctx, list, frame, rects);
-    const overflow = plan.elements.slice(cursor).find((e) => !fits(e, units));
+    const overflow = plan.elements.slice(cursor).find((e) => {
+      const { objectName, fontSize, w } = e.options;
+      const index = objectName.match(/^block-(\d+)-text$/)?.[1];
+      if (list[index]?.kind === 'number' && units(e.data) * fontSize * 1.12 > 72 * w) return true;
+      return !fits(e, units);
+    });
     if (!overflow) {
       delete plan.layoutError;
       return;
@@ -276,7 +281,9 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
     if (kind === 'quote') shape(key + 'quote-badge', x, y, 0.063, h, tone);
     const inset = kind === 'quote' ? 0.24 : 0;
     const size = kind === 'number' ? 76 : kind === 'quote' ? 32 : primary ? 31 : 23;
-    write('text', b.text, x + inset, y, w - inset, h, size, {
+    // Keep a time, percentage or count together, even in a tall narrow column.
+    const displaySize = kind === 'number' ? Math.min(size, (w * 72) / (units(b.text) * 1.12)) : size;
+    write('text', b.text, x + inset, y, w - inset, h, displaySize, {
       bold: kind !== 'text' || primary === true,
       color: kind === 'number' ? tone : C.text,
     });
