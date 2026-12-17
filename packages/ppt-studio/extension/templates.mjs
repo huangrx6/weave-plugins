@@ -1,3 +1,4 @@
+import { compose } from './composition.mjs';
 import { diagramKind, drawDiagram } from './diagrams.mjs';
 import { enterprisePage, header } from './enterprise.mjs';
 import { usesJourney } from './interiors.mjs';
@@ -11,14 +12,20 @@ export function applyTemplate(ctx) {
     family: { cover: id },
     previewFrames,
   } = ctx;
+  if (proto === 'compose') {
+    header(ctx, brand);
+    compose(ctx);
+    corporateFooter(ctx);
+    return true;
+  }
   // Explicit diagram data takes precedence over a previous slide's variant.
   // Preserve all labels even when switching to a different theme.
-  const kind = diagramKind(proto,s);
+  const kind = diagramKind(proto, s);
   if (kind) {
-    if(id==='enterprise') header(ctx,brand);
+    if (id === 'enterprise') header(ctx, brand);
     else ctx.title();
-    drawDiagram(ctx,kind);
-    if(id==='enterprise') corporateFooter(ctx);
+    drawDiagram(ctx, kind);
+    if (id === 'enterprise') corporateFooter(ctx);
     else ctx.footer();
     return true;
   }
@@ -26,6 +33,15 @@ export function applyTemplate(ctx) {
   const auto = !s.variant || s.variant === 'auto';
   const photo = plan.frames.some((f) => !f.disabled && (f.path || (previewFrames && !f.optional)));
   if (proto === 'cover') {
+    if (
+      (id === 'enterprise' || s.rows?.length) &&
+      auto &&
+      !photo &&
+      s.canvasEdits?.layout !== 'cover-enterprise'
+    ) {
+      opening(ctx);
+      return true;
+    }
     // Preserve explicit image placement and give very long titles the entire slide.
     if (
       photo ||
@@ -115,6 +131,62 @@ function corporateFooter(ctx, x = ctx.M, w = ctx.L) {
       floor: 10,
     });
 }
+// Opening spread. The right rail is part of the story (dates, decisions or
+// handoffs supplied by the author). No logo, slogan or sample data is invented.
+function opening(ctx) {
+  const { M, L, s, plan, C, text, shape, rule, blendHex, F, units, fit } = ctx;
+  const bg = blendHex('071626', C.primary, 0.11);
+  const highlight = '79E5C0';
+  const rows = Array.isArray(s.rows) ? s.rows.filter((r) => Array.isArray(r) && r.length).slice(0, 4) : [];
+  const width = rows.length ? L * 0.575 : L;
+  plan.background.color = bg;
+  plan.layout = 'cover-opening';
+  const logo = ctx.style.brand?.logo;
+  if (logo) brand(ctx, true, M, L);
+  const banner = [ctx.style.brand?.name, s.eyebrow].filter(Boolean).join('    /    ');
+  text('cover-eyebrow', banner, M, 0.55, L - (logo ? 3.1 : 0), 0.44, 17, { color: highlight, bold: true });
+  rule(M, 1.22, L, '456077', 0.015);
+  const short = units(s.title) <= 9 && !String(s.title).includes('\n');
+  const size = fit(s.title, width, 2.53, rows.length ? 63 : 76, 36, short ? 1 : 2);
+  text('cover-title', s.title, M, 1.63, width, 2.53, size, {
+    bold: true,
+    face: F.title,
+    color: 'FFFFFF',
+    valign: 'bottom',
+    floor: 36,
+  });
+  text('cover-subtitle', s.subtitle, M, 4.51, width, 1.14, 23, { color: 'D5E3F0', valign: 'top' });
+  const x = M + width + 0.6,
+    w = L - width - 0.6,
+    pitch = 4.39 / rows.length;
+  if (rows.length) shape('schedule', x - 0.14, 1.49, w + 0.14, 4.51, bg);
+  rows.forEach(([a, b], i) => {
+    const y = 1.54 + i * pitch;
+    const mid = y + pitch / 2;
+    const r = 0.095;
+    if (i < rows.length - 1)
+      shape('route-' + i + '-badge', x - 0.015, mid + r, 0.03, pitch - r * 2, '437B80');
+    shape('stop-' + i + '-badge', x - r, mid - r, r * 2, r * 2, highlight, 'ellipse');
+    const sx = x + 0.36;
+    const ink = i === 0 ? highlight : 'FFFFFF';
+    text('milestone-' + i, a, sx, y + 0.04, w - 0.37, pitch * 0.53, 31, {
+      bold: true,
+      color: ink,
+      lines: 1,
+      valign: 'bottom',
+    });
+    text('event-' + i, b, sx, y + pitch * 0.56 + 0.04, w - 0.37, pitch * 0.4 - 0.04, 17, {
+      color: 'C3D4E6',
+      valign: 'top',
+    });
+  });
+  rule(M + 1.23, 6.1, L - 1.23, '456077', 0.015);
+  rule(M, 6.1, 1.23, highlight, 0.015);
+  text('cover-meta', s.meta, M, 6.39, L, 0.45, 15, { color: 'C3D4E6' });
+  const source = [ctx.style.brand?.footer, s.source].filter(Boolean).join('    /    ');
+  text('footer-source', source, M, 6.88, L, 0.23, 11, { color: 'C3D4E6', floor: 10 });
+}
+
 function stripe({ rule, C }, x, y, w) {
   rule(x, y, w * 0.42, C.accent, 0.022);
   rule(x + w * 0.42, y, w * 0.58, C.secondary, 0.022);

@@ -1,3 +1,4 @@
+import { componentErrors } from './composition.mjs';
 import { diagramKind, pointLimit } from './diagrams.mjs';
 // Only plain data here. This module runs in both the sandbox view and the extension.
 export const DIRECTIONS = {
@@ -59,6 +60,7 @@ export function direction(style) {
 }
 export const canIllustrate = (s) => ['cover', 'split'].includes(s.prototype);
 export function variants(slide) {
+  if(slide.prototype==='compose')return {auto:'按组件内容排版'};
   if(diagramKind(slide.prototype,slide.slots || {})) return { auto: '按业务关系排版' };
   if (canIllustrate(slide))
     return { auto: '跟随主题', left: '图左文右', right: '图右文左', square: '方形插图', plain: '无图排版' };
@@ -233,6 +235,9 @@ export function contentErrors(entry, page) {
   const filled = (x) => (typeof x === 'string' || typeof x === 'number') && String(x).trim().length > 0;
   const list = (a) => Array.isArray(a) && a.length > 0 && a.every(filled);
   if (!['quote', 'statement'].includes(p) && !filled(s.title)) fail('缺少标题 title');
+  if(p==='compose')componentErrors(s).forEach(fail);
+  if(s.blocks && p!=='compose')fail('使用 blocks 时请将 prototype 改为 compose');
+  if(p==='cover'&&s.rows!=null&&(!Array.isArray(s.rows)||s.rows.length>4||s.rows.some(r=>!list(r)||r.length!==2)))fail('封面 rows 最多 4 行，每行填写时间和动作两列');
   if (p === 'quote' && !filled(s.quote)) fail('缺少 quote 引文');
   if(p==='quote' && s.items?.length) {
     if(String(s.quote||'').length>40||String(s.quote||'').includes('\n'))fail('有批注的引文请控制在一行、40 字内，长引文请拆页');

@@ -118,6 +118,7 @@ const examples = {
 const common = { stats: travel, points: features, process: route, compare: views };
 export const interiorOptions = [
   { value: 'featured', label: '精选内页' },
+  { value: 'compose', label: '自由组合' },
   { value: 'layers', label: '业务架构' },
   { value: 'stats', label: '指标对比' },
   { value: 'points', label: '并列要点' },
@@ -125,6 +126,36 @@ export const interiorOptions = [
   { value: 'compare', label: '方案对照' },
 ];
 export function galleryPage(id, mode = 'featured') {
+  if (mode === 'compose')
+    return {
+      id: 'example-' + id,
+      prototype: 'compose',
+      slots: {
+        title: '沿河步行，少走十五分钟',
+        blocks: [
+          {
+            kind: 'bars',
+            title: '步行用时（分钟）',
+            rows: [
+              ['街区线', '45'],
+              ['沿河线', '30'],
+            ],
+            primary: true,
+          },
+          { kind: 'number', title: '节省时间', text: '15 分钟' },
+          {
+            kind: 'path',
+            title: '沿河路线',
+            wide: true,
+            rows: [
+              ['老街', '车站集合'],
+              ['河岸', '沿步道向北'],
+              ['码头', '观景台会合'],
+            ],
+          },
+        ],
+      },
+    };
   if (mode === 'layers') return { id: 'example-' + id, prototype: 'points', slots: network };
   const [prototype, slots] = Object.hasOwn(common, mode)
     ? [mode, common[mode]]

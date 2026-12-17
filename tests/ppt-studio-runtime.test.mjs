@@ -265,7 +265,7 @@ test('ppt-studio v1.1: 3 physical human gates, regular/temp chat handoff, SVG vi
   }
 });
 
-test('ppt-studio all 12 prototypes (with redesigned cover) pass build, 0-error measurement, and OOXML validation', async () => {
+test('ppt-studio all slide prototypes (with redesigned cover) pass build, 0-error measurement, and OOXML validation', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-ppt-12proto-'));
   const ext = extMod.activate({ dataDirectory: tmpDir });
   try {
@@ -298,7 +298,7 @@ test('ppt-studio all 12 prototypes (with redesigned cover) pass build, 0-error m
       mode: 'replace',
       slides: allSlides,
     }, { conversationId: conv }));
-    assert.equal(upRes.slideCount, 12);
+    assert.equal(upRes.slideCount, PROTOTYPE_LIST.length);
 
     const envState = parseResult(await tools.get('ppt_get_state').execute({}, { conversationId: conv }));
     const qaRes = parseResult(await tools.get('ppt_build_and_qa').execute({

@@ -70,7 +70,9 @@ export function TemplateGallery({
               <SlideCanvas
                 deckId="templates"
                 style={buildDefaultStyle(snapshot.env.recommendedFont, family.id)}
-                slide={inside ? (galleryPage(family.id, mode) as SlideEntry) : cover}
+                slide={inside ? (galleryPage(family.id, mode) as SlideEntry) : family.id==='enterprise'?{
+                  ...cover,slots:{...cover.slots,eyebrow:'周末导览',rows:[['09:00','老街集合'],['10:30','沿河漫步'],['12:00','码头午餐']]}
+                }:cover}
                 pageNum={inside ? 2 : 1}
                 totalPages={8}
               />

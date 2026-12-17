@@ -15,7 +15,8 @@
 
 | prototype | slots |
 | --- | --- |
-| cover | title，可选 eyebrow、subtitle、meta |
+| cover | title，可选 eyebrow、subtitle、meta 和 rows 时间轴，每行 [时间,动作] |
+| compose | title、blocks 数组，另可写 eyebrow、source、note |
 | section | title、number、subtitle |
 | statement | statement，可选 title、supporting |
 | points | title、items 数组，普通要点 1–4 项，每项 heading、body。架构图最多 6 层，每层可写 nodes。分支图另写中心 heading。 |
@@ -27,6 +28,18 @@
 | table | title、headers 文本数组、rows 等宽二维数组，每页最多 8 行，可选 note |
 | quote | quote、author、role，逐句批注加 items |
 | closing | title、subtitle、nextSteps 文本数组、contact |
+
+## 自由组合
+
+可在同一页放 1–6 个独立组件。按阅读顺序给 blocks，每个组件必填 kind，可选 title、primary、wide。插件按字数、表格列宽、比例关系和可读字号选择左右分区或上下分区并递归排布。位置不足时取消 wide，精简长标签，或把扩展说明移到 notes。无须自行计算坐标。
+
+- quote、text、number 使用 text 字符串。
+- list、checks、path 用 rows，每行 1–2 列。timeline 每行时间和事件，或时间、负责人和事件。layers 每行层名后接 1–5 个节点。
+- bars 用 [名称,数值]，仅用同一口径的数、百分比或同分母计数。table 首行是表头。每项 rows 最多六行。
+
+```json
+{"prototype":"compose","slots":{"title":"步行时间与路线","blocks":[{"kind":"bars","title":"分钟","rows":[["老城","45"],["河岸","30"]],"primary":true},{"kind":"number","title":"节省","text":"15 分钟"},{"kind":"path","wide":true,"rows":[["出发","车站"],["沿河","步道"],["抵达","码头"]]}]}}
+```
 
 ## 业务配图
 
@@ -69,7 +82,7 @@
 
 - enterprise 的封面用两行以内的标题，每行建议不超过 10 个汉字。版本或材料类型放 eyebrow，受众和日期放 meta。企业或部门与页脚可写入 style.brand，如 `{"familyId":"enterprise","brand":{"name":"门店运营组","footer":"内部培训资料"}}`。只使用用户提供的品牌信息，缺省时留空。需要标志时在面板上传。
 - anime 的 points 和短流程用分镜。每格写一个动作，3–4 格即可。sketch 的 points 会圈注编号，process 会分区记录步骤。勿在 heading 里重复编号。
-- 三种模板的自动封面均有离线底图。想保留底图就省略 visuals、imagePrompt、image 和 imageSide。用户指定主图时再写相应画面。图文页配图的画法和光影会跟随所选风格。
+- 企业自动封面使用原生文字和时间轴。另两种自动封面有离线底图。想保留底图就省略 visuals、imagePrompt、image 和 imageSide。用户指定主图时再写相应画面。图文页配图的画法和光影会跟随所选风格。
 
 ## 配图
 

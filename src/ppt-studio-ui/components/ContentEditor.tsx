@@ -1,8 +1,10 @@
 import { Choice } from '../../shared/Choice';
-import { Plus, Trash2 } from 'lucide-react';
+import { blocks, prose } from '../../../packages/ppt-studio/extension/composition.mjs';
+import { Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import type { SlideEntry } from '../types';
 const fields = {
-  cover: 'eyebrow title subtitle meta',
+  cover: 'eyebrow title subtitle rows meta',
+  compose: 'eyebrow title blocks note source',
   section: 'number title subtitle',
   statement: 'title statement supporting source',
   points: 'eyebrow title heading items note source',
@@ -78,6 +80,18 @@ const multi = [
 ];
 export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v: SlideEntry) => void }) {
   function field(k: string, value: any, update: (v: any) => void, nested = false): React.ReactNode {
+    if (k === 'blocks') return <BlockEditor key={k} value={value || []} update={update} />;
+    if (k === 'rows' && slide.prototype === 'cover')
+      return (
+        <ArrayEditor
+          key={k}
+          field="rows"
+          label="企业封面 · 时间 | 动作"
+          value={value}
+          change={update}
+          strict
+        />
+      );
     const name =
       k === 'heading' && slide.prototype === 'points' && !nested
         ? '分支图中心（不填则按要点或分层排版）'
@@ -172,11 +186,13 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
   );
 }
 function ArrayEditor({
+  strict = false,
   field,
   label,
   value,
   change,
 }: {
+  strict?: boolean;
   field: string;
   label: string;
   value: any;
@@ -184,11 +200,13 @@ function ArrayEditor({
 }) {
   const table = field === 'rows',
     comma = ['headers', 'categories', 'values'].includes(field);
-  const text = (value || []).map((v: any) => (table ? v.join(' | ') : v)).join(comma ? '，' : '\n');
+  const text = (value || [])
+    .map((v: any) => (table ? v.join(strict ? '|' : ' | ') : v))
+    .join(comma ? '，' : '\n');
   function edit(s: string) {
     const parseComma = (str: string) => str.split(/[,，\t]/).map((t) => t.trim());
     const parseRow = (str: string) =>
-      /[|\t]/.test(str) ? str.split(/[|\t]/).map((t) => t.trim()) : parseComma(str);
+      strict || /[|\t]/.test(str) ? str.split(/[|\t]/).map((t) => (strict ? t : t.trim())) : parseComma(str);
     const values = !s ? [] : comma ? parseComma(s) : s.split('\n');
     change(
       field === 'values'
@@ -203,5 +221,116 @@ function ArrayEditor({
       {label} · {comma ? '逗号分隔' : table ? '每行一条，列用 | 分隔' : '每行一条'}
       <textarea rows={table ? 5 : 3} value={text} onChange={(e) => edit(e.target.value)} />
     </label>
+  );
+}
+
+type Component = {
+  kind: string;
+  title?: string;
+  text?: string;
+  rows?: string[][];
+  primary?: boolean;
+  wide?: boolean;
+};
+function BlockEditor({ value, update }: { value: Component[]; update: (v: Component[]) => void }) {
+  const catalog: Record<string, string[]> = blocks;
+  function move(i: number, delta: number) {
+    const next = value.slice();
+    next.splice(i + delta, 0, ...next.splice(i, 1));
+    update(next);
+  }
+  return (
+    <div className="group">
+      <div className="row spread group-head">
+        <b>视觉组件</b>
+        <button
+          className="secondary"
+          disabled={value.length >= 6}
+          onClick={() => update([...value, { kind: 'text', text: '' }])}
+        >
+          <Plus />
+          添加
+        </button>
+      </div>
+      {value.map((item, i) => {
+        const edit = (patch: Partial<Component>) =>
+          update(value.map((v, j) => (i === j ? { ...v, ...patch } : v)));
+        return (
+          <div className="group-item" key={i}>
+            <div className="row spread group-item-head">
+              <span className="group-item-badge">{i + 1}</span>
+              <div className="row">
+                <button className="icon-btn" aria-label="上移组件" disabled={!i} onClick={() => move(i, -1)}>
+                  <ArrowUp />
+                </button>
+                <button
+                  className="icon-btn"
+                  aria-label="下移组件"
+                  disabled={i === value.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <ArrowDown />
+                </button>
+                <button
+                  className="icon-btn danger"
+                  aria-label="移除组件"
+                  disabled={value.length === 1}
+                  onClick={() => update(value.filter((_, j) => i !== j))}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            </div>
+            <Choice
+              label="组件类型"
+              value={item.kind}
+              options={Object.entries(catalog).map(([value, [label]]) => ({ value, label }))}
+              onChange={(kind) => {
+                if (prose(kind) === prose(item.kind)) return edit({ kind });
+                if (prose(kind))
+                  edit({ kind, text: item.rows?.map((r) => r.join(' ')).join('\n'), rows: undefined });
+                else edit({ kind, rows: item.text?.split('\n').map((v) => [v]) || [], text: undefined });
+              }}
+            />
+            <label>
+              小标题
+              <textarea rows={1} value={item.title || ''} onChange={(e) => edit({ title: e.target.value })} />
+            </label>
+            {prose(item.kind) ? (
+              <label>
+                {catalog[item.kind]?.[1]}
+                <textarea rows={2} value={item.text || ''} onChange={(e) => edit({ text: e.target.value })} />
+              </label>
+            ) : (
+              <ArrayEditor
+                field="rows"
+                label={catalog[item.kind]?.[1] || '内容'}
+                value={item.rows}
+                change={(rows) => edit({ rows })}
+                strict
+              />
+            )}
+            <div className="row">
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={!!item.primary}
+                  onChange={(e) => edit({ primary: e.target.checked })}
+                />
+                重点
+              </label>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={!!item.wide}
+                  onChange={(e) => edit({ wide: e.target.checked })}
+                />
+                通栏
+              </label>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

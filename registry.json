@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-17T00:33:14.050Z",
+  "updatedAt": "2026-12-17T00:53:27.309Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -383,7 +383,7 @@
             },
             {
               "name": "ppt_set_outline",
-              "description": "写入需求简报与逐页大纲（每页核心信息、唯一原型与配图/数据规划），写入后进入「待用户确认大纲」门禁，模型必须停下来等待用户确认。"
+              "description": "写入需求简报与逐页大纲（每页的核心信息、组件组合与配图规划），写入后进入「待用户确认大纲」门禁，模型必须停下来等待用户确认。"
             },
             {
               "name": "ppt_set_style",
@@ -395,7 +395,7 @@
             },
             {
               "name": "ppt_upsert_slides",
-              "description": "按 ppt-studio 页面规范写入。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。"
+              "description": "组合内页用 compose 和 slots.blocks，插件自动排版。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。"
             },
             {
               "name": "ppt_create_visual",
@@ -435,10 +435,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.9.1",
+          "version": "3.0.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "6f8077fb4679c95919a6fe08d4c8cf01f6246865e752a95f62ba18ddd9d79f3a",
-          "publishedAt": "2026-12-17T00:32:41.856Z"
+          "sha256": "7cba1bd8bf4bb60d7ed3c8eaa089ce4101feec9da3736830635162672e57d2fb",
+          "publishedAt": "2026-12-17T00:52:46.324Z"
         }
       ]
     },

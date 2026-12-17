@@ -360,6 +360,9 @@ export async function buildDeckPptx(deck, deckDir) {
   const env = await checkEnvironment();
   const style = normalizeStyle(deck.style || {}, env.recommendedFont);
   const plans = slides.map((entry, i) => compileSlide(entry, style, i + 1, slides.length));
+  plans.forEach((plan,i)=>{
+    if(plan.layoutError)throw new Error('第 '+(i+1)+' 页'+plan.layoutError);
+  });
   const iconCacheDir = path.join(deckDir, '.icon-cache');
   const iconMap = new Map();
 

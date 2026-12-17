@@ -396,7 +396,7 @@ test('illustrated templates use bundled art and respect manual layouts, user ima
   ]) {
     const style = buildDefaultStyle('Hiragino Sans GB', family);
     const cover = compileSlide(page, style);
-    assert.equal(cover.artwork, family);
+    assert.equal(cover.artwork, family === 'enterprise' ? undefined : family);
     assert.match(store.readAssetDataUrl(id, 'theme:' + family), /^data:image\/jpeg;base64,/);
     assert.match(cover.frames[0].prompt, pattern);
     assert.equal(compileSlide({ ...page, layout: { variant: 'plain' } }, style).artwork, undefined);
@@ -424,7 +424,8 @@ test('enterprise brand metadata survives style confirmation and coexists with so
     1,
     14,
   );
-  assert.equal(cover.artwork, 'enterprise');
+  assert.equal(cover.layout, 'cover-opening');
+  assert.equal(cover.artwork, undefined);
   assert.ok(cover.elements.some((e) => e.data === brand.name));
   for (const variant of ['plain', 'left', 'right']) {
     const page = compileSlide(
@@ -460,7 +461,8 @@ test('illustrated slides export their art, editable content and native diagrams 
     const { qa, buildMeta } = await runBuildAndQa({ slides, style, revision: 1 }, directory, {
       renderVisual: false,
     });
-    assert.ok(buildMeta.pptxBytes > 150000, family);
+    assert.ok(buildMeta.pptxBytes > (family === 'enterprise' ? 10000 : 150000), family);
+    if (family === 'enterprise') assert.ok(!fs.readFileSync(path.join(directory,'render.json'),'utf8').includes('"artwork":"enterprise"'));
     if (qa.measure.available) assert.deepEqual(qa.measure.issues, [], family);
     if (qa.structure.available) {
       assert.equal(qa.structure.passed, true, family);
@@ -618,4 +620,52 @@ test('annotated quotations use exact phrases and the timeline changes lanes only
   assert.equal(compileSlide(stats,style).elements.filter(e=>e.options.objectName.startsWith('unit-')).length,18);
   const {qa} = await runBuildAndQa({slides:[quote,timeline,stats],style,revision:1},directory,{renderVisual:false});
   if(qa.measure.available) assert.deepEqual(qa.measure.issues,[]);
+});
+
+test('free composition uses the actual content to pack editable components without losing order', async (t) => {
+  const { directory } = fixture(t);
+  const style = buildDefaultStyle('Hiragino Sans GB','enterprise');
+  const make=(...blocks)=>({prototype:'compose',slots:{title:'周末导览',blocks}});
+  const timeline={kind:'timeline',title:'安排',primary:true,rows:[['上午','领队','集合'],['中午','游客','用餐']]};
+  const quote={kind:'quote',text:'我想走河岸这条路'};
+  const checks={kind:'checks',rows:[['确认出发时间'],['带好地图']]};
+  const table={kind:'table',rows:[['项目','负责人'],['导览','领队'],['摄影','组员']]};
+  const example=galleryPage('enterprise','compose');
+  const pages=[example,make(timeline,quote,checks),make(table,{kind:'list',rows:[['集合','车站出发'],['返程','原路返回']]}),
+    make({kind:'layers',wide:true,rows:[['集合','车站','码头'],['分组','一组','二组','三组']]},
+      {kind:'text',text:'到达码头后集合'},checks)];
+  for(const page of pages) {
+    assert.deepEqual(validateSlideEntry(page,1),[]);
+    const plan=compileSlide(page,style);
+    assert.equal(plan.layoutError,undefined);
+    assert.equal(plan.regions.length,page.slots.blocks.length);
+    assert.deepEqual(plan.regions,compileSlide(page,style).regions);
+    for(const [i,r] of plan.regions.entries()) {
+      if(page.slots.blocks[i].wide) assert.ok(r.w>11);
+      for(const q of plan.regions.slice(i+1))
+        assert.ok(q.x>=r.x+r.w-.001 || q.y>=r.y+r.h-.001);
+      const children=plan.elements.filter(e=>e.options.objectName.startsWith('block-'+i+'-')&&e.type!=='shape');
+      assert.ok(children.length);
+      for (const {options:o} of children){
+        assert.ok(o.x>=r.x-.001 && o.y>=r.y-.001 && o.x+o.w<=r.x+r.w+.001 && o.y+o.h<=r.y+r.h+.001);
+      }
+    }
+  }
+  assert.ok(compileSlide(pages[2],style).elements.some(e=>e.type==='table'));
+  const cover={prototype:'cover',slots:{title:'河岸导览',rows:[['09:00','车站出发'],['10:00','码头集合']]}};
+  const plan=compileSlide(cover,style);
+  assert.equal(plan.artwork,undefined);
+  assert.ok(plan.elements.some(e=>e.type==='text' && e.data==='09:00'));
+  const {qa}=await runBuildAndQa({slides:[cover,...pages],style,revision:1},directory,{renderVisual:false});
+  if(qa.measure.available)assert.deepEqual(qa.measure.issues,[]);
+  if(qa.structure.available)assert.ok(qa.structure.rawText.includes('带好地图'));
+});
+
+test('composition rejects mixed scales, malformed rows and impossible geometry explicitly',()=>{
+  const entry=b=>({prototype:'compose',slots:{title:'示例',blocks:[b]}});
+  for(const b of [{kind:'bars',rows:[['甲','8/20'],['乙','2/5']]},{kind:'bars',rows:[['甲','40%'],['乙','3']]},
+    {kind:'table',rows:[['甲','乙'],['丙']]},{kind:'quote',rows:[['少了引语']]},{kind:'invalid'}])
+    assert.match(validateSlideEntry(entry(b),1).join(' '),/组件 1/);
+  const crowded=entry({kind:'text',text:'内容过多'.repeat(300)});
+  assert.match(compileSlide(crowded,buildDefaultStyle('Hiragino Sans GB','enterprise')).layoutError,/组件 1/);
 });

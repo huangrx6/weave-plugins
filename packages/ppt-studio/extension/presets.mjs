@@ -1,12 +1,13 @@
 import { pointLimit } from './diagrams.mjs';
 import { contentErrors, normalizeSlide } from './design.mjs';
 /**
- * Official PPT Studio presets, 12-prototype contracts,
+ * Official PPT Studio presets, prototype contracts,
  * strict style.json / content.json validators, and curated sample deck.
  */
 
 export const PROTOTYPE_LIST = Object.freeze([
   'cover',
+  'compose',
   'section',
   'statement',
   'points',
@@ -32,6 +33,16 @@ export const PROTOTYPE_META = Object.freeze({
       subtitle: '八家门店的两周试验',
       meta: '六月月报   ·   示例文稿',
     },
+  },
+  compose: {
+    id:'compose',label:'自由组合',short:'组合',description:'按业务内容组合数字、引用、流程、时间线、架构、表格与清单，自动计算版面。',
+    defaultSlots:{
+      title:'午间取餐先分流，再核对',
+      blocks:[
+        {kind:'number',title:'试点门店',text:'8 家'},
+        {kind:'path',title:'取餐流程',primary:true,rows:[['查看尾号','选取餐区'],['核对小票','确认餐品'],['取餐','离开取餐区']]}
+      ]
+    }
   },
   section: {
     id: 'section',
@@ -603,7 +614,7 @@ export const STYLE_FAMILIES = Object.freeze([
   {
     id: 'enterprise',
     name: '企业蓝图',
-    tagline: '玻璃环封面，统一页眉与编号',
+    tagline: '时间轴封面，业务组件自由组合',
     audience: '员工培训、技术方案、部门汇报',
     motif: '章节页眉、流程箭头与对照表',
     palettes: [

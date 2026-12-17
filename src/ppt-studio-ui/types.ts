@@ -4,6 +4,7 @@ export type PendingGate = 'outline' | 'style' | 'trial' | null;
 
 export type PrototypeId =
   | 'cover'
+  | 'compose'
   | 'section'
   | 'statement'
   | 'points'
