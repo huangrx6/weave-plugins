@@ -18,7 +18,7 @@ function updateText(slots: SlideEntry['slots'], before: string, after: string) {
   function visit(obj: any) {
     for (const [key, value] of Object.entries(obj)) {
       if (
-        ['canvasEdits', 'visuals', 'image', 'variant', 'imageSide', 'id', 'icon', 'locked', 'path'].includes(
+        ['geometry', 'rhythm', 'flow', 'canvasEdits', 'visuals', 'image', 'variant', 'imageSide', 'id', 'icon', 'locked', 'path'].includes(
           key,
         )
       )

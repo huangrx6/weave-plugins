@@ -34,6 +34,8 @@ export interface OutlineItem {
   coreMessage: string;
   prototype: PrototypeId;
   dataNote: string;
+  keyFacts?: string[];
+  visualSubject?: string;
 }
 
 export interface StyleSpec {
@@ -98,6 +100,7 @@ export interface MeasureIssue {
 }
 
 export interface QaReport {
+  copyReview?: {slide:number;checked:number;missing:string[];issues:string[]}[];
   preflightPassed?: boolean;
   runAt: number;
   durationMs: number;

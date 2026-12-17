@@ -13,6 +13,9 @@ import {
   Ruler,
   Sparkles,
 } from 'lucide-react';
+import { reviewCopy } from '../../../packages/ppt-studio/extension/copy-review.mjs';
+import { contentSuggestions } from '../../../packages/ppt-studio/extension/page-guide.mjs';
+import { reviewDesign } from '../../../packages/ppt-studio/extension/rhythm.mjs';
 import { build, report, remainingPages, type EditorDeck, visualPlan } from '../model';
 import { dispatchToAi, downloadBase64File, invoke } from '../bridge';
 import type { PptSnapshot } from '../types';
@@ -44,6 +47,10 @@ export function QaView({
   const [page, setPage] = useState(0),
     [zoom, setZoom] = useState(false),
     [working, set] = useState(false);
+  const review = qa?.copyReview ?? reviewCopy(deck.slides,deck.outline);
+  const checked = review.reduce((n,row)=>n+row.checked,0);
+  const unmatched = review.reduce((n,row)=>n+row.missing.length,0);
+  const suggestions = [...reviewDesign(deck.slides),...contentSuggestions(deck.slides,deck.style)];
   const missing = deck.slides.flatMap((s, i) =>
     visualPlan(s, deck.style, i)
       .filter((p) => !p.disabled && !p.path && !p.optional)
@@ -72,7 +79,8 @@ export function QaView({
   }
   const visual = qa?.visual,
     idx = Math.min(page, Math.max(0, (visual?.pages.length || 1) - 1));
-  const statusTone = qa?.passed ? 'is-ok' : qa ? 'is-warn' : '';
+  const copyWarnings = review.some(row=>row.issues.length);
+  const statusTone = qa?.passed && !copyWarnings ? 'is-ok' : qa ? 'is-warn' : '';
   return (
     <section className="qa-shell">
       <div className="scroll">
@@ -80,10 +88,10 @@ export function QaView({
           <div className={`qa-hero ${statusTone}`}>
             <div className="qa-hero-main">
               <span className={`qa-hero-icon ${statusTone}`}>
-                {qa?.passed ? <CheckCircle2 /> : qa ? <AlertTriangle /> : <FileCheck2 />}
+                {qa?.passed && !copyWarnings ? <CheckCircle2 /> : qa ? <AlertTriangle /> : <FileCheck2 />}
               </span>
               <div className="page-head-copy">
-                <h1>{!complete ? '阶段预检' : qa?.passed ? '交付检查已通过' : qa ? '有项目需要复核' : '构建与交付检查'}</h1>
+                <h1>{!complete ? '阶段预检' : qa?.passed ? (copyWarnings?'排版通过，正文待复核':'排版检查已通过') : qa ? '有项目需要复核' : '构建与交付检查'}</h1>
                 <p>
                   当前已成稿 {deck.slides.length} 页 · 规划大纲 {deck.outline.length} 页
                   {deck.pendingGate ? ' · 等待阶段确认' : ''}
@@ -159,6 +167,35 @@ export function QaView({
               </small>
             </div>
           </div>
+
+          <section className="section-card">
+            <div className="section-card-head is-static">
+              <span className="section-card-title">正文核对</span>
+              <small>{qa?.copyReview?'导出版面':'当前草稿'}</small>
+            </div>
+            <div className="section-card-body qa-issue-list">
+              <small>{checked ? '大纲原文匹配 '+(checked-unmatched)+' / '+checked+' 条。仍需核实原意和上下文。' : '大纲未指定必留原文，仅检查常见措辞问题。'}</small>
+              {review.flatMap(row=>row.issues.map((message,j)=>
+                <button className="issue" key={row.slide+'-'+j} onClick={()=>go(row.slide-1,'文字')}>
+                  <b>第 {row.slide} 页</b><span>{message}</span>
+                </button>))}
+            </div>
+          </section>
+          {suggestions.length > 0 && (
+            <section className="section-card">
+              <div className="section-card-head is-static">
+                <span className="section-card-title">设计建议</span>
+                <small>不影响导出</small>
+              </div>
+              <div className="section-card-body qa-issue-list">
+                {suggestions.map(({slide, message, panel}, i) => (
+                  <button key={i} className="issue" onClick={() => go(slide - 1, panel)}>
+                    <b>第 {slide} 页</b><span>{message}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {missing.length > 0 && (
             <section className="section-card">
@@ -301,7 +338,7 @@ export function QaView({
             </button>
           )}
           <small className="actionbar-meta">
-            {qa?.passed ? '✓ 全部检查通过，可直接导出交付文件' : '建议先运行「构建并检查」确认版式与结构无误'}
+            {qa?.passed ? '✓ 文件与排版检查通过，可导出' : '建议先运行「构建并检查」确认版式与结构无误'}
           </small>
         </div>
         <div className="row">

@@ -17,6 +17,29 @@ const UI_SRC = path.join(ROOT, 'src/ppt-studio-ui');
 const OUT_DIR = path.join(ROOT, 'packages/ppt-studio/extension/ui');
 const VENDOR_OUT = path.join(ROOT, 'packages/ppt-studio/extension/vendor/pptxgen.cjs');
 
+// Ship just the layout primitives. The extension also runs in an offline Node host.
+await createRequire(import.meta.resolve('vite'))('esbuild').build({
+  stdin: { contents: "export { hierarchy, tree } from 'd3-hierarchy';", resolveDir: ROOT },
+  bundle: true, format: 'esm', minify: true,
+  outfile: path.join(path.dirname(VENDOR_OUT), 'd3-tree.mjs'),
+});
+fs.copyFileSync(path.join(ROOT, 'node_modules/d3-hierarchy/LICENSE'),
+  path.join(OUT_DIR, '../notices/d3-hierarchy-ISC.txt'));
+
+for (const [name, exports] of [
+  ['culori', 'interpolate, formatHex, wcagContrast'],
+  ['fflate', 'zipSync, unzipSync, strToU8, strFromU8'],
+  ['smartcrop', ''],
+]) {
+  if (exports) await createRequire(import.meta.resolve('vite'))('esbuild').build({
+    stdin: { contents: "export { " + exports + " } from '" + name + "';", resolveDir: ROOT },
+    bundle: true, format: 'esm', minify: true,
+    outfile: path.join(path.dirname(VENDOR_OUT), name + '.mjs'),
+  });
+  fs.copyFileSync(path.join(ROOT, 'node_modules', name, 'LICENSE'),
+    path.join(OUT_DIR, '../notices', name + '-MIT.txt'));
+}
+
 async function bundlePptxGen() {
   const entry = path.join(ROOT, 'node_modules/pptxgenjs/dist/pptxgen.cjs.js');
   if (!fs.existsSync(entry)) {

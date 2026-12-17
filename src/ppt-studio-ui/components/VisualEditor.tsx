@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, Upload, Plus } from 'lucide-react';
 import { invoke, notifyHost } from '../bridge';
-import { visualPlan, promptSheet, report, type EditorDeck } from '../model';
+import { canIllustrate, visualPlan, promptSheet, report, type EditorDeck } from '../model';
 import type { SlideEntry } from '../types';
 
 export async function upload(deck: EditorDeck, file: File) {
@@ -37,7 +37,7 @@ export function VisualEditor({
     [copyText, setCopy] = useState(''),
     [busy, setBusy] = useState(false);
   const plans = deck.slides.map((s, i) => visualPlan(s, deck.style, i)),
-    all = plans.flat(),
+    all = plans.flat().filter((p) => !p.optional),
     sheet = promptSheet(deck.slides, deck.style, en);
   const slide = deck.slides[index],
     slots = slide.slots,
@@ -154,7 +154,12 @@ export function VisualEditor({
       </div>
       {plans[index].length === 0 && (
         <div className="inspector-empty-note">
-          <p>本页不需要配图，可从下方全稿清单直接跳转到封面或图文页。</p>
+           {canIllustrate(slide) ? (
+            <button className="secondary" disabled={locked}
+              onClick={() => change({ visuals: [{id: 'image-1'}], variant: 'auto' })}>
+              <Plus />为本页添加配图说明
+            </button>
+          ) : <p>需要把配图与业务图放在同一页时，可用组合页。</p>}
         </div>
       )}
       {plans[index].map((p, j) => (
@@ -168,13 +173,21 @@ export function VisualEditor({
             </span>
           </div>
           <small>建议尺寸 {p.pixels}</small>
+          <label className="row">
+            <input type="checkbox" style={{width:'auto'}} checked={p.sourceOnly} disabled={locked||slots.backdrop==='photo'} onChange={e=>{
+              const visuals=visualsOf(index);
+              visuals[j].sourceOnly=e.target.checked;
+              void change({visuals});
+            }}/>
+            仅用原图（截图、凭证等）
+          </label>
           {field(
             j,
             en ? 'subjectEn' : 'subject',
             en ? '英文主体描述' : '主体与画面要求',
             slots.visuals?.[j]?.subject || slots.title,
           )}
-          <details>
+          {!p.sourceOnly && <details>
             <summary>画面细节与光影</summary>
             <div className="accordion-body">
               {!en && (
@@ -187,7 +200,7 @@ export function VisualEditor({
               {field(j, en ? 'cameraEn' : 'camera', en ? '英文镜头描述' : '镜头与视角')}
               {field(j, en ? 'lightingEn' : 'lighting', en ? '英文光影描述' : '补充光影要求')}
             </div>
-          </details>
+          </details>}
           <textarea
             readOnly
             rows={6}
@@ -198,7 +211,7 @@ export function VisualEditor({
           <div className="row">
             <button className="secondary" onClick={() => copy(en ? p.english : p.prompt)}>
               <Copy />
-              复制提示词
+              {p.sourceOnly?'复制采集要求':'复制提示词'}
             </button>
             {!locked && picker(j)}
             {!locked && p.path && (
@@ -240,7 +253,7 @@ export function VisualEditor({
             <button
               className="secondary"
               onClick={() =>
-                change({ visuals: [...visualsOf(index), { id: 'image-2', subject: slots.title }] })
+                change({ backdrop:slots.backdrop==='photo'?'auto':slots.backdrop,imageUse:'auto',visuals: [...visualsOf(index), { id: 'image-2', subject: slots.title }] })
               }
             >
               <Plus />
@@ -343,6 +356,28 @@ function Crop({
       c.height,
     );
   }, [src, x, y, zoom, aspect]);
+  const [finding, setFinding] = useState(false);
+  async function suggest() {
+    if (!src || finding) return;
+    setFinding(true);
+    try {
+      const { default: smartcrop } = await import('smartcrop');
+      const { topCrop: rect } = await smartcrop.crop(src, {
+        width: Math.round(400 * aspect), height: 400, minScale: 0.85,
+      });
+      const bound = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+      const scale = Math.min(3, Math.max(1, Math.min(src.width, src.height * aspect) / rect.width));
+      const w = Math.min(src.width, src.height * aspect) / scale;
+      const h = w / aspect;
+      horizontal(src.width - w < 1 ? 50 : bound(100 * (rect.x + (rect.width - w) / 2) / (src.width - w)));
+      vertical(src.height - h < 1 ? 50 : bound(100 * (rect.y + (rect.height - h) / 2) / (src.height - h)));
+      magnify(scale);
+    } catch (e) {
+      report(e);
+    } finally {
+      setFinding(false);
+    }
+  }
   async function commit() {
     if (!canvas.current) return;
     try {
@@ -361,6 +396,9 @@ function Crop({
   return (
     <>
       <canvas className="crop-preview" ref={canvas} />
+      <button className="secondary" disabled={finding} onClick={suggest}>
+        {finding?'正在分析构图…':'建议裁切位置'}
+      </button>
       <label>
         缩放
         <input
@@ -382,7 +420,7 @@ function Crop({
       </label>
       <div className="row">
         <button className="secondary" onClick={() => set(null)}>取消</button>
-        <button className="primary" onClick={commit}>
+        <button className="primary" disabled={finding} onClick={commit}>
           应用裁切
         </button>
       </div>

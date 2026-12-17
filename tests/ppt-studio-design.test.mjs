@@ -772,3 +772,22 @@ test('three-way decisions keep connectors clear of the middle dot and mixed unit
   if (qa.measure.available) assert.equal(qa.measure.errorCount,0, JSON.stringify(qa.measure.issues));
   if (qa.visual.available) assert.equal(qa.visual.passed,true,JSON.stringify(qa.visual.issues));
 });
+
+test('scene prompts follow outline ids across merge, without overriding explicit briefs', (t) => {
+  const {store,directory} = fixture(t);
+  const {id} = store.createDeck({title:'项目复盘'});
+  const outline = ['工厂换班', '售后走访', '数据复核'].map((title, i) => ({
+    id: 'p'+i, prototype:'statement', title, visualSubject: title+'现场'
+  }));
+  store.setOutline(id,{outline,byAgent:true});
+  store.confirmGate(id,{gate:'outline'});
+  store.confirmGate(id,{gate:'style',style});
+  const page = (i,slots={}) => ({id:'p'+i,prototype:'statement',slots:{title:outline[i].title,statement:'核对信息',...slots}});
+  const merge = slides => store.upsertSlides(id,{mode:'merge',byAgent:true,slides});
+  merge([page(1)]);
+  const deck=merge([page(0,{visuals:[{subject:'检查设备'}]}),page(2,{variant:'plain'})]);
+  assert.equal(deck.slides[1].slots.visuals[0].subject,'售后走访现场');
+  const sheet=fs.readFileSync(path.join(directory,'decks',id,'images.md'),'utf8');
+  assert.match(sheet,/P01-01.png[\s\S]*检查设备[\s\S]*P02-01.png[\s\S]*售后走访现场/);
+  assert.doesNotMatch(sheet,/P03-01.png|工厂换班现场/);
+});

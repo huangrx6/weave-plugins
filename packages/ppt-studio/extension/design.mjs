@@ -1,3 +1,5 @@
+import { allowsBackdrop, allowsPhoto, allowsInset, needsOriginal } from './page-guide.mjs';
+import { roles } from './rhythm.mjs';
 import { componentErrors } from './composition.mjs';
 import { diagramKind, pointLimit } from './diagrams.mjs';
 // Only plain data here. This module runs in both the sandbox view and the extension.
@@ -58,11 +60,24 @@ export const DESIGNS = {
 export function direction(style) {
   return DIRECTIONS[style?.familyId] || 'report';
 }
-export const canIllustrate = (s) => ['cover', 'split'].includes(s.prototype);
+
+export const canIllustrate = (s) => ['cover', 'split', 'compose', 'closing', 'statement'].includes(s.prototype);
+const requested = (s) => !!(s.image || s.visuals?.length || s.visualSubject || s.imagePrompt);
 export function variants(slide) {
-  if(slide.prototype==='compose')return {auto:'按组件内容排版'};
+  const s = normalizeSlide(slide).slots;
+  if (slide.prototype === 'compose') return {
+    auto: '按内容排版',
+    ...(s.blocks?.length > 1 ? { columns: '优先分栏', rows: '优先上下' } : {}),
+    ...(s.blocks?.length > 1 && s.blocks.some(b=>b?.primary) ? {focus:'主图优先'} : {}),
+    ...(s.blocks?.length===1 && ['decision','tree'].includes(s.blocks[0]?.kind) ? {columns:'并列展开',rows:'沿分支阅读'} : {}),
+    ...(s.blocks?.length===1 && s.blocks[0]?.kind==='network' ? {columns:'横向依赖',rows:'纵向依赖'} : {}),
+    ...(s.blocks?.length===1 && !requested(s) && ['cycle','funnel','pyramid'].includes(s.blocks[0]?.kind) ? {left:'左注右图',right:'左图右注'} : {}),
+    ...(requested(s) || s.variant==='plain' ? {left:'图左文右',right:'图右文左',plain:'无图排版'} : {}),
+  };
+  if (['closing','statement'].includes(slide.prototype) && (requested(s) || s.variant==='plain'))
+    return {auto:'跟随节奏', left:'图左文右', right:'图右文左',plain:'无图排版'};
   if(diagramKind(slide.prototype,slide.slots || {})) return { auto: '按业务关系排版' };
-  if (canIllustrate(slide))
+  if (['cover','split'].includes(slide.prototype))
     return { auto: '跟随主题', left: '图左文右', right: '图右文左', square: '方形插图', plain: '无图排版' };
   if (['points', 'stats'].includes(slide.prototype))
     return { auto: '跟随主题', grid: '四宫网格', columns: '横向分栏', rows: '纵向对照', focus: '突出首项' };
@@ -71,16 +86,17 @@ export function variants(slide) {
 // Layout coordinates are inches, fonts are points. The design grid is 96 px/in.
 export function visualPlan(slide, style, index = 0) {
   if (!canIllustrate(slide)) return [];
-  const s = slide.slots || {},
+  const s = normalizeSlide(slide).slots,
     mode = s.variant || 'auto',
     theme = direction(style),
     family = style?.familyId || '';
   const isCover = slide.prototype === 'cover';
+  if (!isCover && slide.prototype !== 'split' && !requested(s)) return [];
   const left =
     mode === 'left' ||
-    (mode === 'auto'
-      ? s.imageSide
-        ? s.imageSide === 'left'
+    (['auto','rows','columns'].includes(mode)
+      ? (s.imageSide || s.flow)
+        ? (s.imageSide || s.flow) === 'left'
         : (isCover && family === 'warm-editorial') || (theme === 'editorial' && slide.prototype === 'split')
       : false);
   const side = left ? '左' : '右';
@@ -121,6 +137,14 @@ export function visualPlan(slide, style, index = 0) {
       offset = 78;
     }
   }
+  // A portrait edge leaves a full-height column for the slide's own editable copy.
+  if (visuals.length === 1 && mode !== 'square' && (['compose','closing','statement'].includes(slide.prototype) || (isCover && (s.rows?.length || s.rhythm)))) {
+    frameW = 576; frameH = 720; offset = 0;
+  }
+  const wide = s.backdrop === 'photo' && allowsPhoto(slide.prototype) && visuals.length===1;
+  const small = s.imageUse === 'inset' && allowsInset(slide.prototype) && visuals.length===1;
+  if(wide) { frameW=1280; frameH=720; offset=0; }
+  else if(small) { frameW=336; frameH=336; offset=60; }
   const gutter = 32,
     h = (frameH - (visuals.length - 1) * gutter) / visuals.length;
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -136,13 +160,16 @@ export function visualPlan(slide, style, index = 0) {
     const ratio = frameW / gcd(frameW, h) + ':' + h / gcd(frameW, h);
     const pixels = frameW * 3 + ' × ' + h * 3 + ' px',
       file = 'P' + String(index + 1).padStart(2, '0') + '-' + String(i + 1).padStart(2, '0') + '.png';
-    const subject = v.subject || s.visualSubject || s.title,
+    const subject = v.subject || s.visualSubject || s.title || s.statement,
       detail = [v.focus, v.scene, v.details, !i ? s.imagePrompt : ''].filter(Boolean).join('。');
     const colors = ['primary', 'secondary', 'accent'].map((k) => '#' + style.colors[k]).join(' / ');
-    const focus = v.focusX ?? 50;
+    const focus = wide ? (left ? 23 : 77) : v.focusX ?? 50;
+    const sourceOnly=!!v.sourceOnly||needsOriginal(subject)||needsOriginal(v.subjectEn);
     const prompt = [
-      '为「' + s.title + '」制作独立配图，' + side + '侧图框，' + ratio + '，建议 ' + pixels + '。',
+      '为「' + (s.title || s.statement || subject) + '」制作独立配图，' + side + '侧图框，' + ratio + '，建议 ' + pixels + '。',
       '主体与环境：' + subject + '。' + detail,
+      wide ? '横幅背景，主体中心横向 '+focus+'%，只占画面宽度约三分之一。'+(left?'右':'左')+'侧 55% 为低细节文字留白，不排字。' :
+      small ? '局部特写，主体中心横向 '+focus+'%，单一识别点占画面 70%，轮廓清楚，背景简洁。' :
       '构图：主体中心横向 ' +
         focus +
         '%，纵向 50%，占画面约 65%，边缘保留 10% 裁切空间。靠' +
@@ -168,6 +195,8 @@ export function visualPlan(slide, style, index = 0) {
         (v.subjectEn || subject) +
         '. ' +
         (v.detailsEn || detail),
+      wide ? 'Wide background. Subject centered at '+focus+'% from left in one third of the frame. Keep the '+(left?'right':'left')+' 55% clear for copy.' :
+      small ? 'Close-up of a single detail at '+focus+'% across, filling 70% of a clean square frame.' :
       'Frame on the ' +
         (left ? 'left' : 'right') +
         '. Subject at ' +
@@ -195,8 +224,9 @@ export function visualPlan(slide, style, index = 0) {
       ratio,
       pixels,
       file,
-      prompt,
-      english,
+      sourceOnly,
+      prompt: sourceOnly ? '仅用原图。请提供经授权、已脱敏的真实素材，保留必要上下文。'+subject+'。'+detail+'。'+ratio+'，建议 '+pixels+'。' : prompt,
+      english: sourceOnly ? 'Use an authorized, redacted original only. Preserve context. '+(v.subjectEn||subject)+'. '+(v.detailsEn||detail)+'. '+ratio+', '+pixels+'.' : english,
       path,
       disabled: mode === 'plain',
       optional,
@@ -208,8 +238,8 @@ export function promptSheet(slides, style, english = false) {
   return slides
     .flatMap((s, i) =>
       visualPlan(s, style, i)
-        .filter((p) => !p.disabled)
-        .map((p) => '## ' + p.file + ' · ' + s.slots.title + '\n\n' + (english ? p.english : p.prompt)),
+        .filter((p) => !p.disabled && !p.optional)
+        .map((p) => '## ' + p.file + ' · ' + (s.slots.title || s.slots.statement) + '\n\n' + (english ? p.english : p.prompt)),
     )
     .join('\n\n');
 }
@@ -307,7 +337,14 @@ export function contentErrors(entry, page) {
           (v.focusX != null && (!Number.isFinite(v.focusX) || v.focusX < 0 || v.focusX > 100)),
       ))
   )
-    fail('仅封面或图文页支持 1–2 个配图说明，焦点须在 0–100 之间');
+    fail('封面、图文、组合、结论和结尾页可用配图，单页支持上下两个图框，焦点须在 0–100 之间');
+  if(s.backdrop!=null && (!['auto','solid','gradient','photo'].includes(s.backdrop) ||
+    (s.backdrop!=='auto'&&!allowsBackdrop(entry.prototype)))) fail('封面、章节、结论和结尾页支持纯色或渐变背景');
+  if(s.backdrop==='photo' && (!allowsPhoto(entry.prototype)||s.visuals?.length>1||s.visuals?.[0]?.sourceOnly||needsOriginal(s.visuals?.[0]?.subject||s.visualSubject||s.title)||needsOriginal(s.visuals?.[0]?.subjectEn)||s.imageUse==='inset'||!requested(s))) fail('背景图需要封面、结论或结尾页的一张场景图，请填写主体，原始证据请独立放置');
+  if(s.imageUse!=null && !(s.imageUse==='auto'||(s.imageUse==='inset' && allowsInset(entry.prototype) && !(s.visuals?.length>1)))) fail('局部小图适用于单图组合、封面、结论和结尾页');
+  if(Array.isArray(s.visuals)&&s.visuals.some(v=>v?.sourceOnly!=null&&typeof v.sourceOnly!=='boolean'))fail('sourceOnly 需要布尔值');
+  if (s.roleInDeck && !Object.hasOwn(roles,s.roleInDeck)) fail('页面任务可选 ' + Object.keys(roles).join('、'));
+  if (s.rhythm && !['brief','training','story'].includes(s.rhythm)) fail('节奏可选 brief、training、story');
   if (s.variant && !Object.hasOwn(variants(entry), s.variant))
     fail('可选版式 ' + Object.keys(variants(entry)).join('、'));
   if (

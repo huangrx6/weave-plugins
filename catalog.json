@@ -62,10 +62,10 @@
     },
     "studio.ppt-studio": {
       "packageDir": "packages/ppt-studio",
-      "summary": "用交接图、判断分支等十三种组件组合内页，检查实际断行，导出可编辑的 PPTX。",
-      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
+      "summary": "按业务内容选择设计资产，自动布局复杂架构、闭环和漏斗，比较方案评分，导出可编辑的 PPTX。",
+      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，核对大纲要求保留的原文，检查正文和排版后导出可编辑的 PowerPoint。",
       "keywords": ["PPT", "幻灯片", "演示文稿", "路演", "汇报", "pptx", "slides", "presentation"],
-      "publishedAt": "2026-12-17T01:52:44.405Z",
+      "publishedAt": "2026-12-17T03:55:24.355Z",
       "media": {
         "cover": {
           "dark": "previews/ppt-studio-cover-dark.webp",

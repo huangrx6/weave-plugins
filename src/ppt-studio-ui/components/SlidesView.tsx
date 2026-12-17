@@ -18,9 +18,12 @@ import {
   Maximize2,
   Ellipsis,
 } from 'lucide-react';
+import { CopyReview } from './CopyReview';
+import { PageGuide } from './PageGuide';
+import { rhythms, planRhythm } from '../../../packages/ppt-studio/extension/rhythm.mjs';
 import { dispatchToAi, invoke } from '../bridge';
 import {
-  variants,
+  layoutChoices,
   paginate,
   report,
   pageNumber,
@@ -33,6 +36,7 @@ import {
   type EditorDeck,
 } from '../model';
 import type { SlideEntry, PptSnapshot, PrototypeId } from '../types';
+import { DesignLibrary } from './DesignLibrary';
 import { ContentEditor } from './ContentEditor';
 import { SlideCanvas } from './SlideCanvas';
 import { VisualEditor } from './VisualEditor';
@@ -228,6 +232,9 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
     }
   }
   const end = undo.current.at(-1);
+  const choices = panel === '版式' && slide ? layoutChoices(slide, deck.style, index, total) : [];
+  const selectedVariant = choices.some(([key]) => key === slide?.slots.variant) ? slide.slots.variant : 'auto';
+  const assessment = choices.find(([key])=>key===selectedVariant)?.[2];
   const parts = draft ? paginate(draft) : [];
   const errors = parts.flatMap((s: SlideEntry) => validateSlideEntry(s, index + 1));
   const preview = errors.length ? slide : parts[0] || active;
@@ -511,7 +518,10 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                 />
               ) : (
                 <fieldset disabled={locked || busy}>
-                  {panel === '文字' && <ContentEditor key={deck.revision} slide={active} change={edit} />}
+                  {panel === '文字' && <>
+                    <CopyReview deck={deck} index={index} slide={active}/>
+                    <ContentEditor key={deck.revision} slide={active} change={edit} />
+                  </>}
                   {panel === '备注' && (
                     <label>
                       演讲者备注
@@ -523,21 +533,48 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                     </label>
                   )}
                   {panel === '版式' && (
+                    <>
+                    <PageGuide slide={slide} style={deck.style} patch={patch} open={open}/>
+                    <span className="inspector-section-label">整稿节奏 · 保留锁定和手动排版页</span>
+                    <div className="row" style={{flexWrap:'wrap'}}>
+                      {Object.entries(rhythms).map(([id,label])=>
+                        <button key={id} className="secondary" style={(slide.slots.rhythm || 'classic') === id ? {boxShadow:'inset 0 0 0 1px currentColor'} : undefined} aria-pressed={(slide.slots.rhythm || 'classic') === id}
+                          onClick={() => save(planRhythm(pages,id))}>{label}</button>)}
+                    </div>
+                    <span className="inspector-section-label">本页布局</span>
                     <div className="variant-grid">
-                      {Object.entries(variants(slide)).map(([key, name]) => {
+                      {choices.map(([key, name, report]) => {
                         const v = { ...slide, slots: { ...slide.slots, variant: key } };
                         return (
                           <button
                             key={key}
-                            aria-pressed={(slide.slots.variant || 'auto') === key}
+                            className="ranked-choice"
+                            aria-pressed={selectedVariant === key}
                             onClick={() => patch(v)}
                           >
                             {canvas(v, index, false, true)}
-                            <span>{name}</span>
+                            <span>{name}{report ? ' · ' + (report.eligible ? report.score+' 分':'需调整'):''}</span>
                           </button>
                         );
                       })}
                     </div>
+                    {assessment && (
+                      <details className="design-score">
+                        <summary>排版评分 · 仅比较同一份正文</summary>
+                        可读性 {assessment.components.readable}/35　主次 {assessment.components.focus}/25　
+                        空间 {assessment.components.space}/25　节奏 {assessment.components.rhythm}/15
+                        {assessment.reasons.map((reason:string)=><div key={reason}>{reason}</div>)}
+                      </details>
+                    )}
+                    <DesignLibrary key={slide.id} slide={slide} style={deck.style}
+                      apply={patch}
+                      add={(sample)=>{
+                        const copy=pages.slice();
+                        copy.splice(index+1,0,{...sample,id:'s_'+crypto.randomUUID().slice(0,8)});
+                        void save(copy,index+1);
+                      }}
+                    />
+                    </>
                   )}
                   {panel === '更多' && (
                     <>

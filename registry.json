@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-17T01:53:03.762Z",
+  "updatedAt": "2026-12-17T03:55:24.610Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -319,8 +319,8 @@
       "id": "studio.ppt-studio",
       "name": "PPT 工坊",
       "publisher": "Weave",
-      "summary": "用交接图、判断分支等十三种组件组合内页，检查实际断行，导出可编辑的 PPTX。",
-      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
+      "summary": "按业务内容选择设计资产，自动布局复杂架构、闭环和漏斗，比较方案评分，导出可编辑的 PPTX。",
+      "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，核对大纲要求保留的原文，检查正文和排版后导出可编辑的 PowerPoint。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -353,7 +353,7 @@
           {
             "path": "extension/skills/ppt-studio",
             "name": "ppt-studio",
-            "description": "在 Weave「PPT 工坊」中将材料制作成可编辑的 PowerPoint，或修改文稿、准备配图提示词、检查并导出 PPTX。支持临时对话和普通对话。"
+            "description": "在 Weave 的 PPT 工坊中制作和修改演示文稿，撰写正文、核对关键原文，选择业务设计资产，编排架构与信息图，生成配图提示词，检查排版并导出可编辑 PPTX。支持普通和临时对话。"
           }
         ],
         "extension": true,
@@ -375,7 +375,7 @@
           "toolDetails": [
             {
               "name": "ppt_get_state",
-              "description": "查询当前会话关联文稿的完整状态、三道门禁状态（大纲/风格/试做）、大纲、风格候选/style.json、页面摘要、环境能力与最新质检报告。"
+              "description": "includeDesignLibrary 可查询设计资产。查询当前会话关联文稿的完整状态、三道门禁状态（大纲/风格/试做）、大纲、风格候选/style.json、页面摘要、环境能力与最新质检报告。"
             },
             {
               "name": "ppt_create_or_attach",
@@ -395,11 +395,11 @@
             },
             {
               "name": "ppt_upsert_slides",
-              "description": "组合内页用 compose 和 slots.blocks，插件自动排版。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。"
+              "description": "组合页用 compose 和 slots.blocks，可选 network 复杂依赖、cycle、pyramid、funnel 和设计资产。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。"
             },
             {
               "name": "ppt_create_visual",
-              "description": "为封面或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。"
+              "description": "为封面、组合、结论、结尾或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。"
             },
             {
               "name": "ppt_build_and_qa",
@@ -435,10 +435,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "3.1.1",
+          "version": "3.2.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "6b57b94fc6191d1040ae03b4031315294bdba2230f9e4cfe32224e0ceba56afb",
-          "publishedAt": "2026-12-17T01:52:44.405Z"
+          "sha256": "507455bdd2f571970ba80c716cfc797af8613f0f09f2a0cb204f884a19b3fab5",
+          "publishedAt": "2026-12-17T03:55:24.355Z"
         }
       ]
     },

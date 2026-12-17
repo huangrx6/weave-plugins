@@ -126,6 +126,40 @@ function facts(ctx) {
   });
 }
 
+// Reserve a full reading measure for explanations. Short captions should not
+// consume the same height as a multi-line condition, example or exception.
+function readingRows(ctx, brand) {
+  const { s, units, plan, M, L, accent, text, C } = ctx;
+  const entries = s.items;
+  if (!entries?.length || entries.length > 4 || entries.some(v=>!v.body || !v.heading)) return false;
+  if (!s.note && s.canvasEdits?.layout !== 'points-reading' && !entries.some(v=>units(v.body)>28)) return false;
+  const measure = (value, width, pt) => String(value).split('\n').reduce((sum,line)=>
+    sum + Math.max(1,Math.ceil(units(line)*pt*1.1/(width*72)))*pt*1.33/72,0);
+  const label = Math.min(L*.28,Math.max(1.92,...entries.map(v=>units(v.heading)*.32+.18)));
+  const left = M + label + .42;
+  const width = L - label - .42;
+  const top = 2.08, end=s.note ? 5.77 : 6.37;
+  for (const pt of [22,21,20,19,18,17]) {
+    const heights = entries.map(v=>Math.max(measure(v.body,width,pt),measure(v.heading,label,pt+1)));
+    const free=end-top-heights.reduce((n,h)=>n+h,0);
+    if (free < (entries.length-1)*gap) continue;
+    const between=Math.min(.56,free/Math.max(1,entries.length-1));
+    let y=top+Math.min(.28,(free-between*(entries.length-1))/2);
+    header(ctx,brand);
+    plan.layout='points-reading';
+    entries.forEach((v,i)=>{
+      const h=heights[i];
+      text('item-head-'+i,v.heading,M,y,label,h,pt+1,{bold:true,color:accent,valign:'top'});
+      text('item-label-'+i,v.body,left,y,width,h,pt,{color:C.text,valign:'top'});
+      y+=h+between;
+    });
+    text('note',s.note,M,6.1,L,.48,17,{bold:true,color:accent});
+    ctx.footer();
+    return true;
+  }
+  return false;
+}
+
 function points(ctx) {
   const { s, M, L, C, text, shape, rule } = ctx;
   const cols = s.items.length === 4 ? 2 : s.items.length;
@@ -351,6 +385,7 @@ export function enterprisePage(ctx, brand) {
   if (
     s.canvasEdits?.layout &&
     s.canvasEdits.layout !== layout &&
+    s.canvasEdits.layout !== 'points-reading' &&
     !String(s.canvasEdits.layout).startsWith('diagram-')
   )
     return false;
@@ -381,6 +416,7 @@ export function enterprisePage(ctx, brand) {
       return true;
     }
   }
+  if (proto==='points' && (!s.canvasEdits?.layout || s.canvasEdits.layout==='points-reading') && readingRows(ctx,brand)) return true;
   let render;
   if (
     proto === 'stats' &&

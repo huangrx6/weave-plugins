@@ -1,3 +1,4 @@
+import { outlineGuide } from '../../../packages/ppt-studio/extension/page-guide.mjs';
 import { Choice } from '../../shared/Choice';
 import { useEffect, useState } from 'react';
 import {
@@ -12,7 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { dispatchToAi, invoke, notifyHost } from '../bridge';
-import { report } from '../model';
+import { canIllustrate, report } from '../model';
 import type { DeckRecord, PptSnapshot, OutlineItem, DeckBrief } from '../types';
 
 const labels: Record<keyof DeckBrief, { label: string; placeholder: string }> = {
@@ -62,6 +63,7 @@ export function OutlineView({
 
   const activeIndex = items.length === 0 ? -1 : selected >= items.length ? items.length - 1 : selected;
   const activeItem = activeIndex >= 0 ? items[activeIndex] : null;
+  const guidance = activeItem && outlineGuide(activeItem);
 
   function move(i: number, j: number) {
     if (j < 0 || j >= items.length || i < 0 || i === j) return;
@@ -347,14 +349,31 @@ export function OutlineView({
                         />
                       </label>
                       <label className="wide">
-                        <span>依据与配图安排</span>
+                        <span>依据与信息图</span>
                         <textarea
                           rows={5}
                           value={activeItem.dataNote}
-                          placeholder="支撑数据、分块要点、图表类型或配图主体要求"
+                          placeholder="支撑数据、分块要点或图表类型"
                           onChange={(e) => edit(activeIndex, { dataNote: e.target.value })}
                         />
                       </label>
+                      <label className="wide">
+                        <span>需保留的原文 · 可选</span>
+                        <textarea rows={2} placeholder="每行一条，如「未经复核不得发货」"
+                          value={activeItem.keyFacts?.join('\n') || ''}
+                          onChange={e=>edit(activeIndex,{keyFacts:e.target.value.split('\n')})}/>
+                        <small>请从材料中摘录完整条件。导出时会核对页面文字，讲稿不计入。</small>
+                      </label>
+                      {guidance && <small className="wide outline-advice"><strong>{guidance.label}</strong>　{guidance.advice}</small>}
+                      {canIllustrate(activeItem) && (
+                        <label className="wide">
+                          <span>配图场景 · 可选</span>
+                          <textarea rows={3} value={activeItem.visualSubject || ''}
+                            placeholder="写下主体和动作，新生成的页面会沿用这条配图提示"
+                            onChange={(e) => edit(activeIndex, { visualSubject: e.target.value })}
+                          />
+                        </label>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -1,7 +1,9 @@
-import { businessGraphic } from './business-graphics.mjs';
+import { graphicKinds, drawGraphic } from './graphic-assets.mjs';
+import { businessGraphic, branchGraphic } from './business-graphics.mjs';
 // One portable contract for the tool, the side panel and the slide compiler.
 // Rows carry the data, never presentation coordinates.
 export const blocks = {
+  ...graphicKinds,
   quote: ['引语', '原话'],
   text: ['结论', '正文'],
   number: ['主数字', '数字及单位'],
@@ -11,6 +13,7 @@ export const blocks = {
   timeline: ['时间线', '时间 | 负责人 | 交付或动作'],
   layers: ['架构层', '层名 | 节点 | 节点 …'],
   bars: ['数量对比', '阶段 | 数值（同单位数字、百分比或同分母分数）'],
+  tree: ['分组树图', '分组 | 子项（同组自动合并，title 为根节点）'],
   hub: ['中心辐射图', '维度 | 说明（2–4 行，title 为中心主题）'],
   decision: ['判断分支', '条件 | 处理动作（2–3 行，title 为判断问题）'],
   handoff: ['交接图', '发起方 | 交付物 | 接收方（1–4 行）'],
@@ -87,11 +90,20 @@ export function componentErrors(s) {
       return;
     }
     if (central(b) && !str(title)) return fail(kind + ' 需要用 title 写中心主题或判断问题');
-    const max = { hub: 4, decision: 3, handoff: 4 }[kind] || 6;
-    const min = ['hub', 'decision', 'bars', 'path', 'table'].includes(kind) ? 2 : 1;
+    const max = { pyramid: 5, cycle: 5, funnel: 5, network: 16, hub: 4, decision: 3, handoff: 4 }[kind] || 6;
+    const min = ['pyramid', 'cycle', 'funnel'].includes(kind)
+      ? 3
+      : ['tree', 'hub', 'decision', 'bars', 'path', 'table'].includes(kind)
+        ? 2
+        : 1;
     if (!Array.isArray(rows) || rows.length < min || rows.length > max || text)
       return fail(kind + ' 需要 ' + min + '–' + max + ' 行 rows，不用 text');
     const [lo, hi] = {
+      network: [2, 2],
+      cycle: [2, 2],
+      pyramid: [2, 2],
+      funnel: [2, 2],
+      tree: [2, 2],
       hub: [2, 2],
       decision: [2, 2],
       handoff: [3, 3],
@@ -111,12 +123,19 @@ export function componentErrors(s) {
       )
     )
       return fail(kind + ' 每行填写 ' + blocks[kind][1]);
+    if (
+      kind === 'network' &&
+      (new Set(rows.flat()).size > 12 ||
+        rows.some(([a, b]) => a === b || a.length > 14 || b.length > 14) ||
+        new Set(rows.map((r) => JSON.stringify(r))).size !== rows.length)
+    )
+      fail('依赖图最多 12 个节点、名称限 14 字、不可自连或重复');
     if (kind === 'bars' && !quantities(rows)) fail('bars 请统一为非负数、百分比或同分母的计数分数');
   });
   return errors;
 }
 
-const central = (b) => ['hub', 'decision'].includes(b.kind);
+const central = (b) => ['cycle', 'tree', 'hub', 'decision'].includes(b.kind);
 const headingHeight = (b) => (b.title && !central(b) ? head : 0);
 const gap = 0.34;
 const head = 0.48;
@@ -127,6 +146,11 @@ function demand(b, units) {
     n = rows.length;
   const cols = Math.max(1, ...rows.map((r) => r.length));
   const [minW, minH, aspect] = {
+    pyramid: [7.7, Math.max(3.1, n * 0.73), 2.4],
+    funnel: [7.7, Math.max(3.1, n * 0.73), 2.4],
+    cycle: [7.9, Math.max(3.55, n * 0.77), 2.4],
+    network: [6.2, 2.25, 2.45],
+    tree: [7, n * 0.67, 2.6],
     hub: [7.1, Math.ceil(n / 2) * 1.33 + 0.32, 2.6],
     decision: [4.75, n * 1.05, 1.8],
     handoff: [5.3, n * 0.86, 3.8],
@@ -152,12 +176,16 @@ function demand(b, units) {
 
 // All order-preserving slicing trees up to six leaves. Discard impossible
 // subtrees immediately. Prefer full-width requests before trying narrower partitions.
-function candidates(blockList, units, frame) {
+function candidates(blockList, units, frame, preference) {
   const cache = new Map();
   function trees(lo, hi) {
     const id = lo + '-' + hi;
     if (cache.has(id)) return cache.get(id);
-    if (hi - lo === 1) return [{ index: lo, ...demand(blockList[lo], units) }];
+    if (hi - lo === 1) {
+      const size = demand(blockList[lo], units);
+      if (preference === 'focus' && blockList[lo].primary) size.weight *= 1.7;
+      return [{ index: lo, ...size }];
+    }
     const options = [];
     for (let k = lo + 1; k < hi; k++)
       for (const a of trees(lo, k))
@@ -197,7 +225,17 @@ function candidates(blockList, units, frame) {
   for (const tree of trees(0, blockList.length)) {
     if (tree.w > frame.w || tree.h > frame.h) continue;
     const rects = [];
-    const cost = lay(tree, frame, rects);
+    let cost = lay(tree, frame, rects);
+    if (['columns', 'rows'].includes(preference) && tree.a && (preference === 'columns') !== tree.side)
+      cost += 12;
+    // Avoid a long narrow paragraph and another column full of white space.
+    rects.forEach(({ w, h }, i) => {
+      const b = blockList[i];
+      if (prose(b.kind) && b.kind !== 'number') {
+        const lines = Math.ceil((units(b.text) * (b.kind === 'quote' ? 0.4 : 0.32)) / w);
+        cost += Math.max(0, lines - 2) * 1.25 + Math.max(0, h - lines * 0.64 - headingHeight(b) - 0.9);
+      }
+    });
     const relaxed = rects.filter((r, i) => blockList[i].wide && r.w < frame.w - 0.001).length;
     ranked.push({ rects, cost, relaxed });
   }
@@ -233,12 +271,15 @@ function blockCost({ rows = [], kind, text }, w, h, units) {
   );
 }
 
-export function compose(ctx) {
+export function compose(ctx, area = undefined) {
   const { s, M, L, plan, text, units } = ctx;
   const list = s.blocks;
-  const frame = { x: M, y: 1.94, w: L, h: s.note ? 3.88 : 4.65 };
+  const frame = area || { x: M, y: 1.94, w: L, h: s.note ? 3.88 : 4.65 };
   const errors = componentErrors(s);
-  const choices = errors.length ? [] : candidates(list, units, frame);
+  const preference = ['columns', 'rows', 'focus'].includes(s.variant)
+    ? s.variant
+    : s.flow || (s.rhythm && list.some((b) => b.kind === 'handoff') ? 'rows' : undefined);
+  const choices = errors.length ? [] : candidates(list, units, frame, preference);
   const cursor = plan.elements.length;
   for (const { rects } of choices) {
     plan.elements.length = cursor;
@@ -251,7 +292,9 @@ export function compose(ctx) {
       )
     )
       continue;
+    delete plan.layoutError;
     renderCandidate(ctx, list, frame, rects);
+    if (plan.layoutError) continue;
     const overflow = plan.elements.slice(cursor).find((e) => {
       const { objectName, fontSize, w } = e.options;
       const index = objectName.match(/^block-(\d+)-text$/)?.[1];
@@ -318,9 +361,12 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
   const { kind, rows = [], primary } = b;
   const tone = ctx.accent,
     soft = blendHex(C.bg, C.primary, 0.09);
+  if (Object.hasOwn(graphicKinds, kind)) return drawGraphic(ctx, b, key, { x, y, w, h });
   const write = (id, v, ...args) => text(key + id, v, ...args);
   const n = rows.length,
     dy = h / n;
+  if (kind === 'tree' || (central(b) && ctx.s.rhythm && w >= 7 && h >= n * 0.86))
+    return branchGraphic(ctx, b, key, { x, y, w, h });
   if (central(b) || kind === 'handoff') return businessGraphic(ctx, b, key, { x, y, w, h });
   if (prose(kind)) {
     if (kind === 'quote') shape(key + 'quote-badge', x, y, 0.063, h, tone);

@@ -1,5 +1,10 @@
+import { library } from './asset-library.mjs';
+import { prepareNetworks } from './network.mjs';
+import { reviewCopy } from './copy-review.mjs';
+import { pageGuide, contentSuggestions, outlineGuide } from './page-guide.mjs';
+import { roles, reviewDesign } from './rhythm.mjs';
 import { blockSchema } from './composition.mjs';
-import { trainingTiming, visualPlan } from './design.mjs';
+import { canIllustrate, trainingTiming, visualPlan } from './design.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -53,7 +58,7 @@ function summarizeSlide(slide, index) {
     title: String(title).slice(0, 80),
     locked: Boolean(slots.locked),
     hasImage: Boolean(slots.image || slots.visuals?.some((v) => v.image)),
-    hasImagePrompt: Boolean(slots.imagePrompt),
+    hasImagePrompt: Boolean(slots.imagePrompt || slots.visualSubject || slots.visuals?.length),
   };
 }
 
@@ -78,7 +83,8 @@ function buildAgentTools(
         additionalProperties: false,
         properties: {
           deckRef: deckRefSchema,
-          includeSlidesDetail: { type: 'boolean', default: false },
+          includeDesignLibrary: { type:'boolean', default:false, description:'返回设计结构、选用条件和组件顺序，不含样例数据' },
+          includeSlidesDetail: { description:'包含正文核对 copyReview、大纲选图建议 outlineGuide、每页内容与密度建议 guide 和素材规格 imagePlan', type: 'boolean', default: false },
         },
       },
       async execute(args = {}, api) {
@@ -93,6 +99,7 @@ function buildAgentTools(
 
         return jsonResult({
           conversationId: convId,
+          ...(args.includeDesignLibrary ? {designLibrary:library.map(({id,label,when,signature,variant})=>({id,label,when,signature,variant}))} : {}),
           env: {
             recommendedFont: env.recommendedFont,
             pythonOk: env.pythonOk,
@@ -117,6 +124,11 @@ function buildAgentTools(
                 revision: activeDeck.revision,
                 brief: activeDeck.brief,
                 outline: activeDeck.outline,
+                ...(args.includeSlidesDetail ? {
+                  outlineGuide:activeDeck.outline.map(outlineGuide),
+                  copyReview: (activeDeck.qa?.deckRevision===activeDeck.revision && activeDeck.qa.copyReview)
+                    || reviewCopy(activeDeck.slides,activeDeck.outline),
+                } : {}),
                 style: activeDeck.style,
                 styleCandidates: activeDeck.styleCandidates.map((c) => ({
                   id: c.id,
@@ -124,7 +136,7 @@ function buildAgentTools(
                   tagline: c.tagline,
                 })),
                 slides: args.includeSlidesDetail
-                  ? activeDeck.slides.map((s, i) => ({ ...s, imagePlan: visualPlan(s, activeDeck.style, i) }))
+                  ? activeDeck.slides.map((s, i) => ({ ...s, slots:s.slots.blocks?{...s.slots,blocks:s.slots.blocks.map(({geometry,...block})=>block)}:s.slots, guide:pageGuide(s,activeDeck.style), imagePlan: visualPlan(s, activeDeck.style, i) }))
                   : activeDeck.slides.map((s, idx) => summarizeSlide(s, idx)),
                 qa: activeDeck.qa
                   ? {
@@ -218,7 +230,7 @@ function buildAgentTools(
     {
       name: 'ppt_set_outline',
       description:
-        '写入或更新需求简报与逐页大纲。按关系组合 compose 组件，中心多维用 hub、条件分支用 decision、交付物流转用 handoff。选型写入 dataNote，避免重复表格。写入后将自动挂起【大纲确认门禁】：模型必须停止调用后续工具，向用户汇报大纲并等待用户在右侧「大纲」点「确认大纲，选择风格」或在对话回复确认。',
+        '写入或更新需求简报与逐页大纲。按关系组合 compose 组件，中心多维用 hub、条件分支用 decision、交付物流转用 handoff。选型写入 dataNote，需要现场或物件配图的页面另填 visualSubject，避免重复表格。写入后将自动挂起【大纲确认门禁】：模型必须停止调用后续工具，向用户汇报大纲并等待用户在右侧「大纲」点「确认大纲，选择风格」或在对话回复确认。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -250,6 +262,8 @@ function buildAgentTools(
                 coreMessage: { type: 'string', maxLength: 400 },
                 prototype: { type: 'string', enum: [...PROTOTYPE_LIST] },
                 dataNote: { type: 'string', maxLength: 200 },
+                keyFacts: {type:'array', items:{type:'string'}, description:'按需逐条摘录页面不可省略的原文，如完整阈值、否定条件、时间或例外。仅使用材料原文，备注不算正文。'},
+                visualSubject: {type:'string',maxLength:320,description:'需要配图时写可见的主体、动作、场景。封面、图文、组合、结论和结尾页会自动继承。'},
               },
             },
           },
@@ -422,7 +436,7 @@ function buildAgentTools(
     {
       name: 'ppt_upsert_slides',
       description:
-        '按 ppt-studio 页面规范写入。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。',
+        '写出读者离开讲稿也能理解的正文。保留大纲 keyFacts 原文、原因、限制与例外。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -476,6 +490,7 @@ function buildAgentTools(
                   items: {
                     type: 'object',
                     properties: {
+                      sourceOnly: { type:'boolean', description:'截图、票据、现场证据等只用真实素材，输出采集要求' },
                       focusX: { type: 'number', minimum: 0, maximum: 100 },
                       ...Object.fromEntries(
                         [
@@ -498,8 +513,13 @@ function buildAgentTools(
                 slots: {
                   type: 'object',
                   description:
-                    '标题写在 slots.title；优先 compose 自由组合，slots.blocks 每个组件有 kind，可选 title、primary、wide。hub 必填中心 title 和 2–4 行 [维度,说明]，decision 必填问题 title 和 2–3 行 [条件,动作]，handoff 用 1–4 行 [交出方,交付物,接收方]。企业封面 rows 每行 [时间,动作]。企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。引文批注用 quote 的 items，每项 heading 原文片段、body 批注。交接时间线用 process.steps 每步 heading、step 责任人、when 时间、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
+                    '标题写在 slots.title；优先 compose 自由组合，slots.blocks 每个组件有 kind，可选 title、primary、wide。network 每行 [起点,终点]，同名节点共用，允许回路。cycle 闭环、pyramid 层级、funnel 筛选各用 3–5 行 [名称,说明]。tree 用 title 写根节点，rows 每行 [分组,子项]，同组自动合并。hub 必填中心 title 和 2–4 行 [维度,说明]，decision 必填问题 title 和 2–3 行 [条件,动作]，handoff 用 1–4 行 [交出方,交付物,接收方]。企业封面 rows 每行 [时间,动作]。企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。引文批注用 quote 的 items，每项 heading 原文片段、body 批注。交接时间线用 process.steps 每步 heading、step 责任人、when 时间、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
                   properties: {
+                    backdrop: { type:'string',enum:['auto','solid','gradient','photo'],description:'封面、结论、结尾可选纯色、渐变或单张背景图，章节页可用纯色和渐变' },
+                    imageUse: {type:'string',enum:['auto','inset'],description:'单张局部小图用 inset，适用于组合、封面、结论、结尾'},
+                    assetId: { type:'string',enum:library.map(a=>a.id),description:'可选。按设计库 signature 提供相同顺序的 blocks 和自己的业务数据。'},
+                    roleInDeck: {type:'string',enum:Object.keys(roles),description:'可选，覆盖自动推断的页面任务'},
+                    rhythm: {type:'string', enum:['brief','training','story'], description:'全稿统一填汇报、培训或叙事节奏。需要场景图就在每页与 slots 同级写 visuals。'},
                     ...Object.fromEntries(
                       [
                         'title',
@@ -520,6 +540,7 @@ function buildAgentTools(
                         'chartType',
                         'takeawayTitle',
                         'imageSide',
+                        'imagePrompt',
                       ].map((k) => [k, { type: 'string' }]),
                     ),
                     ...Object.fromEntries(
@@ -576,7 +597,8 @@ function buildAgentTools(
           mode === 'merge' && Array.isArray(args.slides)
             ? args.slides.map((s) => s?.id).filter((id) => id && existingIds.has(id))
             : [];
-        const deck = store.upsertSlides(args.deckRef, { mode: 'merge', ...args, byAgent: true }, convId);
+        const prepared=await prepareNetworks(args.slides);
+        const deck = store.upsertSlides(args.deckRef, { mode: 'merge', ...args, slides:prepared, byAgent: true }, convId);
         const focusSlide = args.slideIndex || args.slides?.[0]?.slideIndex || 1;
         setHint(convId, {
           deckId: deck.id,
@@ -618,7 +640,7 @@ function buildAgentTools(
     {
       name: 'ppt_create_visual',
       description:
-        '为封面或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。',
+        '为封面、组合、结论、结尾或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -648,7 +670,8 @@ function buildAgentTools(
         }
 
         const visualSlide = deck.slides[args.slideIndex - 1];
-        if (!['cover', 'split'].includes(visualSlide.prototype)) throw new Error('请先选择封面或图文页');
+        if (!canIllustrate(visualSlide)) throw new Error('请选用封面、图文、组合、结论或结尾页');
+        if(args.mode!=='localPath' && visualPlan(visualSlide,deck.style)[0]?.sourceOnly)throw new Error('此图框仅用原图，请提供已脱敏的真实素材路径');
         const dir = store.deckDir(deck.id);
         const baseName = args.name || `slide-${args.slideIndex}-visual`;
         let patchSlots = {};
@@ -694,6 +717,7 @@ function buildAgentTools(
           };
         }
 
+        if (patchSlots.image && visualSlide.slots.variant === 'plain') patchSlots.variant = 'auto';
         if (patchSlots.image && visualSlide.slots.visuals?.length) {
           patchSlots.visuals = visualSlide.slots.visuals.map((v, i) =>
             i ? v : { ...v, image: patchSlots.image },
@@ -773,6 +797,9 @@ function buildAgentTools(
             stage: updated.stage,
             pendingGate: updated.pendingGate,
             timing: trainingTiming(updated),
+            designSuggestions: [...reviewDesign(updated.slides), ...contentSuggestions(updated.slides, updated.style)],
+            designScores: qa.design,
+            copyReview: qa.copyReview,
             pptxPath: buildMeta.pptxAbsPath,
             pptxBytes: buildMeta.pptxBytes,
             pdfPath: buildMeta.pdfAbsPath,
@@ -1050,8 +1077,12 @@ export function activate(context) {
               return updated;
             }
             case 'previousSlides': return store.previousSlides(params.deckId);
+            case 'previewNetwork': {
+              const [page] = await prepareNetworks([{slots:{blocks:[{kind:'network',rows:params.rows}]}}]);
+              return page.slots.blocks[0].geometry;
+            }
             case 'upsertSlides': {
-              const updated = store.upsertSlides(params.deckId, { ...params, byAgent: false }, convId);
+              const updated = store.upsertSlides(params.deckId, { ...params, slides:await prepareNetworks(params.slides), byAgent: false }, convId);
               notifyAll();
               return updated;
             }

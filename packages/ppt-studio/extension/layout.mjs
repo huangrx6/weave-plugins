@@ -1,8 +1,10 @@
+import {scorePlan} from './score.mjs';
 import { balance } from './typography.mjs';
 import { composeInterior } from './interiors.mjs';
+import { finishBackdrop } from './backdrop.mjs';
 import { applyTemplate, corporateCover } from './templates.mjs';
 import { normalizeStyle } from './presets.mjs';
-import { direction, visualPlan, normalizeSlide } from './design.mjs';
+import { direction, visualPlan, normalizeSlide, variants } from './design.mjs';
 function relLuminance(hex) {
   const n = parseInt(hex, 16);
   const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
@@ -92,7 +94,7 @@ function pageContext(entry, style, pageNum, totalPages, previewFrames) {
     theme: direction(style),
     frames,
     artwork: /** @type {string | undefined} */ (undefined),
-    background: { color: C.bg },
+    background: /** @type {{ color: string, photo?: {path:string, left:boolean}, stops?: Array<{at:number,color:string,opacity:number}> }} */ ({ color: C.bg }),
     elements: [],
     layout: proto,
   };
@@ -774,9 +776,10 @@ const layouts = {
   chart,
   table,
 };
-export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previewFrames = false) {
+function compileOne(entry, rawStyle, pageNum = 1, totalPages = 1, previewFrames = false) {
   const ctx = pageContext(entry, normalizeStyle(rawStyle), pageNum, totalPages, previewFrames);
   if (!applyTemplate(ctx) && !composeInterior(ctx)) layouts[ctx.proto](ctx);
+  finishBackdrop(ctx);
   const edits = entry.slots?.canvasEdits;
   if (edits?.items && edits.layout === ctx.plan.layout) {
     for (const element of ctx.plan.elements) {
@@ -799,4 +802,60 @@ export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previ
     if (balanced.text !== el.data) el.displayText = balanced.text;
   }
   return ctx.plan;
+}
+
+// Each comparison runs the same compiler as export, including balanced text.
+function evaluated(page,style,index,total,preview,variant){
+  const test={...page,layout:undefined,slots:{...normalizeSlide(page).slots,variant}};
+  const plan=compileOne(test,style,index+1,total,preview);
+  const report=scorePlan(test,plan,variant);
+  const signature=JSON.stringify([plan.layout,plan.regions,plan.elements.filter(e=>e.type==='text').map(e=>[e.options.x,e.options.y,e.options.w,e.options.h])]);
+  return {plan,report,signature};
+}
+function candidatesFor(page,style,index,total,preview,includePlain){
+ const keys=Object.keys(variants(page));
+ const rows=[];
+ for(const key of keys){
+   if(!includePlain && key==='plain')continue;
+   const next=evaluated(page,style,index,total,preview,key);
+   if(!includePlain && rows.some(r=>r.signature===next.signature))continue;
+   rows.push(next);
+ }
+ return rows.sort((a,b)=>b.report.score-a.report.score);
+}
+export function compileSlide(entry,style,pageNum=1,total=1,preview=false){
+ const slots=normalizeSlide(entry).slots;
+ const auto=entry.prototype==='compose' && (!slots.variant||slots.variant==='auto') &&
+   !slots.locked && !slots.canvasEdits && (slots.rhythm || slots.blocks?.some(b=>b?.kind==='network'||b?.primary));
+ if(!auto){
+   const plan=compileOne(entry,style,pageNum,total,preview);
+   plan.design=scorePlan(entry,plan,slots.variant||'auto');
+   return plan;
+ }
+ const rows=candidatesFor(entry,style,pageNum-1,total,preview,false);
+
+ const best=rows[0];
+ best.plan.design={...best.report,compared:rows.length};
+ return best.plan;
+}
+export function layoutChoices(slide,style,index,total){
+ const names=variants(slide);
+ if(slide.prototype!=='compose')return Object.entries(names);
+ const rows=candidatesFor(slide,style,index,total,true,true);
+ const selected=slide.slots.variant||'auto';
+ const compiled=compileSlide({...slide,slots:{...slide.slots,variant:'auto'}},style,index+1,total,true);
+ const best=compiled.design.variant;
+ const recommended=rows.find(r=>r.report.variant===best);
+ const seen=new Set();
+ const choices=[];
+ for(const {report,signature} of rows){
+  const k=report.variant;
+  if(k==='auto' && k!==best)continue;
+  if(!report.eligible && k!==best && k!==selected)continue;
+  if(signature===recommended?.signature && k!==best)continue;
+  if(seen.has(signature))continue;
+  seen.add(signature);
+  choices.push([k===best?'auto':k,k===best?'按内容排版':names[k],report]);
+ }
+ return choices;
 }

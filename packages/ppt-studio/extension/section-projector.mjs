@@ -45,7 +45,7 @@ export function createPptSectionProjector(store) {
         `[PPT 工坊关联文稿 ${deck.code}「${deck.title}」]`,
         `- 阶段：${stageText} | 大纲：${deck.outline.length}页${deck.outlineConfirmed ? '✓' : '待确认'} | 风格：${styleText} | 幻灯片：${deck.slides.length}页 | 质检：${qaText}`,
         gateLine,
-        `- 使用 ppt-studio。按大纲 id 用 merge 补页；visuals 描述主体，插件计算尺寸和光影提示词，禁止手绘 SVG。`,
+        `- 使用 ppt-studio。按大纲 id 用 merge 补页；大纲 visualSubject 写场景和动作，页面 visuals 补细节，slots.rhythm 选 brief、training 或 story。插件计算尺寸和光影提示词，需要结构参考时在 ppt_get_state 开启 includeDesignLibrary。禁止手绘 SVG。`,
       ].join('\n');
     },
   };

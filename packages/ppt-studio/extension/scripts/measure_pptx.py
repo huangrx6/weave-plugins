@@ -297,10 +297,46 @@ def _encloses(outer: Box, inner: Box) -> bool:
     )
 
 
+def _outline(b: Box):
+    """Recover our straight-segment DrawingML paths. A ring has an empty centre."""
+    element = b.raw_shape._element
+    if not b.raw_shape.rotation:
+        paths = element.xpath('./p:spPr/a:custGeom/a:pathLst/a:path')
+        if len(paths) == 1 and not paths[0].xpath('./a:arcTo | ./a:quadBezTo | ./a:cubicBezTo'):
+            path = paths[0]
+            w, h = float(path.get('w') or 0), float(path.get('h') or 0)
+            if w and h and len(path.xpath('./a:moveTo')) == 1:
+                vertices = [(b.x + b.w*float(p.get('x'))/w, b.y + b.h*float(p.get('y'))/h)
+                            for p in path.xpath('./a:moveTo/a:pt | ./a:lnTo/a:pt')]
+                if len(vertices) >= 3:
+                    return vertices
+    return [(b.x,b.y),(b.x2,b.y),(b.x2,b.y2),(b.x,b.y2)]
+
+
+def _polygons_overlap(a, b):
+    def edges(points):
+        return list(zip(points, points[1:] + points[:1]))
+    def inside(point, segments):
+        x, y = point
+        return sum(1 for (u,v),(w,z) in segments
+                   if (v > y) != (z > y) and x < u+(w-u)*(y-v)/(z-v)) % 2
+    def cross(p,q,r):
+        return (q[0]-p[0])*(r[1]-p[1]) - (q[1]-p[1])*(r[0]-p[0])
+    left, right = edges(a), edges(b)
+    if inside(a[0], right) or inside(b[0], left):
+        return True
+    return any(cross(p,q,r)*cross(p,q,s)<0 and cross(r,s,p)*cross(r,s,q)<0
+               for p,q in left for r,s in right)
+
+
 def _intersects(a: Box, b: Box) -> bool:
     ix = min(a.x2, b.x2) - max(a.x, b.x)
     iy = min(a.y2, b.y2) - max(a.y, b.y)
-    return ix > OVERLAP_TOL_IN and iy > OVERLAP_TOL_IN
+    if ix <= OVERLAP_TOL_IN or iy <= OVERLAP_TOL_IN:
+        return False
+    if '-segment-' in a.name or '-segment-' in b.name:
+        return _polygons_overlap(_outline(a), _outline(b))
+    return True
 
 
 def _issue(slide_num: int, shape_name: str, bbox: tuple[float, float, float, float], kind: str, detail: str) -> dict[str, Any]:

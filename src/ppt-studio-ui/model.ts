@@ -1,6 +1,6 @@
 import { invoke, notifyHost } from './bridge';
 import type { DeckRecord, SlideEntry, StyleSpec } from './types';
-export { compileSlide } from '../../packages/ppt-studio/extension/layout.mjs';
+export { compileSlide, layoutChoices } from '../../packages/ppt-studio/extension/layout.mjs';
 export {
   remainingPages,
   paginate,

@@ -43,8 +43,12 @@ export function balance(value, box, units) {
         const prev = state[start];
         if (!prev || prev.lines.length >= rows) continue;
         const orphan = used < 1.95 && n > 2;
+        const sentenceBreak = /[，。、！？；]/u.test(tokens[end - 1]);
+        const afterTime = /\d+:\d{2}\s*$/u.test(tokens.slice(Math.max(0,end-2),end).join(''));
         const cost =
           prev.cost +
+          (afterTime && end < n ? .72 : 0) -
+          (sentenceBreak && end < n ? .32 : 0) +
           0.62 +
           (1 - used / cap) ** 2 +
           (orphan ? 9 : 0) -

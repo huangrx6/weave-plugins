@@ -1,5 +1,7 @@
+import {library,applyRecipe,signatureOf} from './asset-library.mjs';
+import { planRhythm } from './rhythm.mjs';
 import { themeAsset } from './theme-assets.mjs';
-import { remainingPages, normalizeSlide, promptSheet, paginate } from './design.mjs';
+import { canIllustrate, remainingPages, normalizeSlide, promptSheet, paginate } from './design.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,6 +64,10 @@ function normalizeOutlineItem(item, idx) {
       .trim()
       .slice(0, 400),
     prototype: proto,
+    ...(Array.isArray(item?.keyFacts) && {
+      keyFacts: [...new Set(item.keyFacts.filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))],
+    }),
+    ...(item?.visualSubject?.trim?.() ? { visualSubject: item.visualSubject.trim().slice(0, 320) } : {}),
     dataNote: String(item?.dataNote || '')
       .trim()
       .slice(0, 200),
@@ -640,7 +646,16 @@ export function openPptStore(dataDirectory) {
     slides = slides.map((entry, index) => {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry))
         throw new Error('第 ' + (index + 1) + ' 页结构无效，请提交页面对象');
-      return normalizeSlide(entry);
+      const page = normalizeSlide(entry);
+      if (byAgent && page.slots.assetId && ['replace','append','merge'].includes(mode)) {
+        const asset=library.find(a=>a.id===page.slots.assetId);
+        if(!asset || page.prototype!=='compose' || asset.signature!==signatureOf(page.slots))
+          throw Error('第 '+(index+1)+' 页与设计结构不匹配，请使用 '+(asset?.signature||'已有结构')+' 或省略 assetId');
+        const applied=applyRecipe(page,asset);
+        if(page.slots.variant)applied.slots.variant=page.slots.variant;
+        return applied;
+      }
+      return page;
     });
     // Physical gates for agent calls:
     if (byAgent) {
@@ -775,6 +790,24 @@ export function openPptStore(dataDirectory) {
     }
 
     if (['replace', 'merge', 'append'].includes(mode)) nextSlides = nextSlides.flatMap(paginate);
+    if (byAgent && ['replace','merge','append'].includes(mode)) {
+      // Match by outline ID, never by temporary page number during trial/merge.
+      const subjects = new Map(deck.outline.map(o => [o.id, o.visualSubject]));
+      nextSlides = nextSlides.map(entry => {
+        const subject = subjects.get(entry.id);
+        const s = entry.slots;
+        if (!subject || current.includes(entry) || !canIllustrate(entry) || s.variant === 'plain' ||
+            s.image || s.visuals != null || s.imagePrompt || s.visualSubject || s.locked || s.canvasEdits) return entry;
+        return {...entry, slots:{...s, visuals:[{subject}]}};
+      });
+      const plans = new Map();
+      nextSlides = nextSlides.map((entry, i) => {
+        const rhythm = entry.slots.rhythm;
+        if (!['brief', 'training', 'story'].includes(rhythm) || current.includes(entry)) return entry;
+        if (!plans.has(rhythm)) plans.set(rhythm, planRhythm(nextSlides, rhythm));
+        return plans.get(rhythm)[i];
+      });
+    }
     // Physical Gate 3: Trial-first enforcement when outline > 6 slides
     if (
       deck.outline.length > 6 &&

@@ -1,3 +1,4 @@
+import { tree, hierarchy } from './vendor/d3-tree.mjs';
 // Native, editable shapes and text. Structural connectors stay behind labels.
 export function businessGraphic(ctx, block, prefix, { x, y, w, h }) {
   const { shape, text, rule, accent, C, onColor, blendHex, units } = ctx;
@@ -104,5 +105,129 @@ export function businessGraphic(ctx, block, prefix, { x, y, w, h }) {
   label('core', title, cx - rootW / 2, cy - d * 0.31, rootW, d * 0.62, 22, {
     color: onColor(C.text),
     background: C.text,
+  });
+}
+
+// D3 computes a tidy, ordered tree. Group labels, terminals and connectors are
+// independent Office objects. Repeated group keys merge only for explicit trees.
+export function branchGraphic(ctx, b, key, box) {
+  const { x, y, w, h } = box,
+    { C, accent, shape, text, blendHex, onColor, units } = ctx;
+  const groups = [];
+  for (const [name, value] of b.rows) {
+    let group = b.kind === 'tree' && groups.find((g) => g.name === name);
+    if (!group) {
+      group = { name, children: [] };
+      groups.push(group);
+    }
+    group.children.push({ name: value });
+  }
+  const root = tree()
+    .size([h, w])
+    .separation((a, b) => (a.parent === b.parent ? 1 : 1.24))(hierarchy({ name: b.title, children: groups }));
+  if (
+    b.kind === 'tree' &&
+    groups.length > 1 &&
+    groups.length <= 4 &&
+    groups.length === b.rows.length &&
+    h >= 3.8 &&
+    w >= 9 &&
+    ctx.s.variant !== 'rows' &&
+    (ctx.s.variant === 'columns' || ctx.s.rhythm !== 'brief')
+  ) {
+    // A shallow taxonomy is easier to read from the top down.
+    const rw = Math.max(3, Math.min(w * 0.72, units(b.title) * 0.45 + 0.7)),
+      mid = x + w / 2;
+    const band = h * 0.23,
+      join = y + band + h * 0.1,
+      ty = join + h * 0.1;
+    const centers = root.children.map((n) => x + (w * n.x) / h);
+    const ink = blendHex(C.bg, accent, 0.5);
+    shape(key + 'stem-badge', mid - 0.015, y + band, 0.03, h * 0.1, ink);
+    shape(key + 'bar-badge', centers[0], join, centers.at(-1) - centers[0], 0.03, ink);
+    text(key + 'root', b.title, mid - rw / 2, y, rw, band, 28, {
+      fill: { color: accent },
+      color: onColor(accent),
+      background: accent,
+      bold: true,
+      align: 'center',
+    });
+    const width = Math.min(w / groups.length - 0.18, 2 * (centers[0] - x) - 0.08);
+    groups.forEach((g, i) => {
+      const cx = centers[i],
+        xx = cx - width / 2;
+      shape(key + 'arm-' + i + '-badge', cx - 0.015, join + 0.03, 0.03, h * 0.1 - 0.03, ink);
+      shape(key + 'join-' + i + '-badge', cx - 0.075, ty - 0.09, 0.15, 0.15, accent, 'ellipse');
+      text(key + 'group-' + i, g.name, xx, ty + 0.12, width, h * 0.24, 33, {
+        bold: true,
+        color: accent,
+        align: 'center',
+      });
+      text(key + 'item-' + i, g.children[0].name, xx, ty + 0.12 + h * 0.24, width, h * 0.29, 22, {
+        align: 'center',
+        valign: 'top',
+      });
+    });
+    return;
+  }
+  const centers = root.leaves().map(n => n.x);
+  const pitch = Math.min(2*centers[0], 2*(h-centers.at(-1)), ...centers.slice(1).map((v,i) => v-centers[i])),
+    rowH = Math.min(1.34, pitch * 0.85);
+  const split = b.kind === 'decision',
+    gap = Math.max(0.38, w * 0.059);
+  const width0 = Math.max(0.19 * w, Math.min(0.27 * w, units(b.title) * 0.31 + 0.45));
+  const width1 = Math.max(
+    0.18 * w,
+    Math.min(w * (split ? 0.325 : 0.26), Math.max(...groups.map((g) => units(g.name))) * 0.31 + 0.34),
+  );
+  const widths = [width0, width1, w - width0 - width1 - 2 * gap];
+  const lefts = [x, x + width0 + gap, x + width0 + width1 + gap * 2];
+  const shade = blendHex(C.bg, accent, 0.11),
+    wire = blendHex(C.bg, accent, 0.54);
+  const connect = (id, x, y, w, h) => shape(key + id + '-badge', x, y, w, h, wire);
+  root.descendants().forEach((node, i) => {
+    const level = node.depth,
+      left = lefts[level],
+      width = widths[level],
+      cy = y + node.x;
+    const bh = level ? rowH : Math.min(2.05, h * 0.8);
+    const bg = level === 0 ? accent : level === 1 ? shade : C.bg;
+    const color = level === 0 ? onColor(bg) : level === 1 ? accent : C.text;
+    const inset = level === 2 ? 0.09 : 0;
+    text(
+      key + 'node-' + i,
+      node.data.name,
+      left + inset,
+      cy - bh / 2,
+      width - inset,
+      bh,
+      level === 0 ? 29 : level === 1 ? 23 : 21,
+      {
+        align: level === 2 ? 'left' : 'center',
+        bold: level !== 2,
+        color,
+        background: bg,
+        ...(level < 2 ? { fill: { color: bg } } : {}),
+      },
+    );
+    if (!node.children) return;
+    const mid = left + width + gap / 2,
+      first = node.children[0].x,
+      last = node.children.at(-1).x;
+    connect('lead-' + i, left + width, cy - 0.016, gap / 2, 0.032);
+    if (last > first) connect('stem-' + i, mid - 0.016, y + first, 0.032, last - first);
+    node.children.forEach((child, j) => {
+      connect('arm-' + i + '-' + j, mid, y + child.x - 0.016, gap / 2, 0.032);
+      if (level === 1)
+        shape(
+          key + 'point-' + i + '-' + j + '-badge',
+          mid - 0.065,
+          y + child.x - 0.065,
+          0.13,
+          0.13,
+          accent,
+          'ellipse',
+        );
+    });
   });
 }

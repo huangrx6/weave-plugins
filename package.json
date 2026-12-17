@@ -15,12 +15,14 @@
   "scripts": {
     "build": "node scripts/build-registry.mjs",
     "build:notes-ui": "node scripts/build-notes-ui.mjs",
+    "build:ppt-graphics": "node scripts/build-ppt-graphics.mjs",
     "build:ppt-ui": "node scripts/build-ppt-studio-ui.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-plugins.mjs && node --test tests/*.test.mjs",
     "build:excalidraw-ui": "node scripts/build-excalidraw-ui.mjs"
   },
   "devDependencies": {
+    "@antv/infographic": "0.2.20",
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
     "@docx-editor.dev/core": "^2.44.0",
     "@docx-editor.dev/react": "^2.44.0",
@@ -45,9 +47,13 @@
     "@univerjs/preset-sheets-core": "^1.6.3",
     "@univerjs/presets": "^1.6.3",
     "@vitejs/plugin-react": "4.7.0",
+    "culori": "4.0.2",
+    "d3-hierarchy": "3.1.3",
+    "elkjs": "0.12.2",
     "exceljs": "4.4.0",
     "fflate": "0.8.4",
     "katex": "0.16.47",
+    "linkedom": "0.18.15",
     "lucide-react": "0.468.0",
     "mermaid": "11.17.2",
     "pdf-lib": "^1.17.1",
@@ -55,6 +61,8 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-zoom-pan-pinch": "^4.4.0",
+    "smartcrop": "2.0.5",
+    "svg-path-properties": "2.2.0",
     "typescript": "5.9.3",
     "vite": "6.4.6",
     "yaml": "2.9.0"

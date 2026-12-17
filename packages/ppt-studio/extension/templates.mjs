@@ -1,3 +1,4 @@
+import { editorial } from './editorial.mjs';
 import { compose } from './composition.mjs';
 import { diagramKind, drawDiagram } from './diagrams.mjs';
 import { enterprisePage, header } from './enterprise.mjs';
@@ -5,6 +6,7 @@ import { usesJourney } from './interiors.mjs';
 // These families share the ordinary chart, table, image and manual layouts.
 // Give them a common title and source area regardless of which layout runs.
 export function applyTemplate(ctx) {
+  if (editorial(ctx,brand,corporateFooter)) return true;
   const {
     plan,
     s,

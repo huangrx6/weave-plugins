@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.ppt-studio",
   "name": "PPT 工坊",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -12,13 +12,13 @@
   "runtime": { "durableEntry": "extension.mjs" },
   "contributes": {
     "tools": [
-      { "name": "ppt_get_state", "description": "查询当前会话关联文稿的完整状态、三道门禁状态（大纲/风格/试做）、大纲、风格候选/style.json、页面摘要、环境能力与最新质检报告。" },
+      { "name": "ppt_get_state", "description": "includeDesignLibrary 可查询设计资产。查询当前会话关联文稿的完整状态、三道门禁状态（大纲/风格/试做）、大纲、风格候选/style.json、页面摘要、环境能力与最新质检报告。" },
       { "name": "ppt_create_or_attach", "description": "新建演示文稿并自动关联到当前对话/临时对话，或挂载/卸载已有文稿（PPT-xxx），同时打开右侧 PPT 工坊面板。" },
       { "name": "ppt_set_outline", "description": "写入需求简报与逐页大纲（每页的核心信息、组件组合与配图规划），写入后进入「待用户确认大纲」门禁，模型必须停下来等待用户确认。" },
       { "name": "ppt_set_style", "description": "大纲确认后用 style.familyId 推荐适合文稿的构图，说明主要页面的排法，等待用户选定。" },
       { "name": "ppt_confirm_gate", "description": "仅当用户在对话中明确回复确认大纲、选定风格方案或认可试做结果后，由模型引用用户原话解锁对应门禁；未获用户回复严禁自行调用。" },
-      { "name": "ppt_upsert_slides", "description": "组合内页用 compose 和 slots.blocks，插件自动排版。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。" },
-      { "name": "ppt_create_visual", "description": "为封面或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。" },
+      { "name": "ppt_upsert_slides", "description": "组合页用 compose 和 slots.blocks，可选 network 复杂依赖、cycle、pyramid、funnel 和设计资产。用 merge 按大纲 id 补缺保留试做页，patch 修改指定页，replace 替换整稿。大纲和风格确认后写入，超过 6 页的文稿先试做 4–6 页。" },
+      { "name": "ppt_create_visual", "description": "为封面、组合、结论、结尾或图文页补充生图描述 imagePrompt 或导入本地图片 localPath。插件按图框补齐摄影、尺寸和安全区。不要自行绘制 SVG。" },
       { "name": "ppt_build_and_qa", "description": "在插件私有目录构建 .pptx 并运行三层质检（测量层定量检查、文本与 OOXML 校验、以及本机可用时的 LibreOffice PNG 与 2× 四象限渲染）。" }
     ],
     "panels": [

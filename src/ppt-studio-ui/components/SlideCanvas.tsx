@@ -81,6 +81,7 @@ function resolveLucideIcon(spec?: string) {
   return Sparkles;
 }
 
+import { cssBackdrop } from '../../../packages/ppt-studio/extension/backdrop.mjs';
 const assetCache = new Map<string, string>();
 const pendingAssets = new Map<string, Promise<{ dataUrl: string | null }>>();
 
@@ -513,13 +514,28 @@ export function SlideCanvas({
     return () => ro.disconnect();
   }, []);
 
+  const networks=(slide.slots.blocks || []).filter((b:any)=>b.kind==='network' && b.geometry?.key!==JSON.stringify(b.rows));
+  const pending=JSON.stringify(networks.map((b:any)=>b.rows));
+  const [routes,setRoutes]=useState<Record<string,unknown>>({});
+  useEffect(()=>{
+    if(pending==='[]')return;
+    let current=true;
+    const timer=window.setTimeout(()=>{
+      Promise.all(JSON.parse(pending).map(async(rows:string[][])=>[JSON.stringify(rows),await invoke('previewNetwork',{rows})]))
+        .then(entries=>{if(current)setRoutes(Object.fromEntries(entries))})
+        .catch(()=>{ /* A partial row remains an editable draft until validation succeeds. */ });
+    },200);
+    return ()=>{ current=false;window.clearTimeout(timer); };
+  },[pending]);
   const plan = useMemo(() => {
     try {
-      return compileSlide(slide, style, pageNum, totalPages, previewFrames);
+      const page=pending==='[]'?slide:{...slide,slots:{...slide.slots,blocks:slide.slots.blocks.map((b:any)=>
+          b.kind==='network'?{...b,geometry:routes[JSON.stringify(b.rows)]||b.geometry}:b)}};
+      return compileSlide(page, style, pageNum, totalPages, previewFrames);
     } catch {
       return null;
     }
-  }, [slide, style, pageNum, totalPages, previewFrames]);
+  }, [slide, style, pageNum, totalPages, previewFrames, pending, routes]);
   return (
     <div className={'slide-canvas ' + className} ref={hostRef} onClick={onClick}>
       {plan ? (
@@ -529,9 +545,14 @@ export function SlideCanvas({
             width: BASE_W,
             height: BASE_H,
             transform: 'scale(' + scale + ')',
-            background: '#' + plan.background.color,
+            background: cssBackdrop(plan.background.stops) || '#' + plan.background.color,
           }}
         >
+          {plan.background.photo && <div style={{position:'absolute',inset:0}}>
+            {plan.background.photo.path ? <Photo path={plan.background.photo.path} deckId={deckId} cover/> :
+              <div style={{background:'#'+style.colors.surface, height:'100%', display:'grid',placeItems:'center',paddingLeft:plan.background.photo.left?0:'52%',paddingRight:plan.background.photo.left?'52%':0,fontSize:24,color:'#'+style.colors.muted}}>16:9 · 背景图</div>}
+            <div style={{position:'absolute',inset:0,background:cssBackdrop(plan.background.stops)}}/>
+          </div>}
           {plan.artwork && (
             <div style={{ position: 'absolute', inset: 0 }}>
               <Photo key={plan.artwork} path={'theme:' + plan.artwork} deckId={deckId} />
@@ -564,10 +585,10 @@ function geometry(b: any) {
     height: inPx(b.h),
   };
 }
-function Photo({ path, deckId }: { path: string; deckId?: string }) {
+function Photo({ path, deckId, cover }: { path: string; deckId?: string; cover?:boolean }) {
   const src = useDeckImage(deckId, path);
   return src ? (
-    <img alt="" src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+    <img alt="" src={src} style={{ width: '100%', height: '100%', objectFit: cover?'cover':'contain' }} />
   ) : null;
 }
 function Element({
@@ -591,7 +612,7 @@ function Element({
           background: '#' + o.fill.color,
           transform: o.rotate ? 'rotate(' + o.rotate + 'deg)' : undefined,
           border: ptPx(o.line.width) + 'px solid #' + o.line.color,
-          clipPath: kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
+          clipPath: kind === 'custGeom' ? 'polygon(' + o.points.filter((p: any) => !p.close).map((p: any) => (100 * p.x/o.w)+'% '+(100 * p.y/o.h)+'%').join(',') + ')' : kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
           borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
         }}
       />

@@ -1,3 +1,4 @@
+import { prepareNetworks } from './network.mjs';
 import { themeAsset } from './theme-assets.mjs';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -6,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { reviewCopy } from './copy-review.mjs';
+import { writeGradients } from './gradient-export.mjs';
 import { compileSlide } from './layout.mjs';
 import { normalizeStyle, validateSlideEntry } from './presets.mjs';
 
@@ -359,7 +362,7 @@ export async function buildDeckPptx(deck, deckDir) {
   fs.mkdirSync(deckDir, { recursive: true });
   const env = await checkEnvironment();
   const style = normalizeStyle(deck.style || {}, env.recommendedFont);
-  const plans = slides.map((entry, i) => compileSlide(entry, style, i + 1, slides.length));
+  const plans = (await prepareNetworks(slides)).map((entry, i) => compileSlide(entry, style, i + 1, slides.length));
   plans.forEach((plan,i)=>{
     if(plan.layoutError)throw new Error('第 '+(i+1)+' 页'+plan.layoutError);
   });
@@ -381,7 +384,18 @@ export async function buildDeckPptx(deck, deckDir) {
   fs.writeFileSync(path.join(deckDir, 'render.json'), JSON.stringify(plans, null, 2));
   for (const [idx, plan] of plans.entries()) {
     const slide = pptx.addSlide();
-    slide.background = plan.artwork ? {path:themeAsset(plan.artwork)} : plan.background;
+    const photo=plan.background.photo;
+    if (photo) {
+      const image=resolveAsset(photo.path,deckDir);
+      if (!image) throw Error('第 '+(idx+1)+' 页背景图文件缺失');
+      const dim=getImageDimensions(image);
+      if (!dim?.width || !dim?.height) throw Error('第 '+(idx+1)+' 页背景图格式无效');
+      // Store as an editable back layer. Some readers ignore srcRect on p:bg.
+      slide.addImage({path:image,objectName:'photo-background',altText:'场景背景',x:0,y:0,
+        w:dim.width/96,h:dim.height/96,sizing:{type:'cover',w:plan.width,h:plan.height}});
+      slide.addShape('rect',{objectName:'photo-scrim',x:0,y:0,w:plan.width,h:plan.height,
+        fill:{color:plan.background.color},line:{transparency:100}});
+    } else slide.background = plan.artwork ? {path:themeAsset(plan.artwork)} : {color:plan.background.color};
     for (const { type, data, displayText, options, kind } of plan.elements) {
       const opt = structuredClone(options);
       switch (type) {
@@ -428,8 +442,9 @@ export async function buildDeckPptx(deck, deckDir) {
   const outPath = path.join(deckDir, 'deck.pptx');
   fs.mkdirSync(deckDir, { recursive: true });
   await pptx.writeFile({ fileName: outPath });
+  writeGradients(outPath,plans);
   const stat = fs.statSync(outPath);
-  return { pptxPath: outPath, bytes: stat.size, slideCount: slides.length };
+  return { pptxPath: outPath, bytes: stat.size, slideCount: slides.length, copyReview:reviewCopy(slides,deck.outline,plans), design:plans.map((plan,i)=>({slide:i+1,...plan.design})) };
 }
 
 export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {}) {
@@ -680,6 +695,8 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
   const measureOk = measure.available ? measure.passed : true;
   const structureOk = structure.available ? structure.passed : (env.pythonOk ? structure.ooxmlPassed : true);
   const qa = {
+    design: buildInfo.design,
+    copyReview: buildInfo.copyReview,
     runAt: Date.now(),
     durationMs: Date.now() - startedAt,
     deckRevision: deck.revision,
