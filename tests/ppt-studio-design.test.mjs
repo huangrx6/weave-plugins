@@ -753,3 +753,22 @@ assert not check('block-0-text',['缺'],'缺失文字')['passed']
   if(result.error?.code==='ENOENT')return t.skip('requires python3');
   assert.equal(result.status,0,result.stderr);
 });
+
+test('three-way decisions keep connectors clear of the middle dot and mixed units on one line', async (t) => {
+  const {directory} = fixture(t);
+  const blocks = [
+    {kind:'decision',title:'现场自查',primary:true,rows:[['缺范围','写进交付单'],['缺时间','写明交付和验收时间'],['缺确认人','写明验收人']]},
+    {kind:'number',text:'30 秒',title:'自检时长'},
+  ];
+  const page={prototype:'compose',slots:{title:'提交前核对',blocks}};
+  const theme=buildDefaultStyle('Hiragino Sans GB','enterprise');
+  const plan=compileSlide(page,theme);
+  const get=name=>plan.elements.find(e=>e.options.objectName==='block-0-'+name+'-badge').options;
+  const stem=get('stem'),joint=get('joint-1');
+  assert.ok(stem.x+stem.w<=joint.x);
+  const box=plan.elements.find(e=>e.data==='30 秒').options;
+  assert.ok(box.fontSize * 2.5 * 1.24 <= box.w*72);
+  const {qa}=await runBuildAndQa({slides:[page],style:theme,revision:1},directory);
+  if (qa.measure.available) assert.equal(qa.measure.errorCount,0, JSON.stringify(qa.measure.issues));
+  if (qa.visual.available) assert.equal(qa.visual.passed,true,JSON.stringify(qa.visual.issues));
+});

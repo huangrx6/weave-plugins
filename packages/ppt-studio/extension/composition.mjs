@@ -40,6 +40,12 @@ export const blockSchema = {
   },
 };
 
+// Mixed-script metrics need room for Office's additional Latin/CJK spacing.
+function metricWidth(value, units) {
+  const mixed = /[0-9]/.test(value) && /[\u3400-\u9fff]/u.test(value);
+  return units(value) * (mixed ? 1.24 : 1.12);
+}
+
 export function quantities(rows) {
   const pairs = rows.map((r) =>
     String(r[1])
@@ -249,7 +255,7 @@ export function compose(ctx) {
     const overflow = plan.elements.slice(cursor).find((e) => {
       const { objectName, fontSize, w } = e.options;
       const index = objectName.match(/^block-(\d+)-text$/)?.[1];
-      if (list[index]?.kind === 'number' && units(e.data) * fontSize * 1.12 > 72 * w) return true;
+      if (list[index]?.kind === 'number' && metricWidth(e.data, units) * fontSize > 72 * w) return true;
       return !fits(e, units);
     });
     if (!overflow) {
@@ -321,7 +327,7 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
     const inset = kind === 'quote' ? 0.24 : 0;
     const size = kind === 'number' ? 76 : kind === 'quote' ? 32 : primary ? 31 : 23;
     // Keep a time, percentage or count together, even in a tall narrow column.
-    const displaySize = kind === 'number' ? Math.min(size, (w * 72) / (units(b.text) * 1.12)) : size;
+    const displaySize = kind === 'number' ? Math.min(size, (w * 72) / metricWidth(b.text, units)) : size;
     write('text', b.text, x + inset, y, w - inset, h, displaySize, {
       bold: kind !== 'text' || primary === true,
       color: kind === 'number' ? tone : C.text,

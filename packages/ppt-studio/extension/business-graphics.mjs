@@ -46,7 +46,7 @@ export function businessGraphic(ctx, block, prefix, { x, y, w, h }) {
     const pitch = h / n,
       mid = y + h / 2,
       side = x + w - xx;
-    link('stem', x + root, mid - 0.015, 0.26, 0.03);
+    link('stem', x + root, mid - 0.015, n === 3 ? 0.21 : 0.26, 0.03);
     link('fork', spine - 0.015, y + pitch / 2, 0.03, h - pitch);
     const bh = Math.min(1.25, h * 0.75);
     label('question', title, x, mid - bh / 2, root, bh, 21, filled(C.text));

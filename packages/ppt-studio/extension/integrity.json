@@ -9,13 +9,13 @@
     },
     {
       "path": "business-graphics.mjs",
-      "sha256": "6166665b047601d524a513542097a881d137e3a010bc77c62fd957896bec0126",
-      "size": 4415
+      "sha256": "3b98ddb42e58195a361e283ac94e42c47aa5f11ed6a10c0046bb47d2b5d1b98b",
+      "size": 4432
     },
     {
       "path": "composition.mjs",
-      "sha256": "89a4b52f1be43976c24afc636045097e8cb39735ede87690f7ee1e7b34ede99d",
-      "size": 19272
+      "sha256": "ce65fdaf288ca48a00c90f1ffad10eefb1b47a76faf562ea2ec573176096f71d",
+      "size": 19517
     },
     {
       "path": "design.mjs",
@@ -74,7 +74,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "100ff49e9dad4ceca90fe9ac2e3bb5c5476235fae6261068bd8ce4317d23cd5d",
+      "sha256": "70c2c24bbe73ffa0136764e618f73725c867c45e93bb56939613be34df9c10b9",
       "size": 3990
     },
     {
@@ -203,18 +203,18 @@
       "size": 2488
     },
     {
+      "path": "ui/assets/index-DH8B2g5Q.js",
+      "sha256": "183fd2ca4f57f8db6af68240d4a8b2727b5549614e696dfc27eac845f732c3f0",
+      "size": 438691
+    },
+    {
       "path": "ui/assets/index-ELO3pEye.css",
       "sha256": "fb0d9177805a9ac0048e165c69f2afb7c79021d585c05b6da34830e7facc9d89",
       "size": 51572
     },
     {
-      "path": "ui/assets/index-IYyMalj1.js",
-      "sha256": "a7f5a3da1c1f81b6a50cf63fa94de71679ed014a7d60f0dd77086de0e477be95",
-      "size": 438592
-    },
-    {
       "path": "ui/index.html",
-      "sha256": "7ed6f4acab3f9b823e5ee1d58fe4dea3a7e7a7af7a04731e55c9c1b3c12e81f9",
+      "sha256": "a7296e21a700bd0ddd003c18915b8d3bb99e9a8b4de2c2864d6384cc492876ae",
       "size": 400
     },
     {
