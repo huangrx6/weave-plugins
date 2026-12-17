@@ -93,7 +93,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   const currentVisual = slideVisualInfo[index] || { supported: false, missing: 0, filled: 0 };
   const qaIssueSlides = new Set(
     deck.qa?.deckRevision === deck.revision
-      ? (deck.qa.measure?.issues || []).map((issue) => Math.max(0, issue.slide - 1))
+      ? [...deck.qa.measure.issues, ...(deck.qa.visual.issues || [])].map((issue) => Math.max(0, issue.slide - 1))
       : [],
   );
   function jumpToNextMissingVisual() {
@@ -217,8 +217,8 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
   async function approve() {
     setSaving(true);
     try {
-      const checked = deck.qa?.deckRevision === deck.revision ? deck : await build(deck);
-      if (!checked.qa?.passed) throw Error('试做页未通过检查，请打开检查交付查看问题');
+      const checked = deck.qa?.deckRevision === deck.revision && deck.qa?.visual?.checked ? deck : await build(deck);
+      if (!checked.qa?.passed && !(!checked.qa?.visual.available && checked.qa?.preflightPassed)) throw Error('试做页未通过检查，请打开检查交付查看问题');
       const res = await invoke<EditorDeck>('confirmGate', { deckId: deck.id, gate: 'trial', approved: true });
       if (remainingPages(res) > 0) requestPages(res, snapshot);
     } catch (e) {
@@ -252,7 +252,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
       totalPages={total}
       deckId={deck.id}
       showQaOverlay={large && !playing && !draft}
-      qaIssues={deck.qa?.measure.issues.filter((o) => o.slide === i + 1 && o.severity === 'error')}
+      qaIssues={[...(deck.qa?.measure.issues || []), ...(deck.qa?.visual.issues || [])].filter((o) => o.slide === i + 1 && o.severity === 'error')}
     />
   );
   if (!slide)

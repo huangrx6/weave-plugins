@@ -244,7 +244,7 @@ test('ppt-studio v1.1: 3 physical human gates, regular/temp chat handoff, SVG vi
     if (envState.env.depsOk) {
       assert.equal(qaRes.measure.errorCount, 0, `trial measure issues: ${JSON.stringify(qaRes.measure.issues)}`);
       assert.equal(qaRes.structure.passed, true);
-      assert.equal(qaRes.passed, true);
+      assert.equal(qaRes.passed, true, JSON.stringify(qaRes.visual));
     }
 
     // 8. User approves trial gate -> unlocks full deck (>6 slides)
@@ -311,7 +311,9 @@ test('ppt-studio all slide prototypes (with redesigned cover) pass build, 0-erro
     if (envState.env.depsOk) {
       assert.equal(qaRes.measure.errorCount, 0, `12-proto measure issues: ${JSON.stringify(qaRes.measure.issues)}`);
       assert.equal(qaRes.structure.passed, true, `12-proto structure issues: ${JSON.stringify(qaRes.structure)}`);
-      assert.equal(qaRes.passed, true);
+      assert.equal(qaRes.preflightPassed, true);
+      assert.equal(qaRes.visual.checked, false);
+      assert.equal(qaRes.passed, false, 'a skipped visual check cannot certify a deck');
     }
   } finally {
     ext.dispose();

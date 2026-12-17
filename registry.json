@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-17T01:06:03.064Z",
+  "updatedAt": "2026-12-17T01:35:35.807Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -319,7 +319,7 @@
       "id": "studio.ppt-studio",
       "name": "PPT 工坊",
       "publisher": "Weave",
-      "summary": "用时间线、架构图、表格等十种组件自由组合内页，自动排版，导出可编辑的 PPTX。",
+      "summary": "用交接图、判断分支等十三种组件组合内页，检查实际断行，导出可编辑的 PPTX。",
       "description": "从模板或空白文稿开始，逐步确认大纲、风格和试做页。可在画布上编辑文字、移动和缩放元素，指定修改对象，对比上次 AI 改动并恢复单页，检查排版后导出可编辑的 PowerPoint。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
@@ -435,10 +435,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "3.0.2",
+          "version": "3.1.0",
           "packagePath": "packages/ppt-studio",
-          "sha256": "b0a7d7b36c22c7a8ab95e802527923f1e12b75e90e618e840f4a28e870231f8a",
-          "publishedAt": "2026-12-17T01:05:57.364Z"
+          "sha256": "cf397271aebfba66879fcbe4d5ed408b66f7e5b5ad124ce6668c8af8ad17eb48",
+          "publishedAt": "2026-12-17T01:34:39.244Z"
         }
       ]
     },

@@ -1,3 +1,4 @@
+import { balance } from './typography.mjs';
 import { composeInterior } from './interiors.mjs';
 import { applyTemplate, corporateCover } from './templates.mjs';
 import { normalizeStyle } from './presets.mjs';
@@ -789,6 +790,13 @@ export function compileSlide(entry, rawStyle, pageNum = 1, totalPages = 1, previ
       if ([x,y,w,h].every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 &&
           x+w <= 1280/96 + 0.001 && y+h <= 7.501) Object.assign(box, { x, y, w, h });
     }
+  }
+  for (const el of ctx.plan.elements) {
+    if (el.type !== 'text') continue;
+    const balanced = balance(el.data, el.options, units);
+    if (!balanced) continue;
+    el.options.fontSize = balanced.pt;
+    if (balanced.text !== el.data) el.displayText = balanced.text;
   }
   return ctx.plan;
 }

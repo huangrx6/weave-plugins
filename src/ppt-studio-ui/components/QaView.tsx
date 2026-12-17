@@ -146,15 +146,15 @@ export function QaView({
               <div className="qa-card-head">
                 <span className="qa-card-title">
                   <Eye />
-                  <b>视觉渲染</b>
+                  <b>实际断行</b>
                 </span>
-                <span className={`qa-badge ${visual?.rendered ? 'is-ok' : ''}`}>
-                  {visual?.rendered ? '已生成' : '前端预览'}
+                <span className={`qa-badge ${visual?.passed ? 'is-ok' : 'is-warn'}`}>
+                  {visual?.checked ? visual.passed ? '通过' : '需修正' : '未检查'}
                 </span>
               </div>
               <small>
-                {visual?.rendered
-                  ? `已生成 ${visual.pages.length} 页整页 PNG 与 2× 四象限放大图`
+                {visual?.checked
+                  ? `已核对 ${visual.matched} / ${visual.total} 处文字 · ${visual.issues?.length || 0} 个问题`
                   : visual?.degradedReason || '本机未检测到 LibreOffice 时使用前端同构预览'}
               </small>
             </div>
@@ -197,7 +197,20 @@ export function QaView({
                 </section>
               )}
 
-              {qa.measure.issues.length > 0 && (
+              {!!visual?.issues?.length && (
+              <section className="section-card">
+                <div className="section-card-head is-static"><b>渲染断行与文字核对</b></div>
+                <div className="qa-issue-list">
+                  {visual.issues.map((issue, i) => (
+                    <button className="issue" key={i} onClick={() => go(issue.slide - 1)}>
+                      <span className="qa-badge is-warn">第 {issue.slide} 页</span>
+                      <b>{issue.shape}</b><span>{issue.message}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+            {qa.measure.issues.length > 0 && (
                 <section className="section-card">
                   <div className="section-card-head is-static">
                     <span className="section-card-title">排版测量问题（{qa.measure.issues.length}）</span>

@@ -98,6 +98,7 @@ export interface MeasureIssue {
 }
 
 export interface QaReport {
+  preflightPassed?: boolean;
   runAt: number;
   durationMs: number;
   deckRevision: number;
@@ -123,6 +124,11 @@ export interface QaReport {
   visual: {
     available: boolean;
     rendered: boolean;
+    checked?: boolean;
+    passed?: boolean;
+    matched?: number;
+    total?: number;
+    issues?: MeasureIssue[];
     degradedReason: string;
     pages: Array<{ slide: number; relPath: string; absPath: string }>;
     quadrants: Record<number, string[]>;

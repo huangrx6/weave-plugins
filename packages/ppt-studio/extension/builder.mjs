@@ -382,11 +382,11 @@ export async function buildDeckPptx(deck, deckDir) {
   for (const [idx, plan] of plans.entries()) {
     const slide = pptx.addSlide();
     slide.background = plan.artwork ? {path:themeAsset(plan.artwork)} : plan.background;
-    for (const { type, data, options, kind } of plan.elements) {
+    for (const { type, data, displayText, options, kind } of plan.elements) {
       const opt = structuredClone(options);
       switch (type) {
         case 'text':
-          slide.addText(data, opt);
+          slide.addText(displayText ?? data, opt);
           break;
         case 'shape':
           slide.addShape(kind, opt);
@@ -614,7 +614,11 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
     pdfPath: null,
   };
 
+  const linePath = path.join(qaDir, 'lines.json');
+  fs.rmSync(linePath, { force: true });
+  if (!renderVisual) visual.degradedReason = '本次只做预检，未检查实际渲染断行';
   if (renderVisual && visual.available) {
+    fs.rmSync(pdfPath, { force: true });
     fs.rmSync(pagesDir, { recursive: true, force: true });
     fs.mkdirSync(pagesDir, { recursive: true });
     const vRes = await runPython(
@@ -660,13 +664,27 @@ export async function runBuildAndQa(deck, deckDir, { renderVisual = true } = {})
     }
   }
 
+  visual.checked = false;
+  visual.issues = [];
+  if (visual.rendered && visual.pdfPath && visual.pages.length === buildInfo.slideCount) {
+    const check = await runPython('check_lines.py', [path.join(deckDir,'render.json'), pdfPath, linePath], 32000);
+    if (check.ok && fs.existsSync(linePath)) {
+      const result = JSON.parse(fs.readFileSync(linePath, 'utf8'));
+      Object.assign(visual, result);
+    } else {
+      visual.degradedReason = '无法读取实际断行，请检查 Poppler 的 pdftotext。' + check.stderr?.slice(-180);
+    }
+  } else if (visual.rendered) {
+    visual.degradedReason = '渲染页数与文稿不一致，请重新构建';
+  }
   const measureOk = measure.available ? measure.passed : true;
   const structureOk = structure.available ? structure.passed : (env.pythonOk ? structure.ooxmlPassed : true);
   const qa = {
     runAt: Date.now(),
     durationMs: Date.now() - startedAt,
     deckRevision: deck.revision,
-    passed: measureOk && structureOk,
+    preflightPassed: measureOk && structureOk,
+    passed: measureOk && structureOk && visual.checked && visual.passed,
     measure,
     structure,
     visual,

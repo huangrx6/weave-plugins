@@ -716,7 +716,7 @@ function Element({
                 {line}
               </div>
             ))
-          : data}
+          : element.displayText ?? data}
     </div>
   );
 }

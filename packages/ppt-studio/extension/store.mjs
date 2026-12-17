@@ -76,6 +76,12 @@ function hydrateDeckRow(row) {
   const styleLocked = Boolean(row.style_locked);
   const trialConfirmed = Boolean(row.trial_confirmed);
   const needsTrialGate = outline.length > 6;
+  const qa = safeJsonParse(row.qa_json, null);
+  // A legacy PNG export did not inspect actual line breaks.
+  if (qa?.passed && !qa.visual?.checked) {
+    qa.passed = false;
+    qa.visual = { ...qa.visual, checked: false, issues: [], degradedReason: '请重新构建，旧报告未检查实际断行' };
+  }
 
   let pendingGate = null;
   if (outline.length > 0 && !outlineConfirmed) {
@@ -91,7 +97,7 @@ function hydrateDeckRow(row) {
     code: row.code,
     title: row.title,
     author: row.author || '',
-    stage: row.stage || 'clarify',
+    stage: row.stage === 'ready' && !qa?.passed ? 'full' : row.stage || 'clarify',
     brief: safeJsonParse(row.brief_json, {}),
     outline,
     outlineConfirmed,
@@ -101,7 +107,7 @@ function hydrateDeckRow(row) {
     trialConfirmed,
     pendingGate,
     slides,
-    qa: safeJsonParse(row.qa_json, null),
+    qa,
     buildMeta: safeJsonParse(row.build_meta_json, null),
     revision: Number(row.revision) || 1,
     archived: Boolean(row.archived),
@@ -497,7 +503,7 @@ export function openPptStore(dataDirectory) {
         (!deck.styleLocked ||
           !deck.outlineConfirmed ||
           deck.slides.length < 4 ||
-          !deck.qa?.passed ||
+          !(deck.qa?.passed || (!deck.qa?.visual?.available && deck.qa?.preflightPassed)) ||
           deck.qa.deckRevision !== deck.revision)
       )
         throw new Error('请先完成至少 4 页试做，并通过当前版本的构建检查');
@@ -821,7 +827,7 @@ export function openPptStore(dataDirectory) {
     if (!deck) throw new Error(`未找到演示文稿：${deckRef}`);
     if (qa.deckRevision !== deck.revision) throw new Error('构建期间文稿发生变化，请重新检查');
     const nextStage =
-      markReady && qa?.passed && !deck.pendingGate && remainingPages(deck) === 0 ? 'ready' : deck.stage;
+      markReady && qa?.passed && !deck.pendingGate && remainingPages(deck) === 0 ? 'ready' : deck.stage === 'ready' && !qa?.passed ? 'full' : deck.stage;
     const now = Date.now();
     db.prepare(
       `

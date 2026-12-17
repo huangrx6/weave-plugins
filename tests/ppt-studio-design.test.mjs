@@ -115,7 +115,7 @@ test('trial merge preserves reviewed content, revision and lock guards reject st
   );
   assert.throws(() => store.confirmGate(id, { gate: 'trial' }), /检查/);
   const approved = store.saveBuildAndQa(id, {
-    qa: { passed: true, deckRevision: trial.revision },
+    qa: { passed: true, visual: { checked: true, passed: true }, deckRevision: trial.revision },
     buildMeta: {},
   });
   assert.equal(approved.revision, trial.revision);
@@ -694,4 +694,62 @@ test('a narrow metric keeps a time on one line alongside its checklist', () => {
   const metric = plan.elements.find(e => e.data === '17:00').options;
   assert.ok(metric.fontSize * 5 * 0.59 * 1.12 <= metric.w * 72);
   assert.ok(metric.fontSize >= 24);
+});
+
+test('business diagrams have explicit semantics, editable labels and constrained row counts', () => {
+  const diagrams = [
+    { kind:'hub', title:'报修单', rows:[['设备','资产编号'],['故障','异常状态'],['位置','房间号']] },
+    { kind:'decision', title:'是否通过', rows:[['通过','归档'],['未通过','复核']] },
+    { kind:'handoff', rows:[['员工','报修单','前台'],['前台','工单','工程师']] },
+  ];
+  const make = blocks => ({prototype:'compose',slots:{title:'报修',blocks}});
+  for (const diagram of diagrams) {
+    const entry = make([diagram]);
+    assert.deepEqual(validateSlideEntry(entry,1),[]);
+    const plan = compileSlide(entry,style);
+    assert.ok(!plan.layoutError);
+    for (const value of diagram.rows.flat())
+      assert.ok(plan.elements.some(e=>e.type==='text' && e.data===value));
+    assert.ok(validateSlideEntry(make([{...diagram,rows:[['残缺']]}]),1).length);
+  }
+  assert.ok(validateSlideEntry(make([{...diagrams[0],title:''}]),1).length);
+  assert.ok(!compileSlide(make(diagrams.slice(1)),style).layoutError);
+});
+
+test('compact paths avoid broken action labels and balanced quotes retain original data', () => {
+  const quote = '帮我把 6 月直营店的销售排个名，排名靠后的我要挑出来，周五开会要用';
+  const checks = {kind:'checks',primary:true,rows:Array(4).fill(['门店名单','十二家直营店均已计入，不含加盟店'])};
+  const path = {kind:'path',title:'验收',rows:[['收到链接','打开共享目录的文件'],['逐项对照','按清单核对口径'],['给出结论','写明差异']]};
+  const layout = blocks => compileSlide({prototype:'compose',slots:{title:'核对',blocks}},style);
+  const actions=layout([checks,path]).elements.filter(e=>e.options.objectName.includes('-action-'));
+  assert.equal(actions.length,3);
+  for (const el of actions) assert.ok(el.options.w*72 >= el.options.fontSize*4);
+  const q=layout([{kind:'quote',text:quote},checks,path]).elements.find(e=>e.data===quote);
+  assert.ok(q);
+  assert.equal((q.displayText||q.data).replace(/\s/g,''),quote.replace(/\s/g,''));
+  assert.ok(!(q.displayText||q.data).split('\n').some(v=>v.length===1));
+});
+
+test('visual inspection rejects an orphan, a broken time and a short label in actual PDF word positions', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const script = `
+import sys,xml.etree.ElementTree as ET
+sys.path.insert(0, 'packages/ppt-studio/extension/scripts')
+from check_lines import inspect
+def check(name, lines, original=None):
+    page=ET.Element('page')
+    for i,v in enumerate(lines):
+        ET.SubElement(page,'word',xMin="12",xMax="55",yMin=str(20*i+2),yMax=str(20*i+18)).text=v
+    plan={'elements':[{'type':'text','data':original or ''.join(lines),'options':dict(objectName=name,x=0,y=0,w=2,h=1)}]}
+    return inspect([plan],[page])
+assert check('block-0-action-1',['逐项对','照'])['issues'][0]['type']=='label-wrap'
+assert check('block-1-text',['周五开会要','用'])['issues'][0]['type']=='orphan'
+assert check('block-0-text',['17:','00'])['issues'][0]['type']=='token-wrap'
+assert check('block-0-text',['两个月','有差异'])['passed']
+assert check('block-0-text',['Check','input'],'Check input')['passed']
+assert not check('block-0-text',['缺'],'缺失文字')['passed']
+`;
+  const result = spawnSync('python3', ['-B','-c',script], {encoding:'utf8'});
+  if(result.error?.code==='ENOENT')return t.skip('requires python3');
+  assert.equal(result.status,0,result.stderr);
 });

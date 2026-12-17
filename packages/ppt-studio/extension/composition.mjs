@@ -1,3 +1,4 @@
+import { businessGraphic } from './business-graphics.mjs';
 // One portable contract for the tool, the side panel and the slide compiler.
 // Rows carry the data, never presentation coordinates.
 export const blocks = {
@@ -10,6 +11,9 @@ export const blocks = {
   timeline: ['时间线', '时间 | 负责人 | 交付或动作'],
   layers: ['架构层', '层名 | 节点 | 节点 …'],
   bars: ['数量对比', '阶段 | 数值（同单位数字、百分比或同分母分数）'],
+  hub: ['中心辐射图', '维度 | 说明（2–4 行，title 为中心主题）'],
+  decision: ['判断分支', '条件 | 处理动作（2–3 行，title 为判断问题）'],
+  handoff: ['交接图', '发起方 | 交付物 | 接收方（1–4 行）'],
   table: ['表格', '首行表头，以下各行列数相同'],
 };
 export const prose = (kind) => ['quote', 'text', 'number'].includes(kind);
@@ -76,10 +80,20 @@ export function componentErrors(s) {
       if (!str(text) || rows?.length) fail(kind + ' 用 text 写' + blocks[kind][1] + '，不用 rows');
       return;
     }
-    const min = ['bars', 'path', 'table'].includes(kind) ? 2 : 1;
-    if (!Array.isArray(rows) || rows.length < min || rows.length > 6 || text)
-      return fail(kind + ' 需要 ' + min + '–6 行 rows，不用 text');
-    const [lo, hi] = { layers: [2, 6], table: [2, 5], bars: [2, 2], timeline: [2, 3] }[kind] || [1, 2];
+    if (central(b) && !str(title)) return fail(kind + ' 需要用 title 写中心主题或判断问题');
+    const max = { hub: 4, decision: 3, handoff: 4 }[kind] || 6;
+    const min = ['hub', 'decision', 'bars', 'path', 'table'].includes(kind) ? 2 : 1;
+    if (!Array.isArray(rows) || rows.length < min || rows.length > max || text)
+      return fail(kind + ' 需要 ' + min + '–' + max + ' 行 rows，不用 text');
+    const [lo, hi] = {
+      hub: [2, 2],
+      decision: [2, 2],
+      handoff: [3, 3],
+      layers: [2, 6],
+      table: [2, 5],
+      bars: [2, 2],
+      timeline: [2, 3],
+    }[kind] || [1, 2];
     if (
       rows.some(
         (r) =>
@@ -96,6 +110,8 @@ export function componentErrors(s) {
   return errors;
 }
 
+const central = (b) => ['hub', 'decision'].includes(b.kind);
+const headingHeight = (b) => (b.title && !central(b) ? head : 0);
 const gap = 0.34;
 const head = 0.48;
 const depth = 0.31;
@@ -105,13 +121,16 @@ function demand(b, units) {
     n = rows.length;
   const cols = Math.max(1, ...rows.map((r) => r.length));
   const [minW, minH, aspect] = {
+    hub: [7.1, Math.ceil(n / 2) * 1.33 + 0.32, 2.6],
+    decision: [4.75, n * 1.05, 1.8],
+    handoff: [5.3, n * 0.86, 3.8],
     quote: [2.9, 0.86, 2],
     text: [2.4, 0.64, 2.35],
     number: [2.1, 0.88, 1.45],
     list: [3.08, n * 0.45, 1.7],
     checks: [3.2, n * 0.46, 1.45],
     timeline: [4.45, n * 0.57, 2.5],
-    path: [n * 1.27, 1.13, 5.8],
+    path: [Math.min(3.6, n * 1.36), 1.13, 4.8],
     layers: [Math.max(4.3, cols * 1.3), n * 0.55, 3.1],
     bars: [4.05, n * 0.65, 3.1],
     table: [Math.max(3.5, cols * 1.5), n * 0.45, 2.6],
@@ -119,7 +138,7 @@ function demand(b, units) {
   const area = rows.length ? sum(rows.map((r) => sum(r.map(units)))) : units(text) * 2.1;
   return {
     w: minW,
-    h: minH + (title ? head : 0),
+    h: minH + headingHeight(b),
     aspect,
     weight: (minW * minH + area * 0.072 + (title?.length ? 1 : 0)) * (b.primary ? 1.55 : 1),
   };
@@ -152,7 +171,7 @@ function candidates(blockList, units, frame) {
       const { w, h } = box;
       rects[t.index] = box;
       const b = blockList[t.index];
-      const body = h - (b.title ? head : 0);
+      const body = h - headingHeight(b);
       const penalty = Math.abs(Math.log(w / body / t.aspect));
       const room = (w * body) / t.weight;
       const cost = blockCost(b, w, body, units);
@@ -173,10 +192,18 @@ function candidates(blockList, units, frame) {
     if (tree.w > frame.w || tree.h > frame.h) continue;
     const rects = [];
     const cost = lay(tree, frame, rects);
-    const relaxed=rects.filter((r,i)=>blockList[i].wide && r.w<frame.w-.001).length;
+    const relaxed = rects.filter((r, i) => blockList[i].wide && r.w < frame.w - 0.001).length;
     ranked.push({ rects, cost, relaxed });
   }
-  return ranked.sort((a, b) => a.relaxed-b.relaxed || a.cost - b.cost);
+  return ranked.sort((a, b) => a.relaxed - b.relaxed || a.cost - b.cost);
+}
+
+function verticalPath(rows, w, units) {
+  const cell = w / rows.length;
+  return rows.some(
+    ([label, body]) =>
+      cell < Math.max(1.15, units(label) * 0.285 + 0.14, body ? units(body) * 0.116 + 0.18 : 0),
+  );
 }
 
 function blockCost({ rows = [], kind, text }, w, h, units) {
@@ -188,6 +215,8 @@ function blockCost({ rows = [], kind, text }, w, h, units) {
   if (!n) return wrap(text, w - 0.26, h);
   if (kind === 'bars') return 0;
   const pitch = h / n;
+  if (kind === 'path' && verticalPath(rows, w, units))
+    return pitch < 0.68 ? 100 : sum(rows.map((r) => wrap(r.join(' '), w - 0.55, pitch)));
   if (kind === 'path') return sum(rows.map((r) => wrap(r.join(' '), w / n - 0.14, h - 0.36)));
   return sum(
     rows.map((r) => {
@@ -207,6 +236,15 @@ export function compose(ctx) {
   const cursor = plan.elements.length;
   for (const { rects } of choices) {
     plan.elements.length = cursor;
+    if (
+      list.some(
+        (b, i) =>
+          b.kind === 'path' &&
+          verticalPath(b.rows, rects[i].w, units) &&
+          (rects[i].h - headingHeight(b)) / b.rows.length < 0.68,
+      )
+    )
+      continue;
     renderCandidate(ctx, list, frame, rects);
     const overflow = plan.elements.slice(cursor).find((e) => {
       const { objectName, fontSize, w } = e.options;
@@ -261,9 +299,9 @@ function renderCandidate(ctx, list, frame, rects) {
     const { x, y, w, h } = box;
     if (x > M + 0.01) shape(prefix + 'separator-badge', x - gap / 2, y, 0.012, h, C.border);
     if (y > frame.y + 0.01) rule(x, y - gap / 2, w, C.border);
-    if (b.title)
+    if (headingHeight(b))
       text(prefix + 'heading', b.title, x, y, w, 0.4, 17, { bold: true, color: ctx.accent, lines: 1 });
-    const dy = b.title ? head : 0;
+    const dy = headingHeight(b);
     renderBlock(ctx, b, prefix, { x, y: y + dy, w, h: h - dy });
   });
   if (s.note) text('compose-note', s.note, M, 6.12, L, 0.47, 17, { color: ctx.accent, bold: true });
@@ -277,6 +315,7 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
   const write = (id, v, ...args) => text(key + id, v, ...args);
   const n = rows.length,
     dy = h / n;
+  if (central(b) || kind === 'handoff') return businessGraphic(ctx, b, key, { x, y, w, h });
   if (prose(kind)) {
     if (kind === 'quote') shape(key + 'quote-badge', x, y, 0.063, h, tone);
     const inset = kind === 'quote' ? 0.24 : 0;
@@ -336,7 +375,19 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
     const left = key + i + '-';
     const dot = (cx, cy, r, color) =>
       shape(left + 'dot-badge', cx - r, cy - r, r * 2, r * 2, color, 'ellipse');
-    if (kind === 'path') {
+    if (kind === 'path' && verticalPath(rows, w, units)) {
+      const cx = x + 0.18,
+        cy = top + Math.min(0.27, dy / 2);
+      if (i < n - 1) shape(left + 'track-badge', cx - 0.015, cy + 0.15, 0.03, dy - 0.3, C.border);
+      dot(cx, cy, 0.13, tone);
+      const cap = rest[0] ? Math.min(dy * 0.45, 0.52) : dy;
+      write('action-' + i, a, x + 0.52, top, w - 0.52, cap, 20, { bold: true, lines: 1 });
+      if (rest[0])
+        write('out-' + i, rest[0], x + 0.52, top + cap, w - 0.52, dy - cap - 0.04, 17, {
+          color: C.muted,
+          valign: 'top',
+        });
+    } else if (kind === 'path') {
       const cell = w / n,
         xx = x + i * cell,
         cx = xx + cell / 2;
@@ -406,7 +457,7 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
         if (i < n - 1) shape(left + 'link-badge', line - 0.013, mid + 0.095, 0.026, dy - 0.19, C.border);
         dot(line, mid, 0.08, tone);
       } else if (kind === 'checks') {
-        const cy=rest[0]&&dy>=.87&&w-.38<5.7 ? top+.02+dy*.215 : mid;
+        const cy = rest[0] && dy >= 0.87 && w - 0.38 < 5.7 ? top + 0.02 + dy * 0.215 : mid;
         shape(left + 'check-badge', x + 0.02, cy - 0.086, 0.172, 0.172, C.bg, 'rect', tone, 1.35);
       } else {
         if (i) rule(x, top, w, C.border);

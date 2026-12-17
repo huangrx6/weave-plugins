@@ -133,6 +133,8 @@ function buildAgentTools(
                       measureIssues: (activeDeck.qa.measure?.issues || []).slice(0, 20),
                       structurePassed: activeDeck.qa.structure?.passed ?? false,
                       visualRendered: activeDeck.qa.visual?.rendered ?? false,
+                      visualChecked: activeDeck.qa.visual?.checked ?? false,
+                      visualIssues: activeDeck.qa.visual?.issues?.slice(0,20) || [],
                       visualDegradedReason: activeDeck.qa.visual?.degradedReason || '',
                       renderedPages: (activeDeck.qa.visual?.pages || []).map((p) => p.absPath),
                       quadrants: activeDeck.qa.visual?.quadrants || {},
@@ -216,7 +218,7 @@ function buildAgentTools(
     {
       name: 'ppt_set_outline',
       description:
-        '写入或更新需求简报与逐页大纲。组合图文优先用 compose，自选组件写入 dataNote。写入后将自动挂起【大纲确认门禁】：模型必须停止调用后续工具，向用户汇报大纲并等待用户在右侧「大纲」点「确认大纲，选择风格」或在对话回复确认。',
+        '写入或更新需求简报与逐页大纲。按关系组合 compose 组件，中心多维用 hub、条件分支用 decision、交付物流转用 handoff。选型写入 dataNote，避免重复表格。写入后将自动挂起【大纲确认门禁】：模型必须停止调用后续工具，向用户汇报大纲并等待用户在右侧「大纲」点「确认大纲，选择风格」或在对话回复确认。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -496,7 +498,7 @@ function buildAgentTools(
                 slots: {
                   type: 'object',
                   description:
-                    '标题写在 slots.title；优先 compose 自由组合，slots.blocks 每个组件有 kind，可选 title、primary、wide。企业封面 rows 每行 [时间,动作]。企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。引文批注用 quote 的 items，每项 heading 原文片段、body 批注。交接时间线用 process.steps 每步 heading、step 责任人、when 时间、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
+                    '标题写在 slots.title；优先 compose 自由组合，slots.blocks 每个组件有 kind，可选 title、primary、wide。hub 必填中心 title 和 2–4 行 [维度,说明]，decision 必填问题 title 和 2–3 行 [条件,动作]，handoff 用 1–4 行 [交出方,交付物,接收方]。企业封面 rows 每行 [时间,动作]。企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。引文批注用 quote 的 items，每项 heading 原文片段、body 批注。交接时间线用 process.steps 每步 heading、step 责任人、when 时间、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
                   properties: {
                     ...Object.fromEntries(
                       [
@@ -729,7 +731,7 @@ function buildAgentTools(
     {
       name: 'ppt_build_and_qa',
       description:
-        '在插件私有目录构建 .pptx 并运行三层质检（10.1 测量层、10.5 文案与 OOXML 校验、10.2 LibreOffice PNG 与 2× 四象限图）。返回诊断与图片路径。',
+        '在插件私有目录构建 .pptx 并运行三层质检（10.1 测量层、10.5 文案与 OOXML 校验、10.2 LibreOffice PNG 与 2× 四象限图）。renderVisual 默认开启，使用 PDF 核对断行。visual.issues 有问题时按 slide 和 shape 修改后重新构建。关闭渲染仅预检，不能交付。',
       executionMode: 'sequential',
       parameters: {
         type: 'object',
@@ -775,6 +777,7 @@ function buildAgentTools(
             pptxBytes: buildMeta.pptxBytes,
             pdfPath: buildMeta.pdfAbsPath,
             passed: qa.passed,
+            preflightPassed: qa.preflightPassed,
             measure: {
               passed: qa.measure.passed,
               errorCount: qa.measure.errorCount,
@@ -791,6 +794,10 @@ function buildAgentTools(
             visual: {
               available: qa.visual.available,
               rendered: qa.visual.rendered,
+              checked: qa.visual.checked,
+              matched: qa.visual.matched,
+              total: qa.visual.total,
+              issues: qa.visual.issues.slice(0, 30),
               degradedReason: qa.visual.degradedReason,
               pages: qa.visual.pages.map((p) => ({ slide: p.slide, path: p.absPath })),
               quadrantsCount: Object.values(qa.visual.quadrants || {}).reduce(

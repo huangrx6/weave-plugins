@@ -4,13 +4,18 @@
   "files": [
     {
       "path": "builder.mjs",
-      "sha256": "9858b04665ae71bd4428c4e4aa722d387575eedf1d0dedb4ed7ee38683f7099f",
-      "size": 24473
+      "sha256": "7d7298e000a85e02ae5aaf05d49ac4f56674b1c4c326ec1d781582c14e491200",
+      "size": 25476
+    },
+    {
+      "path": "business-graphics.mjs",
+      "sha256": "6166665b047601d524a513542097a881d137e3a010bc77c62fd957896bec0126",
+      "size": 4415
     },
     {
       "path": "composition.mjs",
-      "sha256": "ef881884d03f8bce82e7a05dc756740d3ee8f3a036eef6b0851c65420c2c5c1d",
-      "size": 17087
+      "sha256": "89a4b52f1be43976c24afc636045097e8cb39735ede87690f7ee1e7b34ede99d",
+      "size": 19272
     },
     {
       "path": "design.mjs",
@@ -34,8 +39,8 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "69a750fbff5cfa77c7218edce25cf80fadda2beea8dbe8489a2403225c58ca0b",
-      "size": 45431
+      "sha256": "78c29d2cc5bca1d8213e0166394201b05496b39c9d582b40822d40ac6c8a7d73",
+      "size": 46215
     },
     {
       "path": "gallery.mjs",
@@ -49,8 +54,8 @@
     },
     {
       "path": "layout.mjs",
-      "sha256": "a879998aad5f4325fa324d987a7cc36cd3f4f740cd62ec85379f95b56177abe4",
-      "size": 27859
+      "sha256": "1b2d3d5dadcdb3e92cd70f03068b9144a816c662a0ec05cdd21d0c857a7be681",
+      "size": 28178
     },
     {
       "path": "notices/awesome-design-skills-MIT.txt",
@@ -69,7 +74,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "582d07c5c9efea12c5890e3fa07385cc883c0b72652d70c93d397e38e9f76a05",
+      "sha256": "100ff49e9dad4ceca90fe9ac2e3bb5c5476235fae6261068bd8ce4317d23cd5d",
       "size": 3990
     },
     {
@@ -81,6 +86,11 @@
       "path": "scripts/check_env.py",
       "sha256": "44cd29265f74a2b5da081c4f1edc31622e9b53fa1830218ef17fc600408117b3",
       "size": 6679
+    },
+    {
+      "path": "scripts/check_lines.py",
+      "sha256": "70f986b55092a10ee021bf256776eff26e8272ff37f5115e8a826594f959d02a",
+      "size": 4741
     },
     {
       "path": "scripts/measure_pptx.py",
@@ -114,18 +124,18 @@
     },
     {
       "path": "skills/ppt-studio/references/pages.md",
-      "sha256": "c423989c3b37f2754870437e2adbc9a28376f9507ead83da15a0f3daca5b5653",
-      "size": 10234
+      "sha256": "ce5103b6fa18b029a028c8ff782ef3840704bd6033652f8d643506d32a026f9d",
+      "size": 11218
     },
     {
       "path": "skills/ppt-studio/SKILL.md",
-      "sha256": "79fe5408844719b29ad1a553ec3265100cb1bd25c571a859fb9698027514ce0c",
-      "size": 9639
+      "sha256": "a4f7bb8a5bcdd89fbad2bd99bee7b1b4832a7cbfa917a59a978fabe8b84b9bdb",
+      "size": 10814
     },
     {
       "path": "store.mjs",
-      "sha256": "ed9f6ba02a7f81325163494f9cb68a39cc24617317c51270a1935c674b9e52b4",
-      "size": 35565
+      "sha256": "0a2d20d2ed5d1da838736083cf9894b0daf2780cd0211ea95691248736284224",
+      "size": 35999
     },
     {
       "path": "templates.mjs",
@@ -188,9 +198,9 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index-BOB0LaCi.js",
-      "sha256": "3a05b1f868f520f6e9514690ea2a0e6641aae342c3da48d441390c9a4d685241",
-      "size": 433290
+      "path": "typography.mjs",
+      "sha256": "3e6cd24f4511f5ec28fcc47bc4f0c630832621f6afff5ec5de1208d109e828df",
+      "size": 2488
     },
     {
       "path": "ui/assets/index-ELO3pEye.css",
@@ -198,8 +208,13 @@
       "size": 51572
     },
     {
+      "path": "ui/assets/index-IYyMalj1.js",
+      "sha256": "a7f5a3da1c1f81b6a50cf63fa94de71679ed014a7d60f0dd77086de0e477be95",
+      "size": 438592
+    },
+    {
       "path": "ui/index.html",
-      "sha256": "6a176c16df07168c864a304a8a07127469c8be44709d7f2486a611f51f5bc96a",
+      "sha256": "7ed6f4acab3f9b823e5ee1d58fe4dea3a7e7a7af7a04731e55c9c1b3c12e81f9",
       "size": 400
     },
     {
