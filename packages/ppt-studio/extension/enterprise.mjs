@@ -10,7 +10,7 @@ const start = 1.83,
 const gap = 0.32;
 
 export function header(ctx, brand) {
-  const { s, M, L, C, F, style, text, shape, rule, blendHex } = ctx;
+  const { s, M, L, C, F, style, text, rule } = ctx;
   const w = L - (style.brand?.logo || style.brand?.name ? 2.54 : 0);
   const chapter = s.eyebrow && s.eyebrow !== s.title ? s.eyebrow : '';
   const title = s.title || (!chapter && ctx.proto === 'quote' ? s.author : '') || chapter;
@@ -19,28 +19,15 @@ export function header(ctx, brand) {
     return;
   }
 
+  brand(ctx, true);
   if (chapter && chapter !== title) {
-    shape('chapter-band-badge', M, 0.5, L, 0.48, blendHex(C.bg, C.surface, 0.85));
-    shape('chapter-tab-badge', M, 0.5, 0.64, 0.48, C.primary, 'parallelogram');
-    brand(ctx, true);
-    text('eyebrow', chapter, M + 0.8, 0.5, w - 0.9, 0.48, 19, { color: ctx.accent, bold: true, lines: 1 });
-    shape('title-rule-badge', M, 1.18, 0.06, 0.5, C.primary);
-    text('slide-title', title, M + 0.21, 1.09, L - 0.21, 0.69, 36, {
-      face: F.title,
-      bold: true,
-      lines: 1,
-      floor: 36,
-    });
+    text('eyebrow', chapter, M, 0.5, w, 0.4, 16, { color: ctx.accent, bold: true, lines: 1 });
+    const mark = Math.min(w - 0.2, ctx.units(chapter) * 0.24 + 0.35);
+    if (w - mark > 0.3) rule(M + mark, 0.7, w - mark, C.border, 0.015);
+    text('slide-title', title, M, 1.06, L, 0.7, 36, { face: F.title, bold: true, lines: 1, floor: 36 });
   } else {
-    shape('header-band-badge', M, 0.5, L, 0.91, blendHex(C.bg, C.surface, 0.76));
-    shape('header-tab-badge', M, 0.5, 0.17, 0.91, C.primary);
-    brand(ctx, true);
-    text('slide-title', title, M + 0.37, 0.54, w - 0.5, 0.8, 36, {
-      face: F.title,
-      bold: true,
-      lines: 1,
-      floor: 36,
-    });
+    text('slide-title', title, M, 0.59, w, 0.85, 36, { face: F.title, bold: true, lines: 1, floor: 36 });
+    rule(M, 1.6, L, C.border, 0.018);
   }
 }
 
@@ -101,8 +88,24 @@ function facts(ctx) {
       const bw = ratios[i] * width;
       const h = pair ? 0.3 : 0.17;
       const by = center - (m.detail ? 0.35 : h / 2);
+      // Divide a short cohort into countable units. The whole bar remains
+      // exactly proportional; separators sit on integer boundaries.
       if (bw > 0) rule(M + offset, by, bw, ink, h);
       if (bw < width) rule(M + offset + bw, by, width - bw, C.border, h);
+      const total = fractions.length ? Number(String(m.value).split(/[/／]/)[1]) : 0;
+      if (pair && total >= 4 && total <= 32) {
+        const unit = width / total;
+        const gutter = Math.min(0.045, unit * 0.16);
+        for (let j = 1; j < total; j++)
+          shape(
+            'unit-' + i + '-' + j + '-badge',
+            M + offset + j * unit - gutter / 2,
+            by - 0.01,
+            gutter,
+            h + 0.02,
+            C.bg,
+          );
+      }
     }
     text(
       'item-detail-' + i,

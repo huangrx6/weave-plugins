@@ -495,7 +495,7 @@ function buildAgentTools(
                 slots: {
                   type: 'object',
                   description:
-                    '标题写在 slots.title；企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。交接图用 process.steps 每步 heading、step 责任人、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
+                    '标题写在 slots.title；企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。引文批注用 quote 的 items，每项 heading 原文片段、body 批注。交接时间线用 process.steps 每步 heading、step 责任人、when 时间、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
                   properties: {
                     ...Object.fromEntries(
                       [
@@ -529,7 +529,7 @@ function buildAgentTools(
                       Object.entries({
                         items: ['heading', 'body', 'icon', 'nodes'],
                         metrics: ['value', 'label', 'detail', 'highlight'],
-                        steps: ['step', 'heading', 'detail', 'output'],
+                        steps: ['step', 'heading', 'detail', 'output', 'when'],
                         columns: ['heading', 'tag', 'points', 'highlight'],
                         series: ['name', 'values'],
                       }).map(([k, fields]) => [

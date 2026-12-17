@@ -23,15 +23,17 @@
 | stats | title、metrics 数组，1–4 项，每项 value、label、detail |
 | chart | title、chartType 选 bar/col/line/pie/doughnut、categories、series，values 必须为等长数值数组，可选 stacked、takeaways |
 | compare | title、columns 数组，2–3 列，每列 heading、points 文本数组，可选 tag、highlight |
-| process | title、steps 数组，1–6 步，每步 step、heading、detail，交接图加 output |
+| process | title、steps 数组，1–6 步，每步 step、heading、detail，交接图加 output，有时间点加 when |
 | table | title、headers 文本数组、rows 等宽二维数组，每页最多 8 行，可选 note |
-| quote | quote、author、role |
+| quote | quote、author、role，逐句批注加 items |
 | closing | title、subtitle、nextSteps 文本数组、contact |
 
 ## 业务配图
 
 图中的文字可单独修改。以下均为 slots 示例，按原始业务替换。箭头只表达已知的顺序。并列能力避免强加上下游关系。图旁或页底补一条影响决策的规则，用 note。标题与图内避免复述。
 
+- quote 原话批注图用 items 给出 2–4 个原句短语 heading 及其追问 body。短语必须在 quote 中按顺序出现，保留原文。用短句，每条批注只讲一个缺口。
+- process 时间线用 when 写时间，step 写负责人。2–5 步、至多 3 人。横向均匀排列表示先后，纵向折线表示换人。按材料列出时间，不能推测。
 - points 分层架构图可容纳 6 层、每层最多 5 个节点。六层时每个节点尽量 6 字内，复杂说明放备注。节点含全角竖线时分两行。3–4 层的图留出一列交代约束或职责。
 - points 分支图由 heading 和普通 items 组成。适合用图说明同一业务对象需要满足的不同条件。不要和分层 nodes 混用。
 - process 交接图上排写 3–5 个短动作，每个动作下方是责任人、具体操作与产出。每项操作 22 字内、产出 8 字内。角色不存在时省略 step。

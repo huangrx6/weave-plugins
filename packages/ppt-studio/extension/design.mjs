@@ -234,6 +234,16 @@ export function contentErrors(entry, page) {
   const list = (a) => Array.isArray(a) && a.length > 0 && a.every(filled);
   if (!['quote', 'statement'].includes(p) && !filled(s.title)) fail('缺少标题 title');
   if (p === 'quote' && !filled(s.quote)) fail('缺少 quote 引文');
+  if(p==='quote' && s.items?.length) {
+    if(String(s.quote||'').length>40||String(s.quote||'').includes('\n'))fail('有批注的引文请控制在一行、40 字内，长引文请拆页');
+    let cursor=0;
+    if(!Array.isArray(s.items)||s.items.length>4)fail('原话批注请给 1–4 个 items');
+    else for(const item of s.items){
+      const at=String(s.quote||'').indexOf(item?.heading,cursor);
+      if(!filled(item?.body)||!filled(item?.heading)||at<0){fail('批注 heading 须按顺序逐字摘录原话，body 写对应说明');break;}
+      cursor=at+String(item.heading).length;
+    }
+  }
   if (p === 'statement' && !filled(s.statement)) fail('缺少 statement 核心结论');
   if (p === 'split' && !list(s.bullets) && !filled(s.body) && !filled(s.heading))
     fail('缺少正文 body 或 bullets');

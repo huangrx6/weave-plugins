@@ -9,18 +9,18 @@
     },
     {
       "path": "design.mjs",
-      "sha256": "10dbde77d12b7baa2fc7f691b8f3938e76884df57469cffc491efdca71555cfe",
-      "size": 15542
+      "sha256": "fcc4b04eadd5005325efb5037c2c3b4fb86ff2265033a1276e2716e728fb171d",
+      "size": 16147
     },
     {
       "path": "diagrams.mjs",
-      "sha256": "3fbc47c9b3a2347b144be34483fc1f6dc718283c3eb41acbe4fe7a18eda4770f",
-      "size": 7392
+      "sha256": "972ba75b6f8a580fe0115f9ebbfdee07136bf2054da2aecd4b6a24db90765677",
+      "size": 12246
     },
     {
       "path": "enterprise.mjs",
-      "sha256": "00ffc5e23690bed75a3f6f2a4688c1699d9f1bfa4b9b7abd33e76d4273afc361",
-      "size": 15223
+      "sha256": "d5590d9180747b1331ff598263d500f08b257208a0791f47effe3f0ae24d65ff",
+      "size": 15517
     },
     {
       "path": "examples/cold-brew.png",
@@ -29,8 +29,8 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "da357857ce01af129c9f59cd57c0b53f4a79b38cf8bff6871fe161a44f2714d9",
-      "size": 45032
+      "sha256": "a84e5d3d766d568cb5d06547f6aa6bfdfd8551ed2f7fc3afdf48f811c5e94e78",
+      "size": 45138
     },
     {
       "path": "gallery.mjs",
@@ -64,7 +64,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "2032c1cae4b95dcc01d9cd919c54db9509b38f8af51055058075b3ff18143269",
+      "sha256": "f8744e1a0c1f80015c8770981c35dd51f581d5ff42f766cecbe0696798384ca1",
       "size": 3966
     },
     {
@@ -109,13 +109,13 @@
     },
     {
       "path": "skills/ppt-studio/references/pages.md",
-      "sha256": "8b61c6fe1b43afafc6a3ae2988fbc4b7b16e68645db6a8a2996c5288d93be1e9",
-      "size": 8600
+      "sha256": "29a6cdc85a8291460eb75cef19798b6c5b9dc131849da51b96135d0bce15b32e",
+      "size": 9028
     },
     {
       "path": "skills/ppt-studio/SKILL.md",
-      "sha256": "66b89ffb2af51327d02cc4c3aa47ff355f535dd849b4d6f38aa57d4da1fcfcf7",
-      "size": 6131
+      "sha256": "88b7c954904b6deaec405d550c286ebd5305c89275f4d59a9916904dffb6e04d",
+      "size": 7035
     },
     {
       "path": "store.mjs",
@@ -183,9 +183,9 @@
       "size": 635414
     },
     {
-      "path": "ui/assets/index-CbtycFT2.js",
-      "sha256": "0907e38a1a237bdc78fd2456addd5a937d380250ea31da2f50c3e130607ba238",
-      "size": 416515
+      "path": "ui/assets/index-CH9uHE7-.js",
+      "sha256": "91541abc4cc50a850c70186fbf2f11c29a461dd4b2eb6fb4fd409c77c466ff40",
+      "size": 419460
     },
     {
       "path": "ui/assets/index-ELO3pEye.css",
@@ -194,7 +194,7 @@
     },
     {
       "path": "ui/index.html",
-      "sha256": "5c3381634c3e73b4de82e17cd0972a12c32eb954fde40249a24ad3c7f6777205",
+      "sha256": "2e24944f509b9bb4daf31f0b20beffa41bf4c934439f8056a63790d894029585",
       "size": 400
     },
     {

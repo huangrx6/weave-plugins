@@ -600,3 +600,22 @@ test('enterprise diagrams retain labels, notes and responsibilities as native te
   if (qa.structure.available) for (const label of ['现场登记','签到记录','换班后同步名单','同一时段'])
     assert.ok(qa.structure.rawText.includes(label),label);
 });
+
+test('annotated quotations use exact phrases and the timeline changes lanes only at handoffs', async (t) => {
+  const { directory } = fixture(t);
+  const style = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  const quote = {prototype:'quote', slots:{title:'确定截止时间',quote:'明天提交月报',
+    items:[{heading:'明天',body:'最迟几点？'},{heading:'月报',body:'哪一个月？'}]}};
+  const reversed = structuredClone(quote);
+  reversed.slots.items.reverse();
+  assert.match(validateSlideEntry(reversed, 1).join(' '),/逐字/);
+  const timeline = {prototype:'process', slots:{title:'流转',steps:['甲','乙','乙'].map((step,i)=>
+    ({step,when:(i+8)+' 时',heading:'环节'+i,detail:'逐项核对',output:'记录'+i}))}};
+  const plan = compileSlide(timeline, style);
+  assert.equal(plan.layout,'diagram-relay');
+  assert.equal(plan.elements.filter(e=>e.options.objectName.startsWith('transfer-')).length,1);
+  const stats = {prototype:'stats',slots:{title:'记录',metrics:[{label:'上周',value:'2/10'},{label:'本周',value:'5/10'}]}};
+  assert.equal(compileSlide(stats,style).elements.filter(e=>e.options.objectName.startsWith('unit-')).length,18);
+  const {qa} = await runBuildAndQa({slides:[quote,timeline,stats],style,revision:1},directory,{renderVisual:false});
+  if(qa.measure.available) assert.deepEqual(qa.measure.issues,[]);
+});

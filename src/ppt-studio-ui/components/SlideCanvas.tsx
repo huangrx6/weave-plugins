@@ -591,8 +591,7 @@ function Element({
           background: '#' + o.fill.color,
           transform: o.rotate ? 'rotate(' + o.rotate + 'deg)' : undefined,
           border: ptPx(o.line.width) + 'px solid #' + o.line.color,
-          clipPath: kind === 'parallelogram' ? 'polygon(19% 0, 100% 0, 81% 100%, 0 100%)' :
-            kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
+          clipPath: kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
           borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
         }}
       />

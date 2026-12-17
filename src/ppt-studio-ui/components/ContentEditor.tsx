@@ -12,7 +12,7 @@ const fields = {
   compare: 'title columns source',
   process: 'eyebrow title steps note source',
   table: 'title headers rows note source',
-  quote: 'quote author role source',
+  quote: 'eyebrow title quote author role items note source',
   closing: 'title subtitle nextSteps contact',
 };
 const labels: Record<string, string> = {
@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   items: '要点',
   nodes: '本层节点（分层架构图）',
   output: '交付结果',
+  when: '时间节点',
   heading: '小标题',
   body: '正文',
   bullets: '分行要点',
@@ -61,7 +62,7 @@ const groups: Record<string, string[]> = {
   items: ['heading', 'nodes', 'body'],
   metrics: ['value', 'label', 'detail'],
   columns: ['tag', 'heading', 'points', 'highlight'],
-  steps: ['step', 'heading', 'detail', 'output'],
+  steps: ['when', 'step', 'heading', 'detail', 'output'],
   series: ['name', 'values'],
 };
 const multi = [
@@ -107,14 +108,16 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
                   <Trash2 />
                 </button>
               </div>
-              {groups[k].map((prop) =>
-                field(
-                  prop,
-                  item?.[prop],
-                  (v) => update(list.map((a: any, j: number) => (j === i ? { ...a, [prop]: v } : a))),
-                  true,
-                ),
-              )}
+              {groups[k]
+                .filter((prop) => slide.prototype !== 'quote' || prop !== 'nodes')
+                .map((prop) =>
+                  field(
+                    prop,
+                    item?.[prop],
+                    (v) => update(list.map((a: any, j: number) => (j === i ? { ...a, [prop]: v } : a))),
+                    true,
+                  ),
+                )}
             </div>
           ))}
         </div>
