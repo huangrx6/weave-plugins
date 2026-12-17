@@ -1,3 +1,4 @@
+import { diagramKind, pointLimit } from './diagrams.mjs';
 // Only plain data here. This module runs in both the sandbox view and the extension.
 export const DIRECTIONS = {
   enterprise: 'enterprise',
@@ -14,7 +15,7 @@ export const DIRECTIONS = {
 export const DESIGNS = {
   enterprise: {
     name: '企业蓝图',
-    summary: '品牌页眉 · 流程编号 · 指标对照',
+    summary: '分层架构 · 交接流程 · 指标对照',
     photo: '浅灰白背景，企业技术手册风格，左上大面积柔光，真实材质与自然悬浮阴影，玻璃反光克制',
     en: 'Clean technical illustration, near-white background, soft upper-left light, realistic surfaces and contact shadows, controlled glass reflections.',
   },
@@ -58,6 +59,7 @@ export function direction(style) {
 }
 export const canIllustrate = (s) => ['cover', 'split'].includes(s.prototype);
 export function variants(slide) {
+  if(diagramKind(slide.prototype,slide.slots || {})) return { auto: '按业务关系排版' };
   if (canIllustrate(slide))
     return { auto: '跟随主题', left: '图左文右', right: '图右文左', square: '方形插图', plain: '无图排版' };
   if (['points', 'stats'].includes(slide.prototype))
@@ -235,6 +237,7 @@ export function contentErrors(entry, page) {
   if (p === 'statement' && !filled(s.statement)) fail('缺少 statement 核心结论');
   if (p === 'split' && !list(s.bullets) && !filled(s.body) && !filled(s.heading))
     fail('缺少正文 body 或 bullets');
+  if (diagramKind(p,s)==='layers' && filled(s.heading)) fail('架构图的层名写在 items[].heading，请去掉分支图中心 slots.heading');
   for (const k of ['bullets', 'takeaways', 'nextSteps'])
     if (s[k] != null && (!Array.isArray(s[k]) || !s[k].every(filled))) fail(k + ' 必须是文本数组');
   for (const [kind, key, fields] of [
@@ -246,6 +249,9 @@ export function contentErrors(entry, page) {
     if (p === kind && Array.isArray(s[key]))
       s[key].forEach((it, i) => {
         if (!fields.every((k) => filled(it?.[k]))) fail(key + '[' + i + '] 需要 ' + fields.join('、'));
+        if (kind === 'points' && it?.nodes != null &&
+          (!Array.isArray(it.nodes) || it.nodes.length > 5 || it.nodes.some(v=>typeof v!=='string'||!v.trim())))
+          fail('每层 nodes 需要 0–5 个非空文本');
         if (kind === 'compare' && !list(it?.points)) fail('每列需要 points 文本数组');
       });
   }
@@ -311,7 +317,8 @@ const limits = {
 };
 export function paginate(entry) {
   if (!Object.hasOwn(limits, entry.prototype)) return [entry];
-  const [field, limit] = limits[entry.prototype];
+  const [field, max] = limits[entry.prototype];
+  const limit = entry.prototype === 'points' ? pointLimit(entry.slots) : max;
   const items = entry.slots[field];
   if (!Array.isArray(items) || items.length <= limit) return [entry];
   return Array.from({ length: Math.ceil(items.length / limit) }, (_, i) => ({

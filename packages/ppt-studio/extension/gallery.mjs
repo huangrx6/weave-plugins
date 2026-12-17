@@ -37,6 +37,21 @@ const features = {
     { heading: '一张地图', body: '标出你想再去一次的地方。' },
   ],
 };
+const network = {
+  eyebrow: '运营方案',
+  title: '周末导览如何分工',
+  items: [
+    {
+      heading: '报名入口',
+      nodes: ['服务台｜现场登记', '市集摊位｜扫码报名', '线上预约｜自选时段'],
+      body: '游客选定出发时段',
+    },
+    { heading: '协调排班', nodes: ['核对名额', '安排领队'], body: '协调员发布带队名单' },
+    { heading: '现场服务', nodes: ['签到', '讲解', '沿途补给', '返程'], body: '领队逐站清点人数' },
+    { heading: '意见反馈', nodes: ['路线体验', '服务建议'], body: '运营组汇总下周调整项' },
+  ],
+  note: '每团由一名领队负责，临时换班须同步到服务台。',
+};
 const examples = {
   business: ['compare', views],
   'warm-editorial': [
@@ -98,17 +113,19 @@ const examples = {
     },
   ],
   'oriental-minimal': ['quote', { quote: '行到水穷处，坐看云起时。', author: '王维', role: '《终南别业》' }],
-  enterprise: ['stats', travel],
+  enterprise: ['points', network],
 };
 const common = { stats: travel, points: features, process: route, compare: views };
 export const interiorOptions = [
   { value: 'featured', label: '精选内页' },
+  { value: 'layers', label: '业务架构' },
   { value: 'stats', label: '指标对比' },
   { value: 'points', label: '并列要点' },
   { value: 'process', label: '步骤流程' },
   { value: 'compare', label: '方案对照' },
 ];
 export function galleryPage(id, mode = 'featured') {
+  if (mode === 'layers') return { id: 'example-' + id, prototype: 'points', slots: network };
   const [prototype, slots] = Object.hasOwn(common, mode)
     ? [mode, common[mode]]
     : examples[id] || examples.business;

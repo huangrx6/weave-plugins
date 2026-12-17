@@ -5,12 +5,12 @@ const fields = {
   cover: 'eyebrow title subtitle meta',
   section: 'number title subtitle',
   statement: 'title statement supporting source',
-  points: 'title items source',
+  points: 'eyebrow title heading items note source',
   split: 'title heading bullets body source',
-  stats: 'title metrics source',
+  stats: 'eyebrow title metrics note source',
   chart: 'title chartType stacked categories series takeawayTitle takeaways source',
   compare: 'title columns source',
-  process: 'title steps source',
+  process: 'eyebrow title steps note source',
   table: 'title headers rows note source',
   quote: 'quote author role source',
   closing: 'title subtitle nextSteps contact',
@@ -25,6 +25,8 @@ const labels: Record<string, string> = {
   supporting: '依据',
   source: '来源',
   items: '要点',
+  nodes: '本层节点（分层架构图）',
+  output: '交付结果',
   heading: '小标题',
   body: '正文',
   bullets: '分行要点',
@@ -45,7 +47,7 @@ const labels: Record<string, string> = {
   highlight: '强调本列',
   tag: '标签',
   steps: '步骤',
-  step: '序号',
+  step: '负责人或序号',
   headers: '表头',
   rows: '数据行',
   note: '注释',
@@ -56,16 +58,29 @@ const labels: Record<string, string> = {
   contact: '联系方式',
 };
 const groups: Record<string, string[]> = {
-  items: ['heading', 'body'],
+  items: ['heading', 'nodes', 'body'],
   metrics: ['value', 'label', 'detail'],
   columns: ['tag', 'heading', 'points', 'highlight'],
-  steps: ['step', 'heading', 'detail'],
+  steps: ['step', 'heading', 'detail', 'output'],
   series: ['name', 'values'],
 };
-const multi = ['points', 'bullets', 'nextSteps', 'takeaways', 'headers', 'categories', 'values', 'rows'];
+const multi = [
+  'nodes',
+  'points',
+  'bullets',
+  'nextSteps',
+  'takeaways',
+  'headers',
+  'categories',
+  'values',
+  'rows',
+];
 export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v: SlideEntry) => void }) {
-  function field(k: string, value: any, update: (v: any) => void): React.ReactNode {
-    const name = labels[k] || k;
+  function field(k: string, value: any, update: (v: any) => void, nested = false): React.ReactNode {
+    const name =
+      k === 'heading' && slide.prototype === 'points' && !nested
+        ? '分支图中心（不填则按要点或分层排版）'
+        : labels[k] || k;
     if (groups[k]) {
       const list = value || [];
       return (
@@ -93,8 +108,11 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
                 </button>
               </div>
               {groups[k].map((prop) =>
-                field(prop, item?.[prop], (v) =>
-                  update(list.map((a: any, j: number) => (j === i ? { ...a, [prop]: v } : a))),
+                field(
+                  prop,
+                  item?.[prop],
+                  (v) => update(list.map((a: any, j: number) => (j === i ? { ...a, [prop]: v } : a))),
+                  true,
                 ),
               )}
             </div>
@@ -106,9 +124,16 @@ export function ContentEditor({ slide, change }: { slide: SlideEntry; change: (v
       return (
         <label key={k}>
           {name}
-          <Choice label="图表类型" value={String(value || 'col')}
-            options={Object.entries({ col: '柱形', bar: '条形', line: '折线', pie: '饼图', doughnut: '环形' })
-              .map(([value, label]) => ({ value, label }))}
+          <Choice
+            label="图表类型"
+            value={String(value || 'col')}
+            options={Object.entries({
+              col: '柱形',
+              bar: '条形',
+              line: '折线',
+              pie: '饼图',
+              doughnut: '环形',
+            }).map(([value, label]) => ({ value, label }))}
             onChange={update}
           />
         </label>

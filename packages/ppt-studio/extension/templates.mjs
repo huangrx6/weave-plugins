@@ -1,4 +1,5 @@
-import { enterprisePage } from './enterprise.mjs';
+import { diagramKind, drawDiagram } from './diagrams.mjs';
+import { enterprisePage, header } from './enterprise.mjs';
 import { usesJourney } from './interiors.mjs';
 // These families share the ordinary chart, table, image and manual layouts.
 // Give them a common title and source area regardless of which layout runs.
@@ -10,6 +11,17 @@ export function applyTemplate(ctx) {
     family: { cover: id },
     previewFrames,
   } = ctx;
+  // Explicit diagram data takes precedence over a previous slide's variant.
+  // Preserve all labels even when switching to a different theme.
+  const kind = diagramKind(proto,s);
+  if (kind) {
+    if(id==='enterprise') header(ctx,brand);
+    else ctx.title();
+    drawDiagram(ctx,kind);
+    if(id==='enterprise') corporateFooter(ctx);
+    else ctx.footer();
+    return true;
+  }
   if (!['enterprise', 'anime', 'sketch'].includes(id)) return false;
   const auto = !s.variant || s.variant === 'auto';
   const photo = plan.frames.some((f) => !f.disabled && (f.path || (previewFrames && !f.optional)));

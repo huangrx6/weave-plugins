@@ -495,7 +495,7 @@ function buildAgentTools(
                 slots: {
                   type: 'object',
                   description:
-                    '标题写在 slots.title；企业内页的 eyebrow 为章节名。按 ppt-studio/references/pages.md 填写，图表数值放 series[].values；布局与坐标由工坊计算。',
+                    '标题写在 slots.title；企业内页的 eyebrow 为章节名。分层架构用 points.items 每层 heading、nodes 短文本数组、body。分支图用 points 的 heading 和 items。交接图用 process.steps 每步 heading、step 责任人、detail、output 产出。图表数值放 series[].values；布局与坐标由工坊计算。',
                   properties: {
                     ...Object.fromEntries(
                       [
@@ -527,9 +527,9 @@ function buildAgentTools(
                     ),
                     ...Object.fromEntries(
                       Object.entries({
-                        items: ['heading', 'body', 'icon'],
+                        items: ['heading', 'body', 'icon', 'nodes'],
                         metrics: ['value', 'label', 'detail', 'highlight'],
-                        steps: ['step', 'heading', 'detail'],
+                        steps: ['step', 'heading', 'detail', 'output'],
                         columns: ['heading', 'tag', 'points', 'highlight'],
                         series: ['name', 'values'],
                       }).map(([k, fields]) => [
@@ -541,7 +541,7 @@ function buildAgentTools(
                             properties: Object.fromEntries(
                               fields.map((f) => [
                                 f,
-                                f === 'values' || f === 'points'
+                                f === 'values' || f === 'points' || f === 'nodes'
                                   ? { type: 'array', items: { type: f === 'values' ? 'number' : 'string' } }
                                   : f === 'highlight'
                                     ? { type: 'boolean' }

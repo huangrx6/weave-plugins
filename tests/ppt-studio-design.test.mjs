@@ -11,7 +11,7 @@ import {
 } from '../packages/ppt-studio/extension/presets.mjs';
 import { compileSlide } from '../packages/ppt-studio/extension/layout.mjs';
 import { galleryPage, interiorOptions } from '../packages/ppt-studio/extension/gallery.mjs';
-import { remainingPages, visualPlan, promptSheet, trainingTiming } from '../packages/ppt-studio/extension/design.mjs';
+import { paginate, remainingPages, visualPlan, promptSheet, trainingTiming } from '../packages/ppt-studio/extension/design.mjs';
 import { openPptStore } from '../packages/ppt-studio/extension/store.mjs';
 import { runBuildAndQa } from '../packages/ppt-studio/extension/builder.mjs';
 
@@ -568,4 +568,35 @@ test('enterprise uses a single row for five short stages and a whole denominator
   assert.deepEqual(bars('1/0', '2/0'), []);
   assert.deepEqual(bars('12/16', '12/17'), []);
   assert.deepEqual(bars('1/3', '4/3'), []);
+});
+
+test('enterprise diagrams retain labels, notes and responsibilities as native text', async (t) => {
+  const { directory } = fixture(t);
+  const style = buildDefaultStyle('Hiragino Sans GB', 'enterprise');
+  const layers = structuredClone(galleryPage('enterprise', 'layers'));
+  layers.slots.items.push({heading:'复盘',nodes:['组内讨论','跨组分享']},
+    {heading:'跟进',nodes:['路线调整','排班优化']});
+  assert.equal(paginate(layers).length, 1);
+  assert.deepEqual(validateSlideEntry(layers, 1), []);
+  const invalid = structuredClone(layers);
+  invalid.slots.items[0].nodes = [''];
+  assert.match(validateSlideEntry(invalid, 1).join(' '), /nodes/);
+  const branches = {prototype:'points',slots:{title:'核对预约信息',heading:'预约单',
+    items:[{heading:'时间',body:'确认出发时段'},{heading:'地点',body:'核实集合地点'}]}};
+  const flow = {prototype:'process',slots:{title:'交接安排',steps:[
+    {heading:'排班',step:'协调员',detail:'核对人数',output:'带队名单'},
+    {heading:'签到',step:'领队',detail:'到场清点',output:'签到记录'}],note:'换班后同步名单'}};
+  const stats = {prototype:'stats',slots:{title:'比较',note:'同一时段，两个服务台',
+    metrics:[{label:'上午',value:'2/10'},{label:'下午',value:'5/10'}]}};
+  for (const [entry,keys] of [[layers,['node-0-0','layer-5','diagram-note']],
+    [branches,['hub','item-label-1']],[flow,['step-head-0','step-index-0','step-output-0','diagram-note']],
+    [stats,['metric-note']]]) {
+    const plan = compileSlide(entry,style);
+    for(const key of keys) assert.ok(plan.elements.some(e=>e.type==='text' && e.options.objectName===key),key);
+  }
+  const {qa} = await runBuildAndQa({slides:[layers,branches,flow,stats],style,revision:1},
+    directory,{renderVisual:false});
+  if (qa.measure.available) assert.deepEqual(qa.measure.issues, []);
+  if (qa.structure.available) for (const label of ['现场登记','签到记录','换班后同步名单','同一时段'])
+    assert.ok(qa.structure.rawText.includes(label),label);
 });

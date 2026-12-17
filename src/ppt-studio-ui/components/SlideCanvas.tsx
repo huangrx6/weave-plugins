@@ -591,7 +591,8 @@ function Element({
           background: '#' + o.fill.color,
           transform: o.rotate ? 'rotate(' + o.rotate + 'deg)' : undefined,
           border: ptPx(o.line.width) + 'px solid #' + o.line.color,
-          clipPath: kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
+          clipPath: kind === 'parallelogram' ? 'polygon(19% 0, 100% 0, 81% 100%, 0 100%)' :
+            kind === 'chevron' ? 'polygon(0 0, calc(100% - min(25%, 0.19in)) 0, 100% 50%, calc(100% - min(25%, 0.19in)) 100%, 0 100%, min(25%, 0.19in) 50%)' : undefined,
           borderRadius: kind === 'ellipse' ? '50%' : inPx(o.rectRadius || 0),
         }}
       />
@@ -682,6 +683,8 @@ function Element({
     <div
       style={{
         ...b,
+        background: o.fill?.color ? '#' + o.fill.color : undefined,
+        boxShadow: o.line?.color ? 'inset 0 0 0 ' + ptPx(o.line.width) + 'px #' + o.line.color : undefined,
         fontSize: ptPx(o.fontSize || 15),
         fontFamily:
           o.fontFace === '宋体-简'

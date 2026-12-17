@@ -1,3 +1,4 @@
+import { pointLimit } from './diagrams.mjs';
 import { contentErrors, normalizeSlide } from './design.mjs';
 /**
  * Official PPT Studio presets, 12-prototype contracts,
@@ -901,8 +902,9 @@ export function validateSlideEntry(entry, pageNum) {
   if (proto === 'points') {
     const items = Array.isArray(slots.items) ? slots.items : [];
     if (items.length === 0) errors.push(`第 ${pageNum} 页（points）至少需要 1 个要点项`);
-    if (items.length > 4)
-      errors.push(`第 ${pageNum} 页（points）有 ${items.length} 项，超过上限 4 项，请拆页`);
+    const limit = pointLimit(slots);
+    if (items.length > limit)
+      errors.push(`第 ${pageNum} 页（points）有 ${items.length} 项，超过上限 ${limit} 项，请拆页`);
   }
   if (proto === 'stats') {
     const metrics = Array.isArray(slots.metrics) ? slots.metrics : [];

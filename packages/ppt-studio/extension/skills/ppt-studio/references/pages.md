@@ -18,15 +18,27 @@
 | cover | title，可选 eyebrow、subtitle、meta |
 | section | title、number、subtitle |
 | statement | statement，可选 title、supporting |
-| points | title、items 数组，1–4 项，每项 heading、body |
+| points | title、items 数组，普通要点 1–4 项，每项 heading、body。架构图最多 6 层，每层可写 nodes。分支图另写中心 heading。 |
 | split | title、heading、bullets 文本数组或 body，至多 6 条 |
 | stats | title、metrics 数组，1–4 项，每项 value、label、detail |
 | chart | title、chartType 选 bar/col/line/pie/doughnut、categories、series，values 必须为等长数值数组，可选 stacked、takeaways |
 | compare | title、columns 数组，2–3 列，每列 heading、points 文本数组，可选 tag、highlight |
-| process | title、steps 数组，1–6 步，每步 step、heading、detail |
+| process | title、steps 数组，1–6 步，每步 step、heading、detail，交接图加 output |
 | table | title、headers 文本数组、rows 等宽二维数组，每页最多 8 行，可选 note |
 | quote | quote、author、role |
 | closing | title、subtitle、nextSteps 文本数组、contact |
+
+## 业务配图
+
+图中的文字可单独修改。以下均为 slots 示例，按原始业务替换。箭头只表达已知的顺序。并列能力避免强加上下游关系。图旁或页底补一条影响决策的规则，用 note。标题与图内避免复述。
+
+- points 分层架构图可容纳 6 层、每层最多 5 个节点。六层时每个节点尽量 6 字内，复杂说明放备注。节点含全角竖线时分两行。3–4 层的图留出一列交代约束或职责。
+- points 分支图由 heading 和普通 items 组成。适合用图说明同一业务对象需要满足的不同条件。不要和分层 nodes 混用。
+- process 交接图上排写 3–5 个短动作，每个动作下方是责任人、具体操作与产出。每项操作 22 字内、产出 8 字内。角色不存在时省略 step。
+
+```json
+{"title":"报修服务由谁负责","items":[{"heading":"受理","nodes":["电话｜登记故障","前台｜核对地址"],"body":"客服确认报修人"},{"heading":"处置","nodes":["派单","到场检查","维修"],"body":"维修员记录结果"},{"heading":"验收","nodes":["现场试用","确认结果"],"body":"报修人确认后结单"}],"note":"未恢复使用时保持工单开放。"}
+```
 
 ## 选版式
 

@@ -19,10 +19,19 @@ description: 在 Weave「PPT 工坊」中将材料制作成可编辑的 PowerPoi
 
 无法读取引用文件时直接用以下 slots。cover 用 title、subtitle、meta。quote 用 quote、author、role，statement 用 statement、supporting。其余内页均写 title。points 的 items 是 heading、body 对象数组，process 的 steps 是 heading、detail 对象数组，stats 的 metrics 每项写 value、label、detail。compare 的 columns 每列写 heading 和字符串数组 points。split 用 heading 和字符串数组 bullets，table 用 headers、rows 二维数据及可选 note，chart 用 categories、series 数组（每组 name 和数值数组 values）。closing 用 subtitle 和字符串数组 nextSteps。不要把字段写在 slots 外，notes 除外。
 
+## 先选图再写内容
+
+做企业汇报或培训时，先找材料里最复杂的一组关系，在大纲 dataNote 指定下面哪一种图。把架构与交接流程放进首批试做。没有照片也能用这些图，直接生成可编辑的图形和中文标注。不要写 SVG、坐标、占位符或把业务文字画进图片。
+
+- 分层业务架构用 points。按实际业务选 3–6 层，每层 items 一项，层名 heading，2–5 个短节点 nodes，右侧 body 说明职责或约束。单层示例 {"heading":"受理","nodes":["热线｜登记诉求","柜台｜核对信息"],"body":"客服核实联系方式"}。节点用「名称｜说明」可分两行。层与层之间用不同的节点数量。slots 不写 heading。
+- 核心对象和分支用 points。slots.heading 写中心对象，items 每项写 heading 和 body，不写 nodes。例「报修单」连到设备、故障、现场联系人，各分支写一个可核对的条件。
+- 流程和分工组合用 process。steps 写 3–5 步，每步都给动作 heading、责任人 step、具体操作 detail 和产出 output。例如 {"heading":"派单","step":"值班员","detail":"按楼栋确认维修组","output":"派单记录"}。写全交付与验收时间。
+- 上述三种图可用 slots.note 放一句跨层规则或业务判断，限 32 字。避免把同一句话在标题、图和页底重复。每页优先展示学员能据此行动的信息，删掉无依据的角色和环节。若材料只有简单事实，保留简洁表述。
+
 ## 企业培训稿
 
 - 用工作现场的一个真实问题串起案例、方法、演练、参考答案和可复用动作。练习页直接给题干、时间和过关标准，答案页给学员能照发的成品。案例原话按原文引用，模拟数标明来源，前后变化不能证明因果。
-- 企业版保持自动版式。内页用 slots.eyebrow 写短章节名，同一段保持一致。标题说清本页发现或要做的事，建议 18 字内。先后步骤用 process，平行职责用 points，逐项比较用 compare，精确查阅才用 table。前后两数用 stats，保留同单位数值、标签与各自基数。长解释进备注。无素材不编造公司、标志、配图或来源。
+- 企业版保持自动版式。内页用 slots.eyebrow 写短章节名，同一段保持一致。标题说清本页发现或要做的事，建议 18 字内。先后步骤用 process，平行职责用 points，逐项比较用 compare，精确查阅才用 table。前后两数用 stats，同一基数的次数用 value 写成 2/10 这样的分数，label 写阶段，detail 写指标含义，来源用 source，定义用 note。长解释进备注。无素材不编造公司、标志、配图或来源。
 - 需要讲师备注时，每页 notes 首行统一写「用时 90 秒」这样的实际预算，接着写提问、示范、判断标准或转场。先分配总秒数。核对每个活动的子项之和，例如独写 3 分钟加互读 1 分钟至少需要 240 秒。活动跨页时写清在哪一页开始和结束。
 
 ## 交付

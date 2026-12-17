@@ -1,5 +1,6 @@
 // Enterprise interiors use native PowerPoint objects. Each template shares
 // the same grid in the gallery, the working canvas and the exported document.
+import { drawDiagram } from './diagrams.mjs';
 import { barLengths } from './interiors.mjs';
 
 const index = (i) => String(i + 1).padStart(2, '0');
@@ -8,7 +9,7 @@ const start = 1.83,
   span = bottom - start;
 const gap = 0.32;
 
-function header(ctx, brand) {
+export function header(ctx, brand) {
   const { s, M, L, C, F, style, text, shape, rule, blendHex } = ctx;
   const w = L - (style.brand?.logo || style.brand?.name ? 2.54 : 0);
   const chapter = s.eyebrow && s.eyebrow !== s.title ? s.eyebrow : '';
@@ -20,10 +21,16 @@ function header(ctx, brand) {
 
   if (chapter && chapter !== title) {
     shape('chapter-band-badge', M, 0.5, L, 0.48, blendHex(C.bg, C.surface, 0.85));
-    shape('chapter-tab-badge', M, 0.5, 0.35, 0.48, C.primary);
+    shape('chapter-tab-badge', M, 0.5, 0.64, 0.48, C.primary, 'parallelogram');
     brand(ctx, true);
-    text('eyebrow', chapter, M + 0.55, 0.5, w - 0.65, 0.48, 17, { color: ctx.accent, bold: true, lines: 1 });
-    text('slide-title', title, M, 1.09, L, 0.69, 36, { face: F.title, bold: true, lines: 1, floor: 36 });
+    text('eyebrow', chapter, M + 0.8, 0.5, w - 0.9, 0.48, 19, { color: ctx.accent, bold: true, lines: 1 });
+    shape('title-rule-badge', M, 1.18, 0.06, 0.5, C.primary);
+    text('slide-title', title, M + 0.21, 1.09, L - 0.21, 0.69, 36, {
+      face: F.title,
+      bold: true,
+      lines: 1,
+      floor: 36,
+    });
   } else {
     shape('header-band-badge', M, 0.5, L, 0.91, blendHex(C.bg, C.surface, 0.76));
     shape('header-tab-badge', M, 0.5, 0.17, 0.91, C.primary);
@@ -74,7 +81,9 @@ function facts(ctx) {
   const fractions = shares(ms);
   const ratios = fractions.length ? fractions : barLengths(ms);
   // Equal treatment for a pair. Unequal units never share a scale.
-  const pitch = (span + gap) / ms.length;
+  const noteH = s.note ? (units(s.note) > 44 ? 0.93 : 0.69) : 0;
+  const pitch = (span + gap - noteH) / ms.length;
+  if (s.note) text('metric-note', s.note, M, bottom - noteH + 0.29, L, noteH - 0.27, 16, { color: C.muted });
   ms.forEach((m, i) => {
     const y = start + i * pitch;
     const ink = m.highlight || (!ms.some((v) => v.highlight) && i === ms.length - 1) ? C.primary : C.text;
@@ -336,13 +345,39 @@ function table(ctx) {
 export function enterprisePage(ctx, brand) {
   const { s, plan, proto, units } = ctx;
   const layout = proto + '-enterprise-v2';
-  if (s.canvasEdits?.layout && s.canvasEdits.layout !== layout) return false;
+  if (
+    s.canvasEdits?.layout &&
+    s.canvasEdits.layout !== layout &&
+    !String(s.canvasEdits.layout).startsWith('diagram-')
+  )
+    return false;
   if (proto === 'quote' && !s.title && !s.eyebrow && units(s.author || '') > 16) return false;
   if (
     units(s.title || '') > (s.eyebrow ? 22 : ctx.style.brand?.logo || ctx.style.brand?.name ? 16 : 21) ||
     units(s.eyebrow || '') > 19
   )
     return false;
+  if (!s.canvasEdits?.layout || String(s.canvasEdits.layout).startsWith('diagram-')) {
+    const branch =
+      proto === 'split' &&
+      s.heading &&
+      !s.body &&
+      s.bullets?.length >= 2 &&
+      s.bullets.length <= 4 &&
+      units(s.heading) <= 30 &&
+      s.bullets.every((v) => units(v) <= 44);
+    const stages =
+      proto === 'process' &&
+      s.steps?.length >= 2 &&
+      s.steps.length <= 5 &&
+      s.steps.every((v) => units(v.heading) <= 7 && units(v.detail || '') <= 36 && units(v.step || '') <= 8);
+    if (branch || stages) {
+      header(ctx, brand);
+      drawDiagram(ctx, branch ? 'branches' : 'handoff');
+      ctx.footer();
+      return true;
+    }
+  }
   let render;
   if (
     proto === 'stats' &&
