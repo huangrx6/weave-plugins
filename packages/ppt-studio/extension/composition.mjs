@@ -31,7 +31,7 @@ export const blockSchema = {
       text: { type: 'string' },
       rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
       primary: { type: 'boolean', description: '本页信息重心，优先占用空间' },
-      wide: { type: 'boolean', description: '需要横跨全页时使用' },
+      wide: { type: 'boolean', description: '优先通栏，空间不足时改为分栏' },
     },
   },
 };
@@ -126,23 +126,22 @@ function demand(b, units) {
 }
 
 // All order-preserving slicing trees up to six leaves. Discard impossible
-// subtrees immediately. An explicit wide leaf can never be cut vertically.
+// subtrees immediately. Prefer full-width requests before trying narrower partitions.
 function candidates(blockList, units, frame) {
   const cache = new Map();
   function trees(lo, hi) {
     const id = lo + '-' + hi;
     if (cache.has(id)) return cache.get(id);
-    if (hi - lo === 1) return [{ index: lo, ...demand(blockList[lo], units), wide: blockList[lo].wide }];
+    if (hi - lo === 1) return [{ index: lo, ...demand(blockList[lo], units) }];
     const options = [];
     for (let k = lo + 1; k < hi; k++)
       for (const a of trees(lo, k))
         for (const b of trees(k, hi)) {
-          const wide = a.wide || b.wide;
-          for (const side of wide ? [false] : [true, false]) {
+          for (const side of [true, false]) {
             const w = side ? a.w + b.w + gap : Math.max(a.w, b.w);
             const h = side ? Math.max(a.h, b.h) : a.h + b.h + gap;
             if (w <= frame.w + 0.001 && h <= frame.h + 0.001)
-              options.push({ a, b, w, h, side, wide, weight: a.weight + b.weight });
+              options.push({ a, b, w, h, side, weight: a.weight + b.weight });
           }
         }
     cache.set(id, options);
@@ -174,9 +173,10 @@ function candidates(blockList, units, frame) {
     if (tree.w > frame.w || tree.h > frame.h) continue;
     const rects = [];
     const cost = lay(tree, frame, rects);
-    ranked.push({ rects, cost });
+    const relaxed=rects.filter((r,i)=>blockList[i].wide && r.w<frame.w-.001).length;
+    ranked.push({ rects, cost, relaxed });
   }
-  return ranked.sort((a, b) => a.cost - b.cost);
+  return ranked.sort((a, b) => a.relaxed-b.relaxed || a.cost - b.cost);
 }
 
 function blockCost({ rows = [], kind, text }, w, h, units) {
@@ -224,7 +224,7 @@ export function compose(ctx) {
   plan.layoutError =
     errors[0] ||
     plan.layoutError ||
-    '组件 ' + list.map((b, i) => i + 1 + ' ' + b.kind).join('、') + ' 空间不足，请取消 wide 或拆分内容';
+    '组件 ' + list.map((b, i) => i + 1 + ' ' + b.kind).join('、') + ' 空间不足，请精简行数或拆分内容';
   text('layout-warning', plan.layoutError, M, 2, L, 3, 21);
 }
 
@@ -399,7 +399,8 @@ function renderBlock(ctx, b, key, { x, y, w, h }) {
         if (i < n - 1) shape(left + 'link-badge', line - 0.013, mid + 0.095, 0.026, dy - 0.19, C.border);
         dot(line, mid, 0.08, tone);
       } else if (kind === 'checks') {
-        shape(left + 'check-badge', x + 0.02, mid - 0.086, 0.172, 0.172, C.bg, 'rect', tone, 1.35);
+        const cy=rest[0]&&dy>=.87&&w-.38<5.7 ? top+.02+dy*.215 : mid;
+        shape(left + 'check-badge', x + 0.02, cy - 0.086, 0.172, 0.172, C.bg, 'rect', tone, 1.35);
       } else {
         if (i) rule(x, top, w, C.border);
       }

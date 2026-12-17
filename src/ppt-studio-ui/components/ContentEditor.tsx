@@ -325,7 +325,7 @@ function BlockEditor({ value, update }: { value: Component[]; update: (v: Compon
                   checked={!!item.wide}
                   onChange={(e) => edit({ wide: e.target.checked })}
                 />
-                通栏
+                优先通栏
               </label>
             </div>
           </div>

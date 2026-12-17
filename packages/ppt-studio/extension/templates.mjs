@@ -155,10 +155,11 @@ function opening(ctx) {
     valign: 'bottom',
     floor: 36,
   });
-  text('cover-subtitle', s.subtitle, M, 4.51, width, 1.14, 23, { color: 'D5E3F0', valign: 'top' });
+  const single=fit(s.subtitle||'',width-.12,1.14,23,14,1);
+  text('cover-subtitle', s.subtitle, M, 4.51, width, 1.14, single>=18?single:23, { color: 'D5E3F0', valign: 'top' });
   const x = M + width + 0.6,
     w = L - width - 0.6,
-    pitch = 4.39 / rows.length;
+    pitch = 4.39 / Math.max(rows.length,1);
   if (rows.length) shape('schedule', x - 0.14, 1.49, w + 0.14, 4.51, bg);
   rows.forEach(([a, b], i) => {
     const y = 1.54 + i * pitch;

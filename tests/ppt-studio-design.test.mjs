@@ -669,3 +669,17 @@ test('composition rejects mixed scales, malformed rows and impossible geometry e
   const crowded=entry({kind:'text',text:'内容过多'.repeat(300)});
   assert.match(compileSlide(crowded,buildDefaultStyle('Hiragino Sans GB','enterprise')).layoutError,/组件 1/);
 });
+
+test('a full-width preference yields to side-by-side packing before asking for less content',()=>{
+  const style=buildDefaultStyle('Hiragino Sans GB','enterprise');
+  const blocks=[
+    {kind:'table',primary:true,title:'采购记录',rows:[['项目','说明'],...Array.from({length:5},(_,i)=>['条目'+i,'到货后核对数量'])]},
+    {kind:'checks',title:'验收',wide:true,rows:[['数量','核对件数'],['外观','检查破损'],['签收','确认日期']]},
+  ];
+  const plan=compileSlide({prototype:'compose',slots:{title:'验收流程',blocks}},style);
+  assert.equal(plan.layoutError,undefined);
+  assert.ok(plan.regions[1].x>plan.regions[0].x);
+  assert.equal(plan.elements.find(e=>e.type==='table').data.length,6);
+  assert.ok(plan.elements.some(e=>e.data==='确认日期'));
+  assert.equal(blocks[1].wide,true);
+});
