@@ -343,8 +343,8 @@
               <polyline points="21 3 21 9 15 9"/>
             </svg>
           </span>
-          <h3>独立热更新发布</h3>
-          <p>插件市场与 Weave 桌面版解耦发版，推送更新后 GitHub Pages 自动校验发布。</p>
+          <h3>单独更新插件</h3>
+          <p>在插件目录刷新来源，查看已安装插件的更新。无需等待桌面版发版。</p>
         </div>
       </div>
     </section>
@@ -408,6 +408,15 @@
               </button>
               <div class="faq-a">
                 <p>从工具栏打开 Excalidraw，或输入 <code>/excalidraw</code>。在「我的画板」选择「来自聊天」，也可以按名称搜索。打开后点击「在聊天中引用画板」即可在其他聊天中继续。</p>
+              </div>
+            </article>
+            <article class="faq-item">
+              <button type="button" class="faq-q" aria-expanded="false">
+                <span>源码里已经有了新功能，为什么插件目录还没更新？</span>
+                <span class="faq-plus">+</span>
+              </button>
+              <div class="faq-a">
+                <p>先在<a href="./registry.json">线上目录</a>中核对插件 ID 和版本。开发中的改动在 <a href="https://github.com/huangrx6/weave-plugins/tree/dev">dev</a> 分支。合入 <a href="https://github.com/huangrx6/weave-plugins/tree/main">main</a> 后，工作流会打包、测试并发布到 GitHub Pages。部署成功后，回到「能力中心 → 插件目录」刷新来源，查看可用更新。</p>
               </div>
             </article>
             <article class="faq-item">

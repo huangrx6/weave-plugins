@@ -23,7 +23,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 | <img src="packages/ppt-studio/assets/artwork.webp" width="54" alt=""> [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
 | <img src="packages/keep-awake/assets/artwork.webp" width="54" alt=""> [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |
 
-[查看当前发布版本与文件摘要](https://huangrx6.github.io/weave-plugins/registry.json)
+**确认插件是否已更新**　从[线上目录](https://huangrx6.github.io/weave-plugins/registry.json)找到上表中的插件 ID，对照桌面端显示的版本。若目录已有新版本，在「插件目录」刷新来源并查看更新。桌面端与插件独立发布，安装桌面更新后仍可单独检查插件。
 
 ## 控制中心与插件配图
 
@@ -33,21 +33,32 @@ https://huangrx6.github.io/weave-plugins/registry.json
 - 插件可在包内提供 `assets/artwork.webp`（最大 256 KiB）。构建时会将配图写入安装包，并为在线目录生成带版本号的 `artwork` 地址，供插件目录、详情和网站使用。
 - `pi-studio.plugin.json` 中的 `icon` 指向同一张插画的小尺寸 PNG。标签页和菜单使用图标，未提供配图或图片加载失败时也会回退到图标。深浅色预览截图仍由 `media` 提供。
 
+## 开发与发布
+
+在 [`dev`](https://github.com/huangrx6/weave-plugins/tree/dev) 上开发插件、预览市场页面并联调。合入 [`main`](https://github.com/huangrx6/weave-plugins/tree/main) 前，先[核对差异](https://github.com/huangrx6/weave-plugins/compare/main...dev)。推送到 `main` 会触发 [Publish Plugin Registry](.github/workflows/publish-registry.yml)，自动构建插件包、运行测试并将 `site/` 部署到 GitHub Pages。
+
+| 要修改的内容 | 维护位置 |
+| --- | --- |
+| 市场页面与常见问题 | [website/](website/) |
+| 目录信息与预览图 | [catalog.json](catalog.json) 和 [previews/](previews/) |
+| 插件清单、扩展和技能 | [packages/](packages/) |
+| 插件界面源码 | [src/](src/) |
+
 ## 构建和验证
 
 使用 Node.js 24，从仓库根目录运行以下命令。构建目录直接使用已提交的离线界面资源。
 
 ```sh
-git clone https://github.com/huangrx6/weave-plugins.git
+git clone --branch dev https://github.com/huangrx6/weave-plugins.git
 cd weave-plugins
 npm run build
 npm test
 ```
 
-- `catalog.json` 定义插件目录与预览。`packages/` 保存插件清单、扩展和技能，`src/` 保存界面源码，`previews/` 保存市场预览。
+- 构建后打开 `site/index.html` 预览。根目录的 `registry.json` 指向本地插件，`site/registry.json` 指向待部署的 ZIP。目录由构建脚本生成，请在源文件里修改描述和版本。
 - 修改界面时先执行 `npm ci`，用 `npm run typecheck` 检查源码，按需运行 `npm run build:notes-ui`、`npm run build:ppt-ui` 或 `npm run build:excalidraw-ui`。
 - 修改画图技能或工具后，用 Python 3.10+ 环境执行 `node --test tests/diagram-authoring/boards.test.mjs`，验证七类图的创建、检索与读取。
-- 修改插件内容后同步递增插件及扩展清单版本，重新构建并测试。根目录的 `registry.json` 用于本地源，`site/` 是生成的 Pages 站点。合入 `main` 后，工作流会重建并校验 ZIP、图标、预览与注册表，然后部署。
+- 修改插件包时同步更新插件及扩展清单版本，重新构建并核对完整性清单。仅修改市场文案时，核对插件版本和 ZIP 摘要保持不变。
 
 ## 信任边界
 
