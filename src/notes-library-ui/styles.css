@@ -257,6 +257,7 @@ svg { flex: none; }
   background: var(--accent);
 }
 .welcome-mark {
+  width: min(148px, 45vw, 34vh);
   display: block;
   flex: none;
   object-fit: contain;
@@ -1267,38 +1268,51 @@ kbd {
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 36px clamp(20px, 5vw, 48px);
+  justify-content: safe center;
+  gap: 16px;
+  padding: 20px;
   overflow: auto;
   background: var(--bg);
-  color: var(--text);
 }
-.library-start-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.library-start img {
+  flex: none;
+  width: min(204px, 80%, 42vh);
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+}
+.library-start h2 {
+  max-width: 100%;
   margin: 0;
-  color: var(--muted);
-  font-size: var(--text-description);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
-.library-start-sep { color: var(--faint); }
+.library-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 .note-attachment { background: var(--bg); color: var(--text); }
 .notes-welcome { height: 100%; background: var(--bg); }
 .notes-welcome h1 { margin: 2px 0 0; font-size: var(--text-title); font-weight: var(--weight-semibold); letter-spacing: -.015em; }
 .notes-welcome p { max-width: 310px; margin: 0 0 4px; color: var(--muted); font-size: var(--text-description); }
-.welcome-mark { width: 48px; height: 48px; border-radius: 12px; }
+
 .library-setup {
   display: flex;
   align-items: safe center;
   justify-content: safe center;
-  gap: clamp(32px, 5vw, 56px);
+  gap: clamp(16px, 3vw, 36px);
   height: 100%;
   padding: 24px;
   overflow: auto;
 }
 .library-setup img {
-  width: clamp(132px, 19vw, 184px);
-  filter: drop-shadow(0 10px 10px rgb(0 0 0 / 16%));
+  flex: none;
+  width: min(272px, 38vw, 62vh);
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
 }
 .library-setup > div { width: min(100%, 260px); }
 .library-setup h1 {
@@ -1320,8 +1334,9 @@ kbd {
   padding-inline: 16px;
 }
 @media (max-width: 520px) {
-  .library-setup { flex-direction: column; gap: 20px; text-align: center; }
-  .library-setup img { width: min(112px, 36vw, 26vh); flex: none; }
+  .library-setup { flex-direction: column; gap: 14px; padding: 16px; text-align: center; }
+  .library-setup img { width: min(212px, 65vw, 44vh); }
+  .library-setup .primary { margin-top: 14px; }
 }
 .note-attachment img { max-height: 75vh; object-fit: contain; border-radius: 8px; }
 

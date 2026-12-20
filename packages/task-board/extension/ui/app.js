@@ -933,6 +933,7 @@ function renderBoardBody() {
     return `
       ${renderActiveFilterChips()}
       <div class="tb-empty">
+        ${!hasFilters ? '<img src="./artwork.webp" alt="" draggable="false">' : ''}
         <h3>${state.view === 'today' ? '今日暂无待处理任务' : hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
         <p>${hasFilters ? '调整筛选条件或关键词，查看全部任务。' : '试试输入「明天下午完成登录页面 高优」'}</p>
         ${!hasFilters ? quickForm() : ''}
@@ -996,6 +997,7 @@ function renderListBody() {
       ${totalCount ? renderOverviewStrip(columns) : ''}
       ${renderActiveFilterChips()}
       <div class="tb-empty">
+        ${!hasFilters ? '<img src="./artwork.webp" alt="" draggable="false">' : ''}
         <h3>${state.view === 'today' ? '今日暂无待处理任务' : hasFilters ? '当前筛选下没有任务' : '还没有任务'}</h3>
         <p>${hasFilters ? '调整状态、优先级或搜索词再试试。' : '试试输入「明天下午完成登录页面 高优」'}</p>
         ${!hasFilters ? quickForm() : ''}

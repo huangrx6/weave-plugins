@@ -482,7 +482,7 @@ html[data-theme="dark"] .sp-btn-white .sp-circle { background: var(--cyan-bright
   align-items: center;
   gap: 14px;
 }
-.tk-tab-icon { object-fit: contain; width: 38px; height: 38px; border-radius: 10px; flex: none; transition: transform 0.25s ease; }
+.tk-tab-icon { object-fit: contain; width: 52px; height: 38px; border-radius: 10px; flex: none; transition: transform 0.25s ease; }
 .tk-tab-title {
   font: 700 21px/1.2 var(--display);
   letter-spacing: -0.02em;

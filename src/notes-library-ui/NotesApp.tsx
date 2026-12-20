@@ -4,8 +4,7 @@ import {
   FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
   Search, Settings2, Sparkles, SquarePlus, Trash2, X,
 } from 'lucide-react';
-import libraryIcon from '../../packages/notes-library/assets/icon.png';
-import journals from './journals.webp';
+import libraryArt from '../../packages/notes-library/assets/artwork.webp';
 import {
   askAboutNote, fileManagerName, label, message, notePath, noteStem, request, retry, useBridge,
   type Entry, type Library, type Note, type Save, type Search as SearchResult, type Section, type Tree,
@@ -75,16 +74,16 @@ export function NotesApp() {
   }
   let surface: ReactNode;
   if (state.error) surface = <div className="notes-welcome">
-    <img className="welcome-mark" src={libraryIcon} alt="" />
+    <img className="welcome-mark" src={libraryArt} alt="" />
     <h1>知识库暂不可用</h1><p role="alert">{state.error}</p>
     <button className="secondary" type="button" onClick={retry}><RefreshCw size="calc(var(--icon-sm) + 1px)" />重试</button>
   </div>;
   else if (state.loading && !state.data) surface = <div className="notes-welcome" role="status">正在打开知识库…</div>;
   else if (!state.data?.library) surface = <main className="library-setup">
-    <img src={journals} alt="" draggable={false} />
+    <img src={libraryArt} alt="" draggable={false} />
     <div>
-      <h1>打开本地笔记</h1>
-      <p>直接读写文件夹里的 Markdown 和 HTML 笔记，无需导入。</p>
+      <h1>打开本地知识库</h1>
+      <p>选择笔记所在的文件夹，直接阅读和编辑 Markdown 或 HTML 文件。</p>
       <button className="primary" type="button" disabled={busy} onClick={choose}>
         {busy ? '正在选择…' : '选择文件夹'} <ArrowRight size="var(--icon-md)" aria-hidden="true" />
       </button>
@@ -709,6 +708,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     return folder && tree.entries.some(file => file.path === folder && file.kind === 'folder') ? folder : tree.sections.inbox ?? '';
   }
   function newEntry(parent?: string, kind: CreateKind = 'markdown') {
+    // The name field is rendered in the unfiltered folder tree.
+    setNav(true);
+    setQuery('');
     if (creating) return;
     setRenaming(null);
     setCreating({ parent: parent ?? defaultParent(), kind });
@@ -1295,13 +1297,16 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           </> : entry && !editable ? <AttachmentReader entry={entry} library={library.id} scheme={scheme} paper={view.docPaper} onPaperChange={docPaper => patchView({ docPaper }, true)} open={() => openFile()} reveal={() => revealFile()} onNotice={setToast} />
             : entry ? <div className="note-rendering" role="status">{error ? '无法打开此笔记' : '正在读取笔记…'}</div>
               : <div className="library-start">
-                <p className="library-start-hint">
-                  <kbd>{mod} O</kbd><span>打开笔记</span>
-                  <span className="library-start-sep" aria-hidden="true">·</span>
-                  <kbd>{mod} N</kbd><span>新建</span>
-                  <span className="library-start-sep" aria-hidden="true">·</span>
-                  <span>从左侧目录选择</span>
-                </p>
+                <img src={libraryArt} alt="" draggable={false} />
+                <h2>{library.name}</h2>
+                <div className="library-start-actions">
+                  <button type="button" className="secondary" onClick={() => onDocumentMenu('switcher')}>
+                    打开笔记 <kbd>{mod} O</kbd>
+                  </button>
+                  <button type="button" className="secondary" onClick={() => onDocumentMenu('new-note')}>
+                    新建笔记 <kbd>{mod} N</kbd>
+                  </button>
+                </div>
               </div>}
         </div>
         {outline && editable && <ResizableOutline width={appearance.outlineWidth} onResize={outlineWidth => applyAppearance({ outlineWidth })}>

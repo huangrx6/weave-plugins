@@ -336,7 +336,7 @@ small {
   gap: 15px;
   text-align: center;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -507,8 +507,10 @@ small {
 }
 
 .empty-card {
+  flex: none;
+  margin-block: auto;
   width: min(440px, 100%);
-  padding: 32px 28px;
+  padding: clamp(16px, 4vh, 28px);
   border-radius: 16px;
   background: var(--paper);
   border: 1px solid var(--rule);
@@ -518,18 +520,15 @@ small {
   align-items: center;
   gap: 12px;
 }
-.empty-card-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--lav);
-  color: var(--purple);
-  display: grid;
-  place-items: center;
+.empty-card-art {
+  width: min(176px, 70%, 38vh);
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
 }
-.empty-card-icon svg {
-  width: 20px;
-  height: 20px;
+@media (max-height: 360px) {
+  .empty:has(.empty-card) { padding-block: 8px; }
+  .empty-card { gap: 8px; padding-block: 12px; }
+  .empty-card-art { width: 94px; }
 }
 .empty-card h2 {
   font-size: 18px;

@@ -264,3 +264,14 @@ test('reports keep notes inside the local date range, while the board shows the 
   assert.equal(progressed[0].latestNote, '验收通过');
   assert.equal(store.get(task.id).latestNote, '已发布');
 });
+
+test('offline empty states ship the same full-size illustrations as the catalog', () => {
+  for (const name of ['task-board', 'notes-library', 'excalidraw', 'ppt-studio']) {
+    const root = new URL(`../packages/${name}/`, import.meta.url);
+    const art = fs.readFileSync(new URL('assets/artwork.webp', root));
+    const ui = new URL('extension/ui/', root);
+    const files = fs.readdirSync(ui, { recursive: true }).filter(file => /(^|[\\/])artwork(?:-[\w-]+)?\.webp$/.test(file));
+    assert.equal(files.length, 1, name);
+    assert.ok(fs.readFileSync(new URL(files[0], ui)).equals(art), name);
+  }
+});

@@ -41,15 +41,15 @@
     return `./${rel}`;
   }
 
-  function pluginArt(plugin) {
+  function pluginArt(plugin, className = 'market-art') {
     const source = plugin.artwork || plugin.icon;
     if (!source) return '';
     const fallback = plugin.artwork && plugin.icon ? ` data-icon="${escapeHtml(resolveAsset(plugin.icon))}"` : '';
-    return `<img class="market-art" decoding="async" src="${escapeHtml(resolveAsset(source))}"${fallback} alt="" />`;
+    return `<img class="${className}" decoding="async" src="${escapeHtml(resolveAsset(source))}"${fallback} alt="" />`;
   }
 
   document.addEventListener('error', ({ target }) => {
-    if (!(target instanceof HTMLImageElement) || !target.matches('.market-art[data-icon]')) return;
+    if (!(target instanceof HTMLImageElement) || !target.matches(':is(.market-art, .tk-tab-icon)[data-icon]')) return;
     const fallback = target.dataset.icon;
     delete target.dataset.icon;
     target.src = fallback;
@@ -349,7 +349,7 @@
         return `
           <div class="tk-tab ${idx === 0 ? 'active' : ''}" data-tk-idx="${idx}">
             <button type="button" class="tk-tab-head" style="width:100%">
-              ${p.icon ? `<img class="tk-tab-icon" loading="lazy" decoding="async" src="${escapeHtml(resolveAsset(p.icon))}" alt="" />` : ''}
+              ${pluginArt(p, 'tk-tab-icon')}
               <span class="tk-tab-title">${escapeHtml(p.name)}</span>
             </button>
             <div class="tk-tab-body">

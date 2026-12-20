@@ -1244,15 +1244,30 @@ button:disabled {
 
 /* Empty & Pagination */
 .tb-empty {
+  overflow: auto;
+  min-height: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 8px;
   padding: 36px 16px;
   text-align: center;
   color: var(--muted);
+}
+
+.tb-empty > img {
+  flex: none;
+  width: min(200px, 70%, 36vh);
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  margin-bottom: 8px;
+}
+
+@media (max-height: 440px) {
+  .tb-empty > img { display: none; }
+  .tb-empty { padding-block: 12px; }
 }
 
 .tb-empty h3 {

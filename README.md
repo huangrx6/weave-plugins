@@ -29,6 +29,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 
 防止电脑休眠可在控制中心直接操作。任务看板、知识库、Excalidraw 和 PPT 工坊在右侧展示近期内容，打开条目后进入悬浮窗。
 
+- 知识库、任务看板、Excalidraw 和 PPT 工坊的空状态复用各自的高清插画。知识库可直接打开本地文件夹，关闭全部标签后可从空白页快速打开或新建笔记。
 - 插件可在包内提供 `assets/artwork.webp`（最大 256 KiB）。构建时会将配图写入安装包，并为在线目录生成带版本号的 `artwork` 地址，供插件目录、详情和网站使用。
 - `pi-studio.plugin.json` 中的 `icon` 指向同一张插画的小尺寸 PNG。标签页和菜单使用图标，未提供配图或图片加载失败时也会回退到图标。深浅色预览截图仍由 `media` 提供。
 

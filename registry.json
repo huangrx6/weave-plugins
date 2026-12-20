@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-20T12:06:06.950Z",
+  "updatedAt": "2026-12-20T12:20:06.365Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -207,10 +207,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "2.3.5",
+          "version": "2.3.6",
           "packagePath": "packages/task-board",
-          "sha256": "1643ef4206769977557eae40c9c4d086e388ce30ff07dd851c14bc7dc4c7bd6c",
-          "publishedAt": "2026-12-20T11:57:06.000Z"
+          "sha256": "d511785645f8fe861acfeec1fa1cdd5ec549816f67a2b8a2f4257265c0d3286a",
+          "publishedAt": "2026-12-20T12:16:18.000Z"
         }
       ]
     },
@@ -311,10 +311,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.29",
+          "version": "1.7.30",
           "packagePath": "packages/notes-library",
-          "sha256": "60001f6b1cc5d1ee8a8552e545d4c4d2caa5d3aba118c2db94bedf7d22e7f3b9",
-          "publishedAt": "2026-12-20T11:57:06.000Z"
+          "sha256": "9dc8c30dffb2ac66acfdca242c67424ab45ee46246bc69bb697e191fcf0c2c99",
+          "publishedAt": "2026-12-20T12:16:18.000Z"
         }
       ]
     },
@@ -439,10 +439,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "3.2.3",
+          "version": "3.2.4",
           "packagePath": "packages/ppt-studio",
-          "sha256": "c3eaa6253e07640c232cd67bd25a5950bae6dc280bc8354fac6d582f414decb6",
-          "publishedAt": "2026-12-20T11:57:06.000Z"
+          "sha256": "f2311d50b82d6a67d37bc14a675bbca6cb6154d0438768c2ede4b94e87dd7948",
+          "publishedAt": "2026-12-20T12:16:18.000Z"
         }
       ]
     },

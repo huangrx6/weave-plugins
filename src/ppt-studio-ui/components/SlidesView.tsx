@@ -1,3 +1,4 @@
+import slideArt from '../../../packages/ppt-studio/assets/artwork.webp';
 import { useEffect, useRef, useState } from 'react';
 import {
   Type,
@@ -266,9 +267,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
     return (
       <div className="empty">
         <div className="empty-card">
-          <div className="empty-card-icon">
-            <Sparkles />
-          </div>
+          <img className="empty-card-art" src={slideArt} alt="" draggable={false} />
           <h2>风格已锁定，准备开始排版</h2>
           <p>
             {trial
