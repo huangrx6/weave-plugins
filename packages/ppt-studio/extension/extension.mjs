@@ -871,9 +871,12 @@ export function activate(context) {
     }
   }
 
-  function resolvePanelDeck(convId) {
+  function panelKey(ctx, convId) {
+    return convId || (ctx.webContentsId ? 'window:' + ctx.webContentsId : '__global__');
+  }
+  function resolvePanelDeck(convId, key) {
     const attachedId = convId ? store.getAttachedDeckId(convId) : null;
-    const panel = panels.get(convId || '__global__');
+    const panel = panels.get(key) || (!convId ? panels.get('__global__') : undefined);
     const id = panel ? panel.deckId : attachedId;
     const activeDeck = id ? store.getDeck(id) : null;
     const decks = store.listDecks({ includeCovers: !activeDeck });
@@ -882,7 +885,12 @@ export function activate(context) {
 
   function buildMainSnapshot(ctx = {}) {
     const convId = resolveConversationId(null, ctx);
-    const { decks, attachedId, activeDeck, uiHint } = resolvePanelDeck(convId);
+    if (ctx.viewParams?.surface === 'control-center') {
+      const recent = store.listDecks({ includeCovers: false }).filter(d => !d.archived).sort((a, b) => b.updatedAt - a.updatedAt);
+      return { viewData: { heading: '最近演示文稿', summary: recent.length + ' 份文稿',
+        items: recent.slice(0, 8).map(({ id, title, slideCount }) => ({ id, title, detail: slideCount + ' 页' })) } };
+    }
+    const { decks, attachedId, activeDeck, uiHint } = resolvePanelDeck(convId, panelKey(ctx, convId));
     return {
       viewData: {
         conversationId: convId,
@@ -981,7 +989,7 @@ export function activate(context) {
         async invoke(ctx, method, params = {}) {
           ctx.signal?.throwIfAborted();
           const convId = resolveConversationId(null, ctx);
-          const sessionKey = convId || '__global__';
+          const sessionKey = panelKey(ctx, convId);
 
           switch (method) {
             case 'refreshEnv': {

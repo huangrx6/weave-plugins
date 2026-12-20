@@ -336,7 +336,7 @@ html, body, #root {
   border:1px solid var(--border); margin-bottom:6px; background:#fcfcfb;
 }
 [data-theme="dark"] .gallery svg.sheet { filter:invert(.88) hue-rotate(180deg) }
-.gallery .blank,.g-empty button {
+.gallery .blank {
   background:radial-gradient(circle,color-mix(in srgb,var(--muted) 28%, transparent) .8px,transparent 1px) center/12px 12px var(--surface-raised);
 }
 .gallery .blank { display:grid; place-items:center; color:var(--muted) }
@@ -387,8 +387,30 @@ html, body, #root {
   .rows aside button { width:25px }
 }
 .gallery footer,.g-empty { display:flex; align-items:center; justify-content:center; margin-top:24px }
-.g-empty { min-height:44vh; color:var(--muted) }
-.g-empty button { width:min(100%,370px); height:182px; justify-content:center; border:1px dashed var(--border-strong); color:var(--text) }
+.g-empty { min-height:35vh; color:var(--muted); flex-direction:column; gap:8px }
+.g-empty button { color:var(--accent) }
+.gallery.g-first {
+  display:grid;
+  place-items:safe center;
+  padding:24px 18px clamp(24px,10vh,112px);
+}
+.g-first section { display:grid; justify-items:center; text-align:center; gap:12px }
+.g-first img { width:min(70vw,clamp(175px,36vh,320px)); aspect-ratio:3/2; object-fit:contain; margin-bottom:8px }
+.g-first h1 { font-size:clamp(19px,2.6vw,24px); line-height:1.35 }
+.g-first p { margin:0; color:var(--muted); line-height:1.75; text-wrap:balance }
+.g-first .create { margin-top:10px; min-width:118px; justify-content:center }
+@media (max-height:360px) and (max-width:519px) {
+  .gallery.g-first { padding-block:10px }
+  .g-first section { gap:8px }
+  .g-first img { width:min(45vw,47vh); margin:0 }
+  .g-first .create { margin-top:4px }
+}
+@media (max-height:420px) and (min-width:520px) {
+  .gallery.g-first { padding-block:14px }
+  .g-first section { grid-template-columns:auto 1fr; text-align:left; justify-items:start; gap:10px 24px }
+  .g-first img { grid-row:1 / 4; align-self:center; width:32vw; margin:0 }
+  .g-first .create { margin-top:2px }
+}
 .ex-flyout {
   position:absolute;
   top:calc(100% + 4px);

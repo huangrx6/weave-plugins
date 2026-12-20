@@ -39,8 +39,8 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "53cca88176c13cbaaa5ac6a8756ad1b5c0855a579e405e3d1bf7b171ca02447b",
-      "size": 1938
+      "sha256": "a2c69a6694dee5749289186cd57111f999888eddd338606be9e8e9e841e33909",
+      "size": 1933
     },
     {
       "path": "ui/app.js",
@@ -49,8 +49,8 @@
     },
     {
       "path": "ui/coffee.webp",
-      "sha256": "490b67b4f3e21d905e0fb7d4a08109d290c7610235136216490f74792e08ed8c",
-      "size": 27814
+      "sha256": "17879b64a9aaa2617f224dd6f16a21981cf746cd96496415368d3f3b18a39fce",
+      "size": 32630
     },
     {
       "path": "ui/index.html",
@@ -59,8 +59,8 @@
     },
     {
       "path": "ui/styles.css",
-      "sha256": "16f2fbfeac44c4f2060044134dccd16c768188cbdefc63293c5a87c0e7d31a32",
-      "size": 17931
+      "sha256": "5d73d4c308934ca9d8fdfe28c5b6c860f510a0928423eb183f66dbc2b3002d38",
+      "size": 17393
     },
     {
       "path": "ui/time.js",

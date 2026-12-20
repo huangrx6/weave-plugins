@@ -378,16 +378,22 @@ function readTool(boards) {
 export function activate(context) {
   const { dataDirectory } = context;
   const boards = openBoards(dataDirectory);
+  function readGallery(ctx) {
+    if (ctx?.viewParams?.surface !== 'control-center') return { viewData: { home: true } };
+    const { items, total } = boards.library.invoke('list', { recent: true });
+    return { viewData: { heading: '最近画板', summary: total + ' 张画板',
+      items: items.slice(0, 8).map(({ ref, title, updatedAt }) => ({ id: ref, title,
+        detail: new Date(updatedAt).toLocaleDateString('zh-CN') })) } };
+  }
   return {
     durableExtension: { name: 'studio.excalidraw', tools: [listTool(boards), readTool(boards), drawTool(boards)] },
     dataSources: {
       scene: {
-        read() {
-          return { viewData: { home: true } };
-        },
-        subscribe(_, publish) {
-          boards.listeners.on('gallery', publish);
-          return () => boards.listeners.off('gallery', publish);
+        read: readGallery,
+        subscribe(ctx, publish) {
+          const refresh = ctx?.viewParams?.surface === 'control-center' ? () => publish(readGallery(ctx)) : publish;
+          boards.listeners.on('gallery', refresh);
+          return () => boards.listeners.off('gallery', refresh);
         },
         invoke({ signal }, method, params = {}) {
           signal?.throwIfAborted();

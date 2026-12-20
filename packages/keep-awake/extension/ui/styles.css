@@ -32,8 +32,8 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  padding: 22px 19px 4px;
-  background: var(--ka-bg);
+  padding: 4px 8px 16px;
+  background: transparent;
   color: var(--ka-text);
   user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -113,20 +113,18 @@ button:enabled:active { filter: brightness(.93); }
   pointer-events: none;
   width: 49%;
   max-width: 148px;
-  right: -2%;
+  right: 0;
   bottom: 0;
 }
 .coffee img {
   display: block;
   width: 100%;
-  filter: drop-shadow(0 6px 5px light-dark(#13141a30, #0008));
 }
-.hero:not([data-state="active"]) .coffee img { filter: saturate(.5) drop-shadow(0 5px 5px #0003); }
 .coffee svg {
   position: absolute;
   width: 53%;
-  left: 21%;
-  bottom: 77%;
+  left: 20%;
+  bottom: 74%;
   stroke: light-dark(#878990, #fff);
   stroke-width: 4;
   stroke-linecap: round;
@@ -582,17 +580,8 @@ button:enabled:active { filter: brightness(.93); }
   color: var(--ka-muted);
   transition: transform 160ms ease;
 }
-/* Keep the protection settings within the same compact host popover. */
-body:has(#guard-toggle[aria-expanded="true"]) {
-  padding-top: 4px;
-  gap: 8px;
-}
-body:has(#guard-toggle[aria-expanded="true"]) :is(.hero:not([data-state="error"]), .presets-block, .group-card > .setting-row) {
-  display: none;
-}
-.group-card:has(.guard-head[aria-expanded="true"]) { border-top: 0; }
-.guard-head[aria-expanded="true"] { border-top: 0; }
-.guard-head[aria-expanded="true"] .chevron { order: -1; transform: rotate(180deg); }
+/* Power protection expands in place within the control center. */
+.guard-head[aria-expanded="true"] .chevron { transform: rotate(90deg); }
 body:has(.custom:not([hidden])) { gap: 12px; }
 body:has(.custom:not([hidden])) .hero-main { min-height: 130px; }
 body:has(.custom:not([hidden])) .hero-value { margin-block: 20px 12px; }

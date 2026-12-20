@@ -2,14 +2,14 @@
   "format": 1,
   "id": "studio.keep-awake",
   "name": "防止电脑休眠",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
   "engines": {
     "piStudio": ">=0.0.20"
   },
-  "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+  "description": "在控制中心或系统菜单栏开启防休眠，随时查看剩余时间、续时或结束。支持自定义结束时刻、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
   "permissions": [
     "ui.panels",
     "ui.data",
@@ -22,8 +22,8 @@
     "panels": [
       {
         "id": "chip",
-        "title": "防止电脑休眠",
-        "slot": "status.chip",
+        "title": "防休眠",
+        "slot": "tool.widget",
         "icon": "coffee",
         "color": "accent",
         "size": "compact",
@@ -44,14 +44,14 @@
       },
       {
         "id": "control",
-        "title": "防止电脑休眠",
-        "slot": "status.detail",
+        "title": "防休眠",
+        "slot": "session.detail",
         "icon": "coffee",
         "size": "compact",
         "priority": 10,
         "view": {
           "entry": "ui/index.html",
-          "scope": "global",
+          "controlCenter": "inline", "scope": "global",
           "sourceId": "state"
         }
       }
@@ -60,7 +60,7 @@
       {
         "id": "keepawake",
         "title": "打开防休眠控制",
-        "description": "在底部状态栏展开防休眠控制面板。",
+        "description": "打开防休眠控制面板。",
         "placement": "composer",
         "action": {
           "kind": "openPanel",

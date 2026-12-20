@@ -226,9 +226,9 @@ test('wake control remains global without chat hooks or a selected conversation'
   const url = new URL('../packages/keep-awake/extension/pi-studio.extension.json', import.meta.url);
   const { permissions, contributes } = JSON.parse(fs.readFileSync(url, 'utf8'));
   assert.deepEqual(permissions.sort(), ['ui.commands', 'ui.data', 'ui.panels']);
-  const chip = contributes.panels.find((panel) => panel.slot === 'status.chip');
+  const chip = contributes.panels.find((panel) => panel.slot === 'tool.widget');
   const detail = contributes.panels.find((panel) => panel.id === chip.details);
-  assert.equal(detail.slot, 'status.detail');
+  assert.equal(detail.slot, 'session.detail');
   assert.equal(detail.view.scope, 'global');
 
   const engine = createKeepAwakeEngine({

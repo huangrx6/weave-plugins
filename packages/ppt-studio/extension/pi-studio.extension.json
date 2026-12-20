@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.ppt-studio",
   "name": "PPT 工坊",
-  "version": "3.2.0",
+  "version": "3.2.3",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -32,14 +32,14 @@
         "view": {
           "entry": "ui/index.html",
           "sourceId": "ppt-data",
-          "scope": "global"
+          "controlCenter": "app", "scope": "global"
         }
       },
       {
         "id": "ppt-chip",
         "title": "当前演示文稿",
         "description": "显示当前对话关联的 PPT 文稿阶段、门禁状态与页数。",
-        "slots": ["status.chip", "composer.below"],
+        "slots": ["tool.widget", "composer.below"],
         "icon": "presentation",
         "color": "accent",
         "size": "compact",

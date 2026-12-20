@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -117,7 +117,18 @@ export async function activate({ dataDirectory }, native = desktop) {
   let debounce;
   let poll;
   let choosing = false;
-  const read = () => ({ viewData: { ...store.state(), appearance: store.viewAppearance(), view: store.readView(), sections, revision } });
+  function read(context) {
+    const { library } = store.state();
+    const view = store.readView();
+    const recent = [...new Set([view.lastPath, ...view.tabs].filter(Boolean))];
+    const idFor = file => createHash('sha256').update(JSON.stringify([library?.id, file])).digest('hex');
+    if (context?.viewParams?.surface === 'control-center') {
+      return { viewData: { heading: '已打开的笔记', summary: library?.name || '打开知识库，选择笔记文件夹',
+        items: library ? recent.slice(0, 8).map(file => ({ id: idFor(file), title: path.basename(file) })) : [] } };
+    }
+    return { viewData: { library, appearance: store.viewAppearance(),
+      view: { ...view, launchPaths: Object.fromEntries(recent.map(file => [idFor(file), file])) }, sections, revision } };
+  }
 
   function publish() {
     for (const refresh of subscribers) {
@@ -178,7 +189,11 @@ export async function activate({ dataDirectory }, native = desktop) {
           publish();
           return settings;
         }
-        case 'setView': return await store.setView(params);
+        case 'setView': {
+          const result = await store.setView(params);
+          publish();
+          return result;
+        }
         case 'read': return await store.read(path, library);
         case 'readAttachment': return await store.readAttachment({ path, library });
         case 'saveAttachment': changed = await store.saveAttachment(params); break;
@@ -260,7 +275,7 @@ export async function activate({ dataDirectory }, native = desktop) {
       'library-data': {
         read,
         subscribe(context, publish) {
-          const refresh = () => { if (!context.signal?.aborted) publish(read()); };
+          const refresh = () => { if (!context.signal?.aborted) publish(read(context)); };
           subscribers.add(refresh);
           if (subscribers.size === 1) startWatch();
           refresh();

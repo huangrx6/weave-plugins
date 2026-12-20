@@ -307,6 +307,7 @@ function openTemporarySummary(kind) {
   });
 }
 
+let launchId = new URLSearchParams(location.hash.slice(1)).get('weave-item');
 function openEditor(task, initialStatus = 'todo') {
   const ed = {
     task: task || null,
@@ -1740,6 +1741,13 @@ window.addEventListener('message', (event) => {
     state.invocable = msg.invocable === true;
     if (msg.data) { state.snapshot = msg.data; state.snapshotDay = localDay(); }
     render();
+    if (launchId && msg.data && msg.invocable !== false) {
+      const id = launchId;
+      launchId = null;
+      void invoke('getTaskDetail', { id }).then(({ task }) => {
+        if (!state.editor) openEditor(task, task.status);
+      }).catch(() => { state.actionError = '此任务已不可用'; render(); });
+    }
     return;
   }
   if (msg.type === 'host:response') {

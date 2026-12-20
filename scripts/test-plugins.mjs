@@ -24,6 +24,13 @@ for (const [id, meta] of Object.entries(catalog.plugins)) {
   if (manifest.icon) {
     assert.ok(fs.existsSync(path.join(pkgDir, manifest.icon)), `${id} missing icon ${manifest.icon}`);
   }
+  const artwork = registry.plugins.find(item => item.id === id)?.artwork;
+  if (fs.existsSync(path.join(pkgDir, 'assets/artwork.webp'))) {
+    assert.equal(artwork, 'assets/artwork.webp');
+    const bytes = fs.readFileSync(path.join(pkgDir, artwork));
+    assert.ok(bytes.length <= 256 * 1024);
+    assert.equal(bytes.toString('ascii', 8, 15), 'WEBPVP8');
+  } else assert.equal(artwork, undefined);
   const extRel = manifest.provides?.extension?.path || (manifest.provides?.extension ? 'extension' : '');
   if (extRel) {
     const extDir = path.join(pkgDir, extRel);

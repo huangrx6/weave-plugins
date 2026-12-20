@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.excalidraw",
   "name": "Excalidraw",
-  "version": "3.1.0",
+  "version": "3.1.2",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -25,7 +25,7 @@
         "view": {
           "entry": "ui/index.html",
           "sourceId": "scene",
-          "scope": "global"
+          "controlCenter": "app", "scope": "global"
         }
       }
     ],

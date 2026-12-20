@@ -1,3 +1,4 @@
+import boardArt from '../../packages/excalidraw/assets/artwork.webp';
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { SearchField } from '../shared/SearchField';
 import { useEffect, useState, useRef } from 'react';
@@ -137,7 +138,7 @@ export function Gallery({
   invoke: Invoke;
   open: (method: string, params: object) => void;
 }) {
-  const [page, setPage] = useState<Page>();
+  const [page, setPage] = useState<Page & { emptyLibrary: boolean }>();
   const [query, search] = useState(position.query);
   const [filter, choose] = useState(position.filter);
   const [offset, jump] = useState(position.offset);
@@ -173,7 +174,8 @@ export function Gallery({
         })
           .then((data) => {
             if (active) {
-              setPage(data);
+              fail('');
+              setPage({ ...data, emptyLibrary: !data.total && !data.skipped && !query && filter !== 'AI 绘制' });
               if (offset && offset >= data.total) jump(0);
             }
           })
@@ -202,6 +204,21 @@ export function Gallery({
     } finally {
       setBusy(false);
     }
+  }
+  if (!page && !error) return <main className="gallery" aria-busy="true" aria-label="正在读取画板" />;
+  if (page?.emptyLibrary && !error) {
+    return (
+      <main className="gallery g-first">
+        <section aria-labelledby="first-board">
+          <img src={boardArt} alt="" />
+          <h1 id="first-board">创建第一张画板</h1>
+          <p>在画板上自由绘图，或在对话中让 AI 帮你画。<br />画板会自动保存在这里。</p>
+          <button className="create" onClick={() => open('createBoard', {})}>
+            <Plus /> 新建画板
+          </button>
+        </section>
+      </main>
+    );
   }
   return (
     <>
@@ -254,14 +271,11 @@ export function Gallery({
         </div>
         {error && <p role="alert">{error}</p>}
         {!!page?.skipped && <p>有 {page.skipped} 组画板索引无法读取，原文件已保留。</p>}
-        {page && !page.total && (
+        {page && !page.total && !error && (
           <div className="g-empty">
-            {(!query && filter === '最近') || (!query && filter === '全部') ? (
-              <button onClick={() => open('createBoard', {})}>
-                <Plus /> 从空白画板开始
-              </button>
-            ) : (
-              <span>{query ? '没有匹配的画板' : '让 AI 画一张图，它会保存在这里'}</span>
+            <span>{query ? '没有匹配的画板' : filter === 'AI 绘制' ? '还没有 AI 绘制的画板' : '暂时无法显示画板'}</span>
+            {(query || filter === 'AI 绘制') && (
+              <button onClick={() => { search(''); choose('全部'); jump(0); }}>查看全部画板</button>
             )}
           </div>
         )}

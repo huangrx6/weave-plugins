@@ -215,6 +215,13 @@ export function ExcalidrawPluginApp() {
   const activeBoardId = useRef('');
   const applyingBoard = useRef(false);
   const revision = useRef(0);
+  const launchRef = useRef(new URLSearchParams(location.hash.slice(1)).get('weave-item'));
+  useEffect(() => {
+    if (!writable || !launchRef.current) return;
+    const boardId = launchRef.current;
+    launchRef.current = null;
+    void openBoard('selectBoard', { boardId });
+  }, [writable]);
   const lastLocalRevision = useRef(new Map<string, number>());
   const savingInFlight = useRef(false);
   const queued = useRef<{ boardId: string; scene: CanvasScene } | undefined>(undefined);

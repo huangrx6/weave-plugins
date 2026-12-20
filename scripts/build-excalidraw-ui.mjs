@@ -47,6 +47,8 @@ function excalidrawBundlePlugin() {
     enforce: 'pre',
     transform(code, id) {
       if (!excalidrawModule.test(id)) return;
+      // Locale templates occasionally include trailing spaces before a paragraph break.
+      if (id.includes('/locales/')) return code.replace(/[ \t]+$/gm, '');
       const adapted = adaptExcalidrawModule(code);
       if (adapted !== code) return { code: adapted, map: null };
     },

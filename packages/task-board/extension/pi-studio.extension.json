@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.task-board",
   "name": "任务看板",
-  "version": "2.3.3",
+  "version": "2.3.5",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -31,7 +31,7 @@
         "view": {
           "entry": "ui/index.html",
           "sourceId": "board-data",
-          "scope": "global"
+          "controlCenter": "app", "scope": "global"
         }
       }
     ],

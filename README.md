@@ -17,13 +17,20 @@ https://huangrx6.github.io/weave-plugins/registry.json
 
 | 插件 | 用途 | 稳定标识 |
 | --- | --- | --- |
-| [任务看板](packages/task-board/) | 快速添加与批量更新任务，查看今日进度、归档与工作报告 | `studio.task-board` |
-| [知识库](packages/notes-library/) | 在本地目录中检索、编辑和关联笔记，预览附件 | `studio.notes-library` |
-| [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
-| [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
-| [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |
+| <img src="packages/task-board/assets/artwork.webp" width="54" alt=""> [任务看板](packages/task-board/) | 快速添加与批量更新任务，查看今日进度、归档与工作报告 | `studio.task-board` |
+| <img src="packages/notes-library/assets/artwork.webp" width="54" alt=""> [知识库](packages/notes-library/) | 在本地目录中检索、编辑和关联笔记，预览附件 | `studio.notes-library` |
+| <img src="packages/excalidraw/assets/artwork.webp" width="54" alt=""> [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
+| <img src="packages/ppt-studio/assets/artwork.webp" width="54" alt=""> [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
+| <img src="packages/keep-awake/assets/artwork.webp" width="54" alt=""> [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |
 
 [查看当前发布版本与文件摘要](https://huangrx6.github.io/weave-plugins/registry.json)
+
+## 控制中心与插件配图
+
+防止电脑休眠可在控制中心直接操作。任务看板、知识库、Excalidraw 和 PPT 工坊在右侧展示近期内容，打开条目后进入悬浮窗。
+
+- 插件可在包内提供 `assets/artwork.webp`（最大 256 KiB）。构建时会将配图写入安装包，并为在线目录生成带版本号的 `artwork` 地址，供插件目录、详情和网站使用。
+- `pi-studio.plugin.json` 中的 `icon` 指向同一张插画的小尺寸 PNG。标签页和菜单使用图标，未提供配图或图片加载失败时也会回退到图标。深浅色预览截图仍由 `media` 提供。
 
 ## 构建和验证
 

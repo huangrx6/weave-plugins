@@ -41,6 +41,20 @@
     return `./${rel}`;
   }
 
+  function pluginArt(plugin) {
+    const source = plugin.artwork || plugin.icon;
+    if (!source) return '';
+    const fallback = plugin.artwork && plugin.icon ? ` data-icon="${escapeHtml(resolveAsset(plugin.icon))}"` : '';
+    return `<img class="market-art" decoding="async" src="${escapeHtml(resolveAsset(source))}"${fallback} alt="" />`;
+  }
+
+  document.addEventListener('error', ({ target }) => {
+    if (!(target instanceof HTMLImageElement) || !target.matches('.market-art[data-icon]')) return;
+    const fallback = target.dataset.icon;
+    delete target.dataset.icon;
+    target.src = fallback;
+  }, true);
+
   let plugins = [];
   let heroPluginId = 'studio.task-board';
   let heroMediaKind = 'preview';
@@ -261,7 +275,7 @@
     drawerInner.innerHTML = `
       <div class="drawer-head">
         <div style="display:flex;align-items:center;gap:12px">
-          ${p.icon ? `<img style="width:44px;height:44px;border-radius:12px" loading="lazy" decoding="async" src="${escapeHtml(resolveAsset(p.icon))}" alt="" />` : ''}
+          ${pluginArt(p)}
           <div>
             <h2 id="drawerTitle" style="margin:0;font:700 20px/1.2 var(--display)">${escapeHtml(p.name)}</h2>
             <div style="font:500 12px/1.3 var(--mono);color:var(--muted)">${escapeHtml(p.id)} · v${escapeHtml(latest.version || '1.0.0')} · ${escapeHtml(formatSize(latest.size))}</div>
@@ -307,7 +321,7 @@
     if (heroList) {
       heroList.innerHTML = plugins.map((p) => `
         <button type="button" class="hfp-item ${p.id === heroPluginId ? 'active' : ''}" data-plugin-id="${escapeHtml(p.id)}">
-          ${p.icon ? `<img decoding="async" src="${escapeHtml(resolveAsset(p.icon))}" alt="" />` : ''}
+          ${pluginArt(p)}
           <div>
             <strong>${escapeHtml(p.name)}</strong>
             <span>v${escapeHtml(p.versions?.[0]?.version || '1.0.0')} · ${p.provides?.extensionDetails?.tools?.length || 0} 工具</span>

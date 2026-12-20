@@ -21,7 +21,7 @@ import {
 import { CopyReview } from './CopyReview';
 import { PageGuide } from './PageGuide';
 import { rhythms, planRhythm } from '../../../packages/ppt-studio/extension/rhythm.mjs';
-import { dispatchToAi, invoke } from '../bridge';
+import { dispatchToAi, invoke, sendPromptToChat } from '../bridge';
 import {
   layoutChoices,
   paginate,
@@ -621,6 +621,9 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                           ))}
                         </div>
                       </details>
+                      <button className="secondary" onClick={() => sendPromptToChat(
+                        `$[plugin:studio.ppt-studio|PPT 工坊] 引用文稿 ${deck.code} 第 ${index + 1} 页（id ${slide.id}）`, false,
+                      )}>引用本页</button>
                       <button className="secondary" onClick={() => switchMode('play')}>
                         <Maximize2 />
                         全屏预演

@@ -614,7 +614,13 @@ export function activate({ dataDirectory, now }) {
     }
   };
 
-  const snapshot = ({ viewParams }) => ({ viewData: store.query(viewParams || {}) });
+  const snapshot = ({ viewParams }) => {
+    if (viewParams?.surface !== 'control-center') return { viewData: store.query(viewParams || {}) };
+    const { tasks, total } = store.query({ limit: 8, archived: 'active' });
+    const labels = { todo: '待办', in_progress: '进行中', done: '已完成', blocked: '阻塞' };
+    return { viewData: { heading: '最近添加的任务', summary: total + ' 项未归档',
+      items: tasks.map(({ id, title, status }) => ({ id, title, detail: labels[status] || status })) } };
+  };
 
   return {
     durableExtension: { name: 'studio.task-board', tools: taskTools(store, notifySubscribers) },

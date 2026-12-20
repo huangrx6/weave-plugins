@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.notes-library",
   "name": "知识库",
-  "version": "1.7.27",
+  "version": "1.7.29",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -23,7 +23,7 @@
       "description": "打开本地 PARA 目录，阅读和编辑 Markdown 或 HTML。",
       "icon": "book-open",
       "slot": "tool.view",
-      "view": { "entry": "ui/index.html", "sourceId": "library-data", "scope": "global" }
+      "view": { "entry": "ui/index.html", "sourceId": "library-data", "controlCenter": "app", "scope": "global" }
     }],
     "dataSources": [{ "id": "library-data", "title": "本地知识库" }],
     "commands": [{

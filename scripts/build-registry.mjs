@@ -2,7 +2,7 @@
 /**
  * Seals extension integrity manifests, builds deterministic .zip archives for every
  * official Weave plugin, and outputs:
- * - site/registry.json + site/dist/*.zip + site/icons/*.png + site/index.html (for GitHub Pages)
+ * - site/registry.json + site/dist/*.zip + site/icons/* + site/index.html (for GitHub Pages)
  * - registry.json (root local-directory registry for local development)
  */
 
@@ -362,10 +362,24 @@ function main() {
     if (manifest.icon) {
       const srcIcon = path.join(packageDir, manifest.icon);
       if (fs.existsSync(srcIcon)) {
-        const iconName = `${id}${path.extname(srcIcon)}`;
+        const iconName = `${id}-${manifest.version}${path.extname(srcIcon)}`;
         fs.copyFileSync(srcIcon, path.join(ICONS_DIR, iconName));
         remoteIcon = `icons/${iconName}`;
       }
+    }
+
+    // Artwork is optional and ships in the same ZIP as the small PNG icon.
+    const artwork = 'assets/artwork.webp';
+    const artFile = path.join(packageDir, artwork);
+    let remoteArtwork = '';
+    if (fs.existsSync(artFile)) {
+      const image = fs.readFileSync(artFile);
+      if (image.length > 256 * 1024 || image.length < 20 || image.toString('ascii', 0, 4) !== 'RIFF'
+        || image.readUInt32LE(4) + 8 !== image.length || image.toString('ascii', 8, 15) !== 'WEBPVP8') {
+        throw new Error('Invalid WebP artwork for ' + id);
+      }
+      remoteArtwork = `icons/${id}-${manifest.version}.webp`;
+      fs.writeFileSync(path.join(SITE_DIR, remoteArtwork), image);
     }
 
     const common = {
@@ -384,6 +398,7 @@ function main() {
 
     remotePlugins.push({
       ...common,
+      ...(remoteArtwork ? { artwork: remoteArtwork } : {}),
       ...(remoteIcon ? { icon: remoteIcon } : {}),
       versions: [
         {
@@ -398,6 +413,7 @@ function main() {
 
     localPlugins.push({
       ...common,
+      ...(remoteArtwork ? { artwork } : {}),
       ...(manifest.icon ? { icon: manifest.icon } : {}),
       versions: [
         {

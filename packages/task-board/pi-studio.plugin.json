@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.task-board",
   "name": "任务看板",
-  "version": "2.3.3",
+  "version": "2.3.5",
   "publisher": "Weave",
   "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
   "category": "productivity",

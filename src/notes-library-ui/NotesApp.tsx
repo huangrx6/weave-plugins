@@ -478,9 +478,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     const existingSet = new Set(tree.entries.filter(item => item.kind !== 'folder').map(item => item.path));
     const validTabs = view.tabs.filter(p => existingSet.has(p));
     const validPinned = view.pinnedTabs.filter(p => validTabs.includes(p));
-    const targetPath = (view.lastPath && existingSet.has(view.lastPath))
-      ? view.lastPath
-      : (validTabs[0] ?? '');
+    const launchId = new URLSearchParams(location.hash.slice(1)).get('weave-item');
+    const paths = (snapshotView as { launchPaths?: Record<string, string> })?.launchPaths;
+    const requested = launchId && paths?.[launchId];
+    const targetPath = requested && existingSet.has(requested) ? requested
+      : view.lastPath && existingSet.has(view.lastPath) ? view.lastPath : (validTabs[0] ?? '');
     if (validTabs.length !== view.tabs.length || validPinned.length !== view.pinnedTabs.length) {
       patchView({ tabs: validTabs, pinnedTabs: validPinned, lastPath: targetPath }, true);
     }

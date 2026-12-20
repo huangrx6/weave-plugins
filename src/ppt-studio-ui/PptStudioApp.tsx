@@ -49,6 +49,13 @@ async function create(sample = false) {
 export function PptStudioApp() {
   const { snapshot, error, loading } = usePptBridge();
   const libraryView = useLibraryView();
+  const launchRef = useRef(new URLSearchParams(location.hash.slice(1)).get('weave-item'));
+  useEffect(() => {
+    if (!snapshot || !launchRef.current) return;
+    const deckId = launchRef.current;
+    launchRef.current = null;
+    if (snapshot.decks.some(deck => deck.id === deckId)) void invoke('selectDeck', { deckId }).catch(report);
+  }, [snapshot]);
   if (!snapshot || error)
     return (
       <div className="empty">
