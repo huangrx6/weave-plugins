@@ -1230,12 +1230,6 @@ kbd {
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
-.outline-nav {
-  position: relative;
-  border-inline-start: 1px solid var(--divider);
-  margin-inline-start: 4px;
-  padding-inline-start: 4px;
-}
 .outline-row { width: 100%; }
 .outline-row[data-level="1"] { color: var(--text); font-weight: var(--weight-semibold); }
 .outline-row svg { flex: none; color: var(--muted); }
@@ -2910,12 +2904,16 @@ kbd {
 .typora-visual-block.is-mermaid:not(.is-editing) .typora-visual-preview {
   cursor: zoom-in;
 }
+.typora-visual-block.is-mermaid .typora-visual-preview {
+  padding-top: 4px;
+}
+/* Keep the actions above the diagram without moving it on hover. */
 .typora-visual-block.is-mermaid .typora-visual-actions {
-  opacity: 0.55;
+  position: static;
+  display: flex;
+  width: fit-content;
+  margin: 0 0 4px auto;
   padding: 2px 4px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(4px);
 }
 
 .typora-visual-block:not(.is-editing) .typora-visual-preview:hover {
@@ -2931,12 +2929,15 @@ kbd {
   align-items: center;
   gap: 6px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 140ms ease;
 }
 
 .typora-visual-block:hover .typora-visual-actions,
-.typora-visual-block.is-editing .typora-visual-actions {
+.typora-visual-block.is-editing .typora-visual-actions,
+.typora-visual-actions:focus-within {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .typora-visual-badge {
