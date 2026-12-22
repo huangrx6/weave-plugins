@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-22T07:25:34.861Z",
+  "updatedAt": "2026-12-22T07:40:41.183Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -311,10 +311,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.31",
+          "version": "1.7.32",
           "packagePath": "packages/notes-library",
-          "sha256": "c7c6a1744d1c41385c67a449e687de6bfcf94e1f8ccb72f73f37b2cf05be58f7",
-          "publishedAt": "2026-12-22T07:23:17.000Z"
+          "sha256": "7dbbdb4d6106e4dcbe7355ca8fa5c69da3c4939fadc4b53ac5df0f4f696f246b",
+          "publishedAt": "2026-12-22T07:39:52.000Z"
         }
       ]
     },

@@ -8,7 +8,7 @@ import { Markdown } from '@tiptap/markdown';
 import {
   Bold, Braces, CheckSquare, ClipboardPaste, Clock, Code, Code2, Copy, FileSpreadsheet, FileText, FileType2,
   GitBranch, Heading1, Heading2, Heading3, Image as ImageIcon, ImageUp, Italic, Link2, List, ListOrdered,
-  Minus, Plus, Presentation, Quote, Scissors, Sigma, Strikethrough, Table2, TextSelect, Trash2, type LucideIcon,
+  Minus, Plus, Presentation, Quote, Scissors, Sigma, Strikethrough, Table2, TextSelect, type LucideIcon,
 } from 'lucide-react';
 import type { Scheme } from './appearance';
 import { fields, readingStats, type Heading } from './Reader';
@@ -16,6 +16,7 @@ import { splitFrontmatter } from './frontmatter';
 import { getDraggedEntries, message, request, setDraggedEntries, type Entry } from './bridge';
 import { primaryModifier } from './viewState';
 import { TreeContextMenu, type MenuGroups } from './Menus';
+import { NoteTable } from './NoteTable';
 import { ImageLightbox, type LightboxPayload } from './ImageLightbox';
 import {
   createTyporaActiveSyntax,
@@ -299,11 +300,6 @@ type BubblePopup = {
   top: number;
 };
 
-type TableBarPopup = {
-  left: number;
-  top: number;
-};
-
 type EmbedSuggestPopup = {
   query: string;
   rangeFrom: number;
@@ -337,7 +333,6 @@ export function LiveMarkdownEditor({
   const [embedSuggest, setEmbedSuggest] = useState<EmbedSuggestPopup | null>(null);
   const [bubble, setBubble] = useState<BubblePopup | null>(null);
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
-  const [tableBar, setTableBar] = useState<TableBarPopup | null>(null);
   const [lightbox, setLightbox] = useState<LightboxPayload | null>(null);
   const [dropOver, setDropOver] = useState(false);
   const dropDepthRef = useRef(0);
@@ -447,6 +442,9 @@ export function LiveMarkdownEditor({
   const extensions = useMemo(() => [
     StarterKit.configure({
       codeBlock: false,
+      // The paper tail already handles writing below a final table. Don't
+      // append a paragraph just because the preview changed the selection.
+      trailingNode: { notAfter: ['table'] },
       link: {
         openOnClick: false,
         autolink: true,
@@ -461,9 +459,8 @@ export function LiveMarkdownEditor({
     createTyporaActiveSyntax(),
     TaskList,
     TaskItem.configure({ nested: true }),
-    TableKit.configure({
-      table: { resizable: false },
-    }),
+    TableKit.configure({ table: false }),
+    NoteTable,
     createTyporaImage(renderContextRef),
     createTyporaWikiEmbed(renderContextRef),
     Placeholder.configure({
@@ -477,7 +474,6 @@ export function LiveMarkdownEditor({
       setSlash(null);
       setEmbedSuggest(null);
       setBubble(null);
-      setTableBar(null);
       return;
     }
 
@@ -491,7 +487,6 @@ export function LiveMarkdownEditor({
       setSlash(null);
       setEmbedSuggest(null);
       setBubble(null);
-      setTableBar(null);
       return;
     }
 
@@ -519,7 +514,6 @@ export function LiveMarkdownEditor({
           }));
           setSlash(null);
           setBubble(null);
-          setTableBar(null);
           return;
         }
       }
@@ -549,7 +543,6 @@ export function LiveMarkdownEditor({
             selected: prev && prev.query === query ? Math.min(prev.selected, items.length - 1) : 0,
           }));
           setBubble(null);
-          setTableBar(null);
           return;
         }
       }
@@ -573,33 +566,6 @@ export function LiveMarkdownEditor({
       setBubble(null);
       setLinkDraft(null);
     }
-
-    // 3. Check floating table controls when cursor is inside a table
-    if (ed.isFocused && ed.isActive('table')) {
-      try {
-        const domAt = ed.view.domAtPos(selFrom);
-        const nodeEl = domAt.node instanceof HTMLElement ? domAt.node : domAt.node.parentElement;
-        const tableEl = nodeEl?.closest('table');
-        const reader = tableEl?.closest('.note-reading');
-        if (tableEl && reader) {
-          const rect = tableEl.getBoundingClientRect();
-          const viewport = reader.getBoundingClientRect();
-          const clip = tableEl.closest('.tableWrapper')?.getBoundingClientRect() ?? viewport;
-          if (anchorRect.bottom < viewport.top || anchorRect.top > viewport.bottom) {
-            setTableBar(null);
-            return;
-          }
-          setTableBar({
-            left: Math.min(rect.right, clip.right),
-            top: Math.max(viewport.top + 4, rect.top - 34),
-          });
-          return;
-        }
-      } catch {
-        // Ignore transient DOM lookup errors
-      }
-    }
-    setTableBar(null);
   }, []);
 
   const applySlashItem = useCallback((ed: Editor, item: SlashItem, popup: SlashPopup) => {
@@ -770,6 +736,7 @@ export function LiveMarkdownEditor({
       }
     },
     onUpdate: ({ editor: ed }) => {
+      if (!ed.isEditable) return;
       syncHeadingsFromEditor(ed, onHeadingsRef.current);
       updateFloatingUi(ed);
       const nextMarkdown = joinDocument(
@@ -785,9 +752,6 @@ export function LiveMarkdownEditor({
     onSelectionUpdate: ({ editor: ed }) => {
       updateFloatingUi(ed);
     },
-    onFocus: ({ editor: ed }) => {
-      if (ed.isActive('table')) updateFloatingUi(ed);
-    },
     onBlur: ({ event }) => {
       const related = event.relatedTarget as HTMLElement | null;
       if (related?.closest('.typora-slash-popover, .typora-embed-popover, .typora-bubble-menu, .typora-table-bar')) {
@@ -796,7 +760,6 @@ export function LiveMarkdownEditor({
       setSlash(null);
       setEmbedSuggest(null);
       setBubble(null);
-      setTableBar(null);
       setLinkDraft(null);
       onBlurRef.current?.();
     },
@@ -957,7 +920,7 @@ export function LiveMarkdownEditor({
 
   return (
     <TreeContextMenu groups={menuGroups} onSelect={onMenuSelect} onOpenChange={open => {
-      if (open) { setSlash(null); setEmbedSuggest(null); setBubble(null); setTableBar(null); }
+      if (open) { setSlash(null); setEmbedSuggest(null); setBubble(null); }
     }}>
     <div
       className="typora-shell"
@@ -1201,33 +1164,6 @@ export function LiveMarkdownEditor({
                 onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote size={14} /></button>
             </>
           )}
-        </div>
-      )}
-
-      {/* Whisper-Quiet Floating Table Controls (only when caret is inside a table) */}
-      {tableBar && editor && (
-        <div
-          className="typora-table-bar"
-          role="toolbar"
-          aria-label="表格操作"
-          style={{ left: tableBar.left, top: tableBar.top }}
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <button type="button" title="下方插入行" onClick={() => editor.chain().focus().addRowAfter().run()}>
-            <Plus size={12} /><span>行</span>
-          </button>
-          <button type="button" title="右侧插入列" onClick={() => editor.chain().focus().addColumnAfter().run()}>
-            <Plus size={12} /><span>列</span>
-          </button>
-          <button type="button" title="删除当前行" onClick={() => editor.chain().focus().deleteRow().run()}>
-            <Minus size={12} /><span>行</span>
-          </button>
-          <button type="button" title="删除当前列" onClick={() => editor.chain().focus().deleteColumn().run()}>
-            <Minus size={12} /><span>列</span>
-          </button>
-          <button type="button" className="is-danger" title="删除表格" onClick={() => editor.chain().focus().deleteTable().run()}>
-            <Trash2 size={12} />
-          </button>
         </div>
       )}
     </div>

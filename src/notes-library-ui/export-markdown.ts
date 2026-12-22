@@ -157,6 +157,20 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
   return out.join('\n');
 }
 
+// Previews and exports share the same content without editor controls.
+export function cloneReadingContent(source: HTMLElement) {
+  const copy = source.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(
+    '.typora-table-tools, .typora-syntax-marker, .typora-code-header, .typora-visual-actions, .typora-visual-source, .typora-embed-actions, .typora-image-actions, button',
+  ).forEach(el => el.remove());
+  copy.querySelectorAll('[contenteditable], [draggable]').forEach(el => {
+    el.removeAttribute('contenteditable');
+    el.removeAttribute('draggable');
+  });
+  copy.querySelectorAll('.selectedCell').forEach(el => el.classList.remove('selectedCell'));
+  return copy;
+}
+
 export async function buildExportHtml({
   title,
   rawMarkdown,
@@ -173,13 +187,7 @@ export async function buildExportHtml({
   let bodyHtml = '';
   const prose = liveRoot?.querySelector('.typora-prosemirror') as HTMLElement | null;
   if (prose) {
-    const clone = prose.cloneNode(true) as HTMLElement;
-    // Strip interactive editor chrome so exported PDF/HTML is clean publication layout.
-    clone.querySelectorAll(
-      '.typora-syntax-marker, .typora-code-header, .typora-visual-actions, .typora-visual-source, .typora-embed-actions, .typora-image-actions, button',
-    ).forEach(el => el.remove());
-    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
-    clone.querySelectorAll('[draggable]').forEach(el => el.removeAttribute('draggable'));
+    const clone = cloneReadingContent(prose);
     // Ensure any unresolved relative images get inlined as data URLs.
     const imgs = Array.from(clone.querySelectorAll('img'));
     await Promise.all(imgs.map(async img => {

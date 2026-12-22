@@ -922,12 +922,10 @@ kbd {
 
 /* Typora-Inspired Editorial Markdown Reading Canvas */
 .markdown-note {
-  --paper-width: 784px;
-  --paper-gutter: clamp(24px, 5.5vw, 56px);
-  width: min(100%, var(--paper-width));
+  width: min(100%, 784px);
   min-height: 100%;
   margin-inline: auto;
-  padding: 36px var(--paper-gutter) 120px;
+  padding: 36px clamp(24px, 5.5vw, 56px) 120px;
   overflow-wrap: anywhere;
   font: var(--text-body)/var(--leading-relaxed) var(--reading-font);
   letter-spacing: .006em;
@@ -2747,21 +2745,20 @@ kbd {
 }
 
 /* Editable Tables — clean Typora table typography */
-.typora-prosemirror .tableWrapper {
-  overflow-x: auto;
-  margin: 1.2em 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar, var(--faint)) transparent;
+/* The default measure follows the article. Only the chosen table uses the reader gutters. */
+.typora-prosemirror .typora-table-block {
+  margin: 0 0 1.2em;
+  padding-top: 32px;
 }
 
-/* Let wide tables borrow the reader's gutters, keeping short tables on the text measure. */
-.typora-prosemirror > .tableWrapper {
-  --text-width: calc(min(100cqi, var(--paper-width)) - 2 * var(--paper-gutter));
-  display: grid;
-  grid-template-columns: minmax(var(--text-width), max-content);
-  justify-content: safe center;
-  margin-inline: min(0px, max(50% - 560px, 50% - 50cqi + 24px));
-  margin-top: 36px;
+.typora-prosemirror > .typora-table-block.is-wide {
+  margin-inline: min(0px, 50% - 50cqi + 16px);
+}
+
+.typora-prosemirror .tableWrapper {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar, var(--faint)) transparent;
 }
 
 .typora-prosemirror table {
@@ -2780,12 +2777,21 @@ kbd {
 
 .typora-prosemirror th,
 .typora-prosemirror td {
-  min-width: 6.5em;
+  min-width: 6em;
   max-width: 36em;
-  padding: 9px 12px;
+  padding: 9px 11px;
   border: 1px solid var(--reading-line);
   vertical-align: top;
   text-align: start;
+}
+
+.typora-prosemirror :is(th, td):first-child {
+  min-width: 5em;
+}
+
+/* Limit the intrinsic weight of long paths, leaving room for prose. */
+.typora-prosemirror td:has(> p > code) {
+  max-width: 28em;
 }
 
 .typora-prosemirror th {
@@ -3395,42 +3401,131 @@ kbd {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* Whisper-Quiet Floating Table Controls */
+/* Table controls stay reachable even when the table scrolls horizontally. */
+.typora-table-tools {
+  position: sticky;
+  top: 34px;
+  z-index: 5;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  user-select: none;
+  pointer-events: none;
+}
+
 .typora-table-bar {
-  position: fixed;
-  width: max-content;
-  transform: translateX(-100%);
-  z-index: 64;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px 4px;
+  height: 28px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  transform: translateY(-32px);
+  padding: 2px 3px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background-color: var(--bg);
-  background-image: linear-gradient(var(--surface-floating, var(--surface)), var(--surface-floating, var(--surface)));
-  box-shadow: 0 10px 26px rgb(0 0 0 / 26%);
+  background: var(--surface-floating, var(--surface));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 9%);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.typora-table-block:is(:hover, .is-wide, :focus-within, :has(.typora-active-block)) > .typora-table-tools > .typora-table-bar {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .typora-table-bar button {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   height: 22px;
   padding: 0 6px;
   border-radius: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font: var(--font-description);
 }
 
-.typora-table-bar button:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
+.table-tool-divider {
+  flex: 0 0 1px;
+  height: 12px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.typora-table-bar button:hover,
+.note-table-preview button:hover:not(:disabled) {
+  background: var(--surface-hover);
   color: var(--text);
+}
+
+.typora-table-bar button[aria-pressed="true"] {
+  background: var(--reading-highlight);
+  color: var(--reading-link);
 }
 
 .typora-table-bar button.is-danger:hover {
   background: color-mix(in srgb, var(--danger, #e5484d) 14%, transparent);
   color: var(--danger, #e5484d);
+}
+
+@container (max-width: 440px) {
+  .typora-table-bar button { padding-inline: 4px; }
+  .typora-table-bar button:is([aria-pressed], :last-child) span { display: none; }
+}
+
+.note-table-preview {
+  width: calc(100% - 48px);
+  max-width: none;
+  max-height: calc(100% - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--reading-bg);
+  color: var(--reading-text);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.note-table-preview::backdrop { background: rgb(0 0 0 / 55%); }
+.note-table-preview[open] { display: flex; flex-direction: column; }
+.note-table-preview header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 8px 18px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--chrome-surface);
+}
+.note-table-preview strong { margin-right: auto; font-size: var(--text-label); }
+.note-table-preview button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.note-table-preview button:disabled { opacity: .4; }
+.note-table-preview button:last-child { margin-left: 8px; }
+.note-table-stage { overflow: auto; overscroll-behavior: contain; }
+.note-table-stage .markdown-note {
+  width: 100%;
+  min-height: 0;
+  padding: 16px;
+  font-size: 16px;
+  --text-code: 14px;
+  user-select: text;
+}
+.note-table-stage tr:first-child > th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: 0 1px var(--reading-line);
 }
 
 /* ============================================================================
