@@ -306,7 +306,7 @@ function PdfPageTile({
       ))}
 
       {textInput && (
-        <input
+        <input aria-label="PDF 标注文字"
           className="notes-pdf-text-editor"
           autoFocus
           style={{ left: `${textInput.x * 100}%`, top: `${textInput.y * 100}%`, borderColor: color }}
@@ -862,7 +862,7 @@ export default function PdfWorkspace({
       {searchOpen && (
         <div className="doc-search-bar">
           <Search size={13} aria-hidden="true" />
-          <input
+          <input aria-label="搜索 PDF"
             autoFocus
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -880,17 +880,17 @@ export default function PdfWorkspace({
               {matchPages.length ? `${matchIdx + 1} / ${matchPages.length} 页` : '无匹配'}
             </span>
           )}
-          <button type="button" disabled={!matchPages.length} onClick={() => {
+          <button type="button" aria-label="上一个 PDF 匹配页" disabled={!matchPages.length} onClick={() => {
             const prev = (matchIdx - 1 + matchPages.length) % matchPages.length;
             setMatchIdx(prev);
             scrollToPage(matchPages[prev]);
           }}><ChevronUp size={14} /></button>
-          <button type="button" disabled={!matchPages.length} onClick={() => {
+          <button type="button" aria-label="下一个 PDF 匹配页" disabled={!matchPages.length} onClick={() => {
             const next = (matchIdx + 1) % matchPages.length;
             setMatchIdx(next);
             scrollToPage(matchPages[next]);
           }}><ChevronDown size={14} /></button>
-          <button type="button" onClick={() => { setSearchQuery(''); setSearchOpen(false); }}><X size={14} /></button>
+          <button type="button" aria-label="关闭 PDF 搜索" onClick={() => { setSearchQuery(''); setSearchOpen(false); }}><X size={14} /></button>
         </div>
       )}
 

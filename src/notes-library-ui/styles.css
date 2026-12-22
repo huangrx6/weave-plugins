@@ -922,10 +922,12 @@ kbd {
 
 /* Typora-Inspired Editorial Markdown Reading Canvas */
 .markdown-note {
-  width: min(100%, 784px);
+  --paper-width: 784px;
+  --paper-gutter: clamp(24px, 5.5vw, 56px);
+  width: min(100%, var(--paper-width));
   min-height: 100%;
   margin-inline: auto;
-  padding: 36px clamp(24px, 5.5vw, 56px) 120px;
+  padding: 36px var(--paper-gutter) 120px;
   overflow-wrap: anywhere;
   font: var(--text-body)/var(--leading-relaxed) var(--reading-font);
   letter-spacing: .006em;
@@ -2522,6 +2524,7 @@ kbd {
 .note-reading.is-live-mode {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 
 .typora-shell {
@@ -2747,6 +2750,18 @@ kbd {
 .typora-prosemirror .tableWrapper {
   overflow-x: auto;
   margin: 1.2em 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar, var(--faint)) transparent;
+}
+
+/* Let wide tables borrow the reader's gutters, keeping short tables on the text measure. */
+.typora-prosemirror > .tableWrapper {
+  --text-width: calc(min(100cqi, var(--paper-width)) - 2 * var(--paper-gutter));
+  display: grid;
+  grid-template-columns: minmax(var(--text-width), max-content);
+  justify-content: safe center;
+  margin-inline: min(0px, max(50% - 560px, 50% - 50cqi + 24px));
+  margin-top: 36px;
 }
 
 .typora-prosemirror table {
@@ -2754,20 +2769,39 @@ kbd {
   border-collapse: collapse;
   table-layout: auto;
   font-size: 0.94em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Keep multi-column notes readable in split view. Only the table scrolls. */
+.typora-prosemirror table:has(> colgroup > col:nth-child(3)) {
+  width: max(100%, 36em);
 }
 
 .typora-prosemirror th,
 .typora-prosemirror td {
-  min-width: 72px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
+  min-width: 6.5em;
+  max-width: 36em;
+  padding: 9px 12px;
+  border: 1px solid var(--reading-line);
   vertical-align: top;
   text-align: start;
 }
 
 .typora-prosemirror th {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--reading-heading);
+  background: color-mix(in srgb, var(--reading-heading) 5%, var(--reading-bg));
   font-weight: var(--weight-semibold, 600);
+}
+
+.typora-prosemirror tr:hover > td:not(.selectedCell) {
+  background: color-mix(in srgb, var(--reading-link) 4%, transparent);
+}
+
+.markdown-note :is(td, th) :not(pre) > code {
+  padding: 1px 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .typora-prosemirror th > p,
@@ -3364,6 +3398,8 @@ kbd {
 /* Whisper-Quiet Floating Table Controls */
 .typora-table-bar {
   position: fixed;
+  width: max-content;
+  transform: translateX(-100%);
   z-index: 64;
   display: inline-flex;
   align-items: center;

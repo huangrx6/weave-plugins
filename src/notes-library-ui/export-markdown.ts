@@ -70,9 +70,11 @@ pre {
 pre code { padding: 0; background: transparent; color: #1e293b; }
 table {
   width: 100%; border-collapse: collapse; margin: 1em 0; font-size: 13px;
+  overflow-wrap: anywhere;
   break-inside: avoid; page-break-inside: avoid;
 }
-th, td { border: 1px solid #d1d5db; padding: 7px 10px; text-align: left; vertical-align: top; }
+th, td { max-width: 36em; border: 1px solid #d1d5db; padding: 7px 10px; text-align: left; vertical-align: top; }
+th > p, td > p { margin: 0; }
 th { background: #f3f4f6; font-weight: 600; }
 img {
   display: block; max-width: 100%; height: auto; margin: 0.9em auto;

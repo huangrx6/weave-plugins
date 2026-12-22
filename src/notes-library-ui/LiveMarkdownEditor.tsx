@@ -31,6 +31,7 @@ import {
   type TyporaRenderContext,
 } from './TyporaNodes';
 import { containsMathSyntax } from './math-markdown';
+import { inlineCodeShortcuts, toggleInlineCode } from './inline-code';
 
 export type LiveMarkdownEditorProps = {
   from: string;
@@ -453,6 +454,7 @@ export function LiveMarkdownEditor({
       },
     }),
     createTyporaCodeBlock(renderContextRef),
+    inlineCodeShortcuts,
     createTyporaTabIndent(),
     createTyporaInlineMath(),
     createTyporaHeadingIds(),
@@ -573,16 +575,23 @@ export function LiveMarkdownEditor({
     }
 
     // 3. Check floating table controls when cursor is inside a table
-    if (ed.isActive('table')) {
+    if (ed.isFocused && ed.isActive('table')) {
       try {
         const domAt = ed.view.domAtPos(selFrom);
         const nodeEl = domAt.node instanceof HTMLElement ? domAt.node : domAt.node.parentElement;
         const tableEl = nodeEl?.closest('table');
-        if (tableEl) {
+        const reader = tableEl?.closest('.note-reading');
+        if (tableEl && reader) {
           const rect = tableEl.getBoundingClientRect();
+          const viewport = reader.getBoundingClientRect();
+          const clip = tableEl.closest('.tableWrapper')?.getBoundingClientRect() ?? viewport;
+          if (anchorRect.bottom < viewport.top || anchorRect.top > viewport.bottom) {
+            setTableBar(null);
+            return;
+          }
           setTableBar({
-            left: Math.min(Math.max(12, rect.right - 210), Math.max(12, window.innerWidth - 224)),
-            top: Math.max(52, rect.top - 32),
+            left: Math.min(rect.right, clip.right),
+            top: Math.max(viewport.top + 4, rect.top - 34),
           });
           return;
         }
@@ -776,6 +785,9 @@ export function LiveMarkdownEditor({
     onSelectionUpdate: ({ editor: ed }) => {
       updateFloatingUi(ed);
     },
+    onFocus: ({ editor: ed }) => {
+      if (ed.isActive('table')) updateFloatingUi(ed);
+    },
     onBlur: ({ event }) => {
       const related = event.relatedTarget as HTMLElement | null;
       if (related?.closest('.typora-slash-popover, .typora-embed-popover, .typora-bubble-menu, .typora-table-bar')) {
@@ -784,6 +796,7 @@ export function LiveMarkdownEditor({
       setSlash(null);
       setEmbedSuggest(null);
       setBubble(null);
+      setTableBar(null);
       setLinkDraft(null);
       onBlurRef.current?.();
     },
@@ -817,12 +830,16 @@ export function LiveMarkdownEditor({
         if (ed) updateFloatingUi(ed);
       });
     };
+    const reader = editor?.view.dom.closest('.note-reading');
+    const observer = new ResizeObserver(reposition);
+    if (reader) observer.observe(reader);
     window.addEventListener('scroll', reposition, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener('scroll', reposition, true);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [updateFloatingUi]);
+  }, [editor, updateFloatingUi]);
 
   const meta = useMemo(() => fields(text), [text]);
   const properties = meta.properties;
@@ -897,7 +914,7 @@ export function LiveMarkdownEditor({
       case 'bold': chain().toggleBold().run(); return;
       case 'italic': chain().toggleItalic().run(); return;
       case 'strike': chain().toggleStrike().run(); return;
-      case 'code': chain().toggleCode().run(); return;
+      case 'code': toggleInlineCode(ed); return;
       case 'quote': chain().toggleBlockquote().run(); return;
       case 'link': {
         const { from: selFrom, to: selTo } = ed.state.selection;
@@ -1132,7 +1149,7 @@ export function LiveMarkdownEditor({
         >
           {linkDraft !== null ? (
             <div className="typora-bubble-link-form">
-              <input
+              <input aria-label="链接地址"
                 type="text"
                 autoFocus
                 placeholder="输入链接地址，回车确认"
@@ -1154,7 +1171,7 @@ export function LiveMarkdownEditor({
               <button type="button" className={editor.isActive('strike') ? 'is-active' : ''} title="删除线"
                 onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={14} /></button>
               <button type="button" className={editor.isActive('code') ? 'is-active' : ''} title="行内代码 (⌘E)"
-                onClick={() => editor.chain().focus().toggleCode().run()}><Code size={14} /></button>
+                onClick={() => toggleInlineCode(editor)}><Code size={14} /></button>
               <button
                 type="button"
                 title="转为行内公式 ($...$)"

@@ -643,7 +643,7 @@ export function SlidesView({ deck, snapshot, index, select, mode, switchMode, pa
                         </div>
                       )}
                       <div className="accordion-body">
-                        <textarea
+                        <textarea aria-label={`第 ${index + 1} 页${panel === '局部修改' ? '选中元素 ' + target : ''}的 AI 修改指令`}
                           rows={3}
                           value={ask}
                           onChange={(e) => setAsk(e.target.value)}

@@ -199,3 +199,46 @@ test('notes store supports revealFile, openFile (file & folder), copyFullPath, a
     /无效|库内/,
   );
 });
+
+test('inline code survives Chinese input, filling an existing pair, and a Markdown round trip', async t => {
+  try {
+    import.meta.resolve('@tiptap/core');
+  } catch {
+    return t.skip('TipTap devDependencies not installed in zero-dependency CI environment');
+  }
+  const { getSchema } = await import('@tiptap/core');
+  const { default: StarterKit } = await import('@tiptap/starter-kit');
+  const { EditorState } = await import('@tiptap/pm/state');
+  const { MarkdownManager } = await import('@tiptap/markdown');
+  const { inlineCodeShortcuts } = await import('../src/notes-library-ui/inline-code.ts');
+  const schema = getSchema([StarterKit]);
+  const manager = new MarkdownManager({ extensions: [StarterKit] });
+  const rules = inlineCodeShortcuts.config.addInputRules.call({ editor: { schema } });
+
+  // TipTap supplies the inserted text in state, but matches only up to the caret.
+  function typeAt(before, after = '') {
+    const paragraph = schema.nodes.paragraph.create(null, schema.text(before + after));
+    const doc = schema.nodes.doc.create(null, paragraph);
+    for (const rule of rules) {
+      const match = rule.find.exec(before);
+      if (!match) continue;
+      const tr = EditorState.create({ doc }).tr;
+      const range = { from: 1 + match.index, to: 1 + before.length };
+      rule.handler({ state: { tr, doc }, range, match });
+      if (tr.docChanged) return tr.doc;
+    }
+    return doc;
+  }
+
+  for (const [prefix, suffix] of [['｀111｀', ''], ['``111``', ''], ['`111', '`'], ['｀111', '｀']]) {
+    const doc = typeAt('实现。' + prefix, suffix);
+    const markdown = manager.serialize(doc.toJSON());
+    assert.equal(markdown.trim(), '实现。`111`');
+    const span = manager.parse(markdown).content[0].content.at(-1);
+    assert.equal(span.text, '111');
+    assert.equal(span.marks[0].type, 'code');
+  }
+  for (const literal of ['```111```', '\\｀111｀', '｀未闭合', '`111｀']) {
+    assert.equal(typeAt(literal).textContent, literal);
+  }
+});
