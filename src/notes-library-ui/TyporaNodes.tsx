@@ -1,3 +1,4 @@
+import { calloutPrefix } from './NoteBlockquote';
 import { Choice } from '../shared/Choice';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Extension, InputRule, Node, textblockTypeInputRule } from '@tiptap/core';
@@ -1549,6 +1550,12 @@ export function createTyporaActiveSyntax() {
                 }));
                 for (let d = $from.depth - 1; d >= 1; d -= 1) {
                   if ($from.node(d).type.name === 'blockquote') {
+                    const quote = $from.node(d);
+                    const marker = quote.firstChild === parent && calloutPrefix(parent.firstChild?.text ?? '');
+                    if (marker && from < contentStart + marker.length) {
+                      decorations.push(Decoration.node(blockStart, blockEnd, { class: 'is-editing-callout' }));
+                    }
+                    if (marker) break;
                     decorations.push(Decoration.node($from.before(d), $from.after(d), {
                       class: 'typora-active-quote',
                     }));

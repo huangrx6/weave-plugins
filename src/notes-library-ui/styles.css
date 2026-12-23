@@ -982,39 +982,40 @@ kbd {
 }
 .markdown-note blockquote p:last-child { margin-bottom: 0; }
 .markdown-note blockquote[data-callout] {
+  --callout-accent: var(--reading-link);
   padding: 12px 16px;
-  border-inline-start-width: 3.5px;
-  border-color: var(--reading-link);
-  background: var(--reading-highlight);
+  border-color: var(--callout-accent);
+  background: color-mix(in srgb, var(--callout-accent) 7%, var(--reading-bg, var(--bg)));
   color: var(--reading-text);
 }
-.markdown-note blockquote[data-callout]::before {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--reading-link);
-  font-size: var(--text-caption);
+.markdown-note blockquote[data-callout="tip"] { --callout-accent: var(--success); }
+.markdown-note blockquote[data-callout="important"] { --callout-accent: var(--code-keyword); }
+.markdown-note blockquote[data-callout="warning"] { --callout-accent: var(--warning); }
+.markdown-note blockquote[data-callout="caution"] { --callout-accent: var(--error); }
+.markdown-note .callout-label {
+  user-select: none;
+  cursor: text;
+  display: inline-block;
+  margin-inline-end: 0.65em;
+  padding: 0 0.48em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--callout-accent) 13%, transparent);
+  color: color-mix(in srgb, var(--callout-accent) 76%, var(--reading-heading));
+  font-size: 0.86em;
   font-weight: var(--weight-semibold);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  content: attr(data-callout);
+  line-height: 1.6;
 }
-.markdown-note blockquote[data-callout="tip"] {
-  border-color: var(--success);
-  background: color-mix(in srgb, var(--success) 10%, transparent);
+.markdown-note .callout-marker,
+.markdown-note .is-editing-callout .callout-label { display: none; }
+.markdown-note .is-editing-callout .callout-marker {
+  display: inline;
+  color: var(--callout-accent);
+  font-family: var(--mono);
 }
-.markdown-note blockquote[data-callout="tip"]::before { color: var(--success); }
-.markdown-note blockquote[data-callout="warning"],
-.markdown-note blockquote[data-callout="caution"] {
-  border-color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
+.markdown-note .callout-title {
+  color: var(--reading-heading);
+  font-weight: var(--weight-semibold);
 }
-.markdown-note blockquote[data-callout="warning"]::before,
-.markdown-note blockquote[data-callout="caution"]::before { color: var(--warning); }
-.markdown-note blockquote[data-callout="important"] {
-  border-color: var(--code-keyword);
-  background: color-mix(in srgb, var(--code-keyword) 10%, transparent);
-}
-.markdown-note blockquote[data-callout="important"]::before { color: var(--code-keyword); }
 
 /* Editorial Document Header Meta Bar */
 .note-meta-category {
@@ -2687,7 +2688,7 @@ kbd {
   color: color-mix(in srgb, var(--reading-link, var(--accent)) 68%, var(--muted));
 }
 
-.markdown-note.typora-note blockquote.typora-active-quote {
+.markdown-note.typora-note blockquote.typora-active-quote:not([data-callout]) {
   border-inline-start-color: var(--reading-link);
 }
 

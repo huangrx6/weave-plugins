@@ -242,3 +242,48 @@ test('inline code survives Chinese input, filling an existing pair, and a Markdo
     assert.equal(typeAt(literal).textContent, literal);
   }
 });
+
+test('callout labels stay out of Markdown and titles stop before the quote body', async t => {
+  try {
+    import.meta.resolve('@tiptap/core');
+  } catch {
+    return t.skip('TipTap devDependencies not installed in zero-dependency CI environment');
+  }
+  const { getSchema } = await import('@tiptap/core');
+  const { default: StarterKit } = await import('@tiptap/starter-kit');
+  const { EditorState } = await import('@tiptap/pm/state');
+  const { MarkdownManager } = await import('@tiptap/markdown');
+  const { NoteBlockquote, quotedCallout } = await import('../src/notes-library-ui/NoteBlockquote.ts');
+  const extensions = [StarterKit.configure({ blockquote: false }), NoteBlockquote];
+  const manager = new MarkdownManager({ extensions });
+  const schema = getSchema(extensions);
+  const [plugin] = NoteBlockquote.config.addProseMirrorPlugins.call({});
+  function render(markdown) {
+    const doc = schema.nodeFromJSON(manager.parse(markdown));
+    const state = EditorState.create({ doc, plugins: [plugin] });
+    const decorations = plugin.getState(state).find();
+    return {
+      types: decorations.map(d => d.type.attrs?.['data-callout']).filter(Boolean),
+      titles: decorations.filter(d => d.type.attrs?.class === 'callout-title').map(d => doc.textBetween(d.from, d.to)),
+      markdown: manager.serialize(doc.toJSON()),
+    };
+  }
+
+  for (const [source, title] of [
+    ['> [!note] 到这里，试着自己回答\n> 换了卡的厂家', '到这里，试着自己回答'],
+    ['> [!NOTE]**自定义标题**  \n> 换行', '自定义标题'],
+    ['> [!note]\n> 仅正文', ''],
+    ['> [!note]标题\n>\n> 第二段', '标题'],
+  ]) {
+    const result = render(source);
+    assert.deepEqual(result.types, ['note']);
+    assert.deepEqual(result.titles, title ? [title] : []);
+    assert.equal(result.markdown, source);
+  }
+  assert.equal(quotedCallout('> [!note]标题').title, '标题');
+  assert.equal(render('> \\[!note\\] 旧笔记').markdown, '> [!note] 旧笔记');
+  assert.deepEqual(render('> 外层\n>\n> > [!Tip] 提示').types, ['tip']);
+  for (const literal of ['[!note] 普通文本', '> 正文 [!note]', '> [!unknown]', '> [!note](url)', '> `[!note]`', '    > [!note]']) {
+    assert.deepEqual(render(literal).types, []);
+  }
+});

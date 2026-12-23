@@ -16,6 +16,7 @@ import { splitFrontmatter } from './frontmatter';
 import { getDraggedEntries, message, request, setDraggedEntries, type Entry } from './bridge';
 import { primaryModifier } from './viewState';
 import { TreeContextMenu, type MenuGroups } from './Menus';
+import { NoteBlockquote, quotedCallout } from './NoteBlockquote';
 import { NoteTable } from './NoteTable';
 import { ImageLightbox, type LightboxPayload } from './ImageLightbox';
 import {
@@ -442,6 +443,7 @@ export function LiveMarkdownEditor({
   const extensions = useMemo(() => [
     StarterKit.configure({
       codeBlock: false,
+      blockquote: false,
       // The paper tail already handles writing below a final table. Don't
       // append a paragraph just because the preview changed the selection.
       trailingNode: { notAfter: ['table'] },
@@ -451,6 +453,7 @@ export function LiveMarkdownEditor({
         HTMLAttributes: { rel: 'noreferrer' },
       },
     }),
+    NoteBlockquote,
     createTyporaCodeBlock(renderContextRef),
     inlineCodeShortcuts,
     createTyporaTabIndent(),
@@ -672,7 +675,7 @@ export function LiveMarkdownEditor({
           return true;
         }
         const plain = event.clipboardData?.getData('text/plain') ?? '';
-        if (!plain || !containsMathSyntax(plain)) return false;
+        if (!plain || (!containsMathSyntax(plain) && !plain.split(/\r?\n/).some(quotedCallout))) return false;
         const html = event.clipboardData?.getData('text/html') ?? '';
         const hasRichHtml = /<(?:table|img|a\s|ul|ol|h[1-6]|blockquote)\b/i.test(html);
         if (hasRichHtml) return false;

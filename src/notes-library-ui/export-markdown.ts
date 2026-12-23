@@ -1,4 +1,5 @@
 import { request, type LocalAsset } from './bridge';
+import { quotedCallout } from './NoteBlockquote';
 import { splitFrontmatter } from './frontmatter';
 
 function escapeHtml(text: string): string {
@@ -54,6 +55,23 @@ blockquote {
   border-left: 3px solid #cbd5e1; background: #f8fafc; color: #475569;
   border-radius: 0 6px 6px 0;
 }
+blockquote[data-callout] {
+  --ink: #285fa7;
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, white);
+  color: #1a1d21;
+  white-space: pre-wrap;
+}
+blockquote[data-callout="tip"] { --ink: #23734c; }
+blockquote[data-callout="important"] { --ink: #7443a9; }
+blockquote[data-callout="warning"] { --ink: #905715; }
+blockquote[data-callout="caution"] { --ink: #b13838; }
+.callout-label {
+  color: var(--ink); font-size: 0.88em; font-weight: 600;
+  margin-right: 0.65em; padding: 0.1em 0.45em; border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, white);
+}
+.callout-title { font-weight: 600; }
 pre, code {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -115,7 +133,8 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
   let inCode = false;
   let codeLines: string[] = [];
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/^\s*```/.test(line)) {
       if (!inCode) { inCode = true; codeLines = []; }
       else {
@@ -125,6 +144,19 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
       continue;
     }
     if (inCode) { codeLines.push(line); continue; }
+    const marker = quotedCallout(line);
+    if (marker && (i === 0 || !/^ {0,3}>/.test(lines[i - 1]))) {
+      const { title } = marker;
+      const bodyLines: string[] = [];
+      while (i + 1 < lines.length && /^ {0,3}>/.test(lines[i + 1])) {
+        bodyLines.push(lines[++i].replace(/^ {0,3}>[ \t]?/, ''));
+      }
+      const label = '<span class="callout-label">' + marker.label + '</span>';
+      const heading = title ? '<span class="callout-title">' + escapeHtml(title) + '</span>' : '';
+      const content = bodyLines.length ? '\n' + escapeHtml(bodyLines.join('\n')) : '';
+      out.push('<blockquote data-callout="' + marker.type + '"><p>' + label + heading + content + '</p></blockquote>');
+      continue;
+    }
     const h = /^(#{1,6})\s+(.+)$/.exec(line);
     if (h) { out.push(`<h${h[1].length}>${escapeHtml(h[2])}</h${h[1].length}>`); continue; }
     const wikiImg = /^!\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]\s*$/.exec(line.trim());
@@ -161,7 +193,7 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
 export function cloneReadingContent(source: HTMLElement) {
   const copy = source.cloneNode(true) as HTMLElement;
   copy.querySelectorAll(
-    '.typora-table-tools, .typora-syntax-marker, .typora-code-header, .typora-visual-actions, .typora-visual-source, .typora-embed-actions, .typora-image-actions, button',
+    '.typora-table-tools, .callout-marker, .typora-syntax-marker, .typora-code-header, .typora-visual-actions, .typora-visual-source, .typora-embed-actions, .typora-image-actions, button',
   ).forEach(el => el.remove());
   copy.querySelectorAll('[contenteditable], [draggable]').forEach(el => {
     el.removeAttribute('contenteditable');
