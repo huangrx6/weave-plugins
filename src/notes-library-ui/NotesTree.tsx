@@ -202,6 +202,14 @@ export function NotesTree(props: {
   onResize: (width: number) => void;
 }) {
   const { tree, sections, selected, folder, searchRef, query, search, searching, selection, creating, renaming } = props;
+  const [searchIndex, setSearchIndex] = useState(0);
+  useEffect(() => { setSearchIndex(0); }, [query]);
+  useEffect(() => {
+    if (search && searchIndex >= search.matches.length) setSearchIndex(0);
+  }, [search, searchIndex]);
+  useEffect(() => {
+    scrollRef.current?.querySelector('.search-hit[data-active]')?.scrollIntoView({ block: 'nearest' });
+  }, [searchIndex, search]);
   const controlled = props.expanded !== null;
   const [localExpanded, setLocalExpanded] = useState<Set<string>>(() => new Set<string>());
   const expanded = useMemo<Set<string>>(() => (props.expanded ? new Set<string>(props.expanded) : localExpanded), [props.expanded, localExpanded]);
@@ -707,8 +715,20 @@ export function NotesTree(props: {
       <label className="notes-search">
         <SearchIcon size="var(--icon-sm)" />
         <input ref={searchRef} placeholder="搜索标题和正文" aria-label="搜索标题和正文" value={query}
+          role="combobox" aria-expanded={Boolean(query.trim())} aria-controls={query.trim() ? 'notes-search-results' : undefined}
+          aria-activedescendant={search?.matches[searchIndex] ? 'search-item-' + searchIndex : undefined}
           onChange={event => props.onQuery(event.target.value)} maxLength={160} onKeyDown={event => {
-            if (event.key === 'Enter') { event.preventDefault(); const first = search?.matches[0]; if (first) props.onOpen(first); }
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            const size = search?.matches.length ?? 0;
+            if (size && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+              event.preventDefault();
+              setSearchIndex(index => (index + size + (event.key === 'ArrowDown' ? 1 : -1)) % size);
+            }
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              const hit = search?.matches[searchIndex];
+              if (hit) props.onOpen(hit);
+            }
             if (event.key === 'Escape' && query) { event.preventDefault(); event.stopPropagation(); props.onQuery(''); }
           }} />
         {query ? <button className="icon-button" type="button" title="清除搜索" aria-label="清除搜索" onClick={() => props.onQuery('')}><X size="calc(var(--icon-xs) + 1px)" /></button>
@@ -756,11 +776,14 @@ export function NotesTree(props: {
       >
         {query.trim() ? <>
           {searching && <p className="quiet-tree-note" role="status">正在搜索…</p>}
-          <div className="search-results">
-            {search?.matches.map(hit => (
+          <div className="search-results" role="listbox" id="notes-search-results" aria-label="匹配的笔记">
+            {search?.matches.map((hit, index) => (
               <div
                 key={hit.path}
-                role="button"
+                id={'search-item-' + index}
+                role="option"
+                aria-selected={index === searchIndex}
+                data-active={index === searchIndex || undefined}
                 tabIndex={-1}
                 className="search-hit"
                 data-path={hit.path}
@@ -768,10 +791,12 @@ export function NotesTree(props: {
                 onClick={event => onRowClick(event, hit)}
                 onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); props.onOpen(hit); } }}
               >
-                <span className="search-hit-title" title={hit.name}>{label(hit.name)}</span>
+                <div className="search-hit-header">
+                  <span className="search-hit-title" title={hit.name}>{label(hit.name)}</span>
+                  {typeof hit.matchCount === 'number' && hit.matchCount > 1 && <small className="search-count">{hit.matchCount}{hit.matchCount >= 1000 ? '+' : ''} 处</small>}
+                </div>
                 {hit.parent && <small>{hit.parent.replaceAll('/', ' / ')}</small>}
                 {hit.excerpt && <small className="search-excerpt"><Highlighted text={hit.excerpt} hits={hit.hits ?? []} /></small>}
-                {typeof hit.matchCount === 'number' && hit.matchCount > 1 && <small className="search-count">{hit.matchCount} 处</small>}
               </div>
             ))}
           </div>

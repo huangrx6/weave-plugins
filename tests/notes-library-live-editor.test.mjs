@@ -258,9 +258,13 @@ test('callout labels stay out of Markdown and titles stop before the quote body'
   const manager = new MarkdownManager({ extensions });
   const schema = getSchema(extensions);
   const [plugin] = NoteBlockquote.config.addProseMirrorPlugins.call({});
-  function render(markdown) {
+  function stateFor(markdown) {
     const doc = schema.nodeFromJSON(manager.parse(markdown));
-    const state = EditorState.create({ doc, plugins: [plugin] });
+    return EditorState.create({ doc, plugins: [plugin] });
+  }
+  function render(markdown) {
+    const state = stateFor(markdown);
+    const { doc } = state;
     const decorations = plugin.getState(state).find();
     return {
       types: decorations.map(d => d.type.attrs?.['data-callout']).filter(Boolean),
@@ -279,6 +283,37 @@ test('callout labels stay out of Markdown and titles stop before the quote body'
     assert.deepEqual(result.types, ['note']);
     assert.deepEqual(result.titles, title ? [title] : []);
     assert.equal(result.markdown, source);
+  }
+  for (const family of [
+    ['note'], ['abstract', 'summary', 'tldr'], ['info'], ['todo'], ['tip', 'hint', 'important'],
+    ['success', 'check', 'done'], ['question', 'help', 'faq'], ['warning', 'caution', 'attention'],
+    ['failure', 'fail', 'missing'], ['danger', 'error'], ['bug'], ['example'], ['quote', 'cite'],
+  ]) {
+    for (const id of family) {
+      const source = '> [!' + id.toUpperCase() + ']+标题\n> 正文';
+      const marker = quotedCallout(source.split('\n')[0]);
+      assert.equal(marker.id, id);
+      assert.equal(marker.type, family[0]);
+      assert.equal(marker.title, '标题');
+      assert.equal(marker.fold, '+');
+      assert.deepEqual(render(source), { types: [family[0]], titles: ['标题'], markdown: source });
+    }
+  }
+  const nested = '> [!example]- 示例标题\n>\n> > [!FAQ]+ 问题\n> > 答案';
+  assert.deepEqual(render(nested).types, ['example', 'question']);
+  const folded = state => plugin.getState(state).find().filter(d => d.spec.fold).map(d => d.spec.folded);
+  let state = stateFor(nested);
+  assert.deepEqual(folded(state), [true, false]);
+  state = state.apply(state.tr.setMeta(plugin, 0));
+  assert.deepEqual(folded(state), [false, false]);
+  assert.equal(manager.serialize(state.doc.toJSON()), nested);
+  state = state.apply(state.tr.insert(0, schema.nodes.paragraph.create(null, schema.text('前文'))));
+  assert.deepEqual(folded(state), [false, false]);
+  assert.deepEqual(folded(stateFor('> [!example]- 只有标题')), []);
+  for (const separator of ['\n', '  \n']) {
+    const collapsed = stateFor('> [!example]- 标题' + separator + '> 正文');
+    const body = plugin.getState(collapsed).find().find(d => d.type.attrs?.class === 'callout-body');
+    assert.equal(collapsed.doc.textBetween(body.from, body.to).trim(), '正文');
   }
   assert.equal(quotedCallout('> [!note]标题').title, '标题');
   assert.equal(render('> \\[!note\\] 旧笔记').markdown, '> [!note] 旧笔记');

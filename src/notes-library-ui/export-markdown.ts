@@ -62,10 +62,12 @@ blockquote[data-callout] {
   color: #1a1d21;
   white-space: pre-wrap;
 }
-blockquote[data-callout="tip"] { --ink: #23734c; }
-blockquote[data-callout="important"] { --ink: #7443a9; }
-blockquote[data-callout="warning"] { --ink: #905715; }
-blockquote[data-callout="caution"] { --ink: #b13838; }
+blockquote[data-callout="abstract"] { --ink: #09797d; }
+blockquote:is([data-callout="tip"], [data-callout="success"]) { --ink: #23734c; }
+blockquote:is([data-callout="question"], [data-callout="warning"]) { --ink: #905715; }
+blockquote:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) { --ink: #b13838; }
+blockquote[data-callout="example"] { --ink: #7443a9; }
+blockquote[data-callout="quote"] { --ink: #596373; }
 .callout-label {
   color: var(--ink); font-size: 0.88em; font-weight: 600;
   margin-right: 0.65em; padding: 0.1em 0.45em; border-radius: 4px;
@@ -128,7 +130,10 @@ async function resolveImageUrl(from: string, href: string, library: string): Pro
 /** Fallback HTML builder when exporting from Source mode (no live ProseMirror DOM mounted). */
 async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library: string): Promise<string> {
   const { body } = splitFrontmatter(rawMarkdown);
-  const lines = body.split('\n');
+  return renderSourceLines(body.split(/\r?\n/), from, library, 0);
+}
+
+async function renderSourceLines(lines: string[], from: string, library: string, depth: number): Promise<string> {
   const out: string[] = [];
   let inCode = false;
   let codeLines: string[] = [];
@@ -144,7 +149,7 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
       continue;
     }
     if (inCode) { codeLines.push(line); continue; }
-    const marker = quotedCallout(line);
+    const marker = depth < 24 && quotedCallout(line);
     if (marker && (i === 0 || !/^ {0,3}>/.test(lines[i - 1]))) {
       const { title } = marker;
       const bodyLines: string[] = [];
@@ -153,8 +158,8 @@ async function fallbackMarkdownToHtml(rawMarkdown: string, from: string, library
       }
       const label = '<span class="callout-label">' + marker.label + '</span>';
       const heading = title ? '<span class="callout-title">' + escapeHtml(title) + '</span>' : '';
-      const content = bodyLines.length ? '\n' + escapeHtml(bodyLines.join('\n')) : '';
-      out.push('<blockquote data-callout="' + marker.type + '"><p>' + label + heading + content + '</p></blockquote>');
+      const content = await renderSourceLines(bodyLines, from, library, depth + 1);
+      out.push('<blockquote data-callout="' + marker.type + '"><p>' + label + heading + '</p>' + content + '</blockquote>');
       continue;
     }
     const h = /^(#{1,6})\s+(.+)$/.exec(line);
@@ -200,6 +205,8 @@ export function cloneReadingContent(source: HTMLElement) {
     el.removeAttribute('draggable');
   });
   copy.querySelectorAll('.selectedCell').forEach(el => el.classList.remove('selectedCell'));
+  copy.querySelectorAll('[data-folded]').forEach(el => el.removeAttribute('data-folded'));
+  copy.querySelectorAll('.is-editing-callout').forEach(el => el.classList.remove('is-editing-callout'));
   return copy;
 }
 

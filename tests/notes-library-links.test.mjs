@@ -339,3 +339,28 @@ test('Obsidian attachmentFolderPath resolution, bare-filename asset/assetInfo lo
   assert.equal(savedCsv.status, 'saved');
   assert.equal(await lib.read('00 Inbox/data.csv'), 'a,b\n1,99\n');
 });
+
+test('library scans keep literal offsets, stable priority, fresh backlinks and cancellation across batches', async t => {
+  const { store, write } = await makeLibrary(t);
+  const term = 'a+[b].';
+  for (let i = 0; i < 20; i++) {
+    await write('00 Inbox/' + i + '.md', 'İ 📝 A+[b]. 第二次 ' + term + (i === 9 ? ' [[目标]]' : ''));
+  }
+  await write('01 Projects/' + term + 'md', '标题命中');
+  await write('00 Inbox/目标.md', '无关');
+  const { matches, partial } = await store.search(term);
+  assert.equal(partial, false);
+  assert.equal(matches.length, 21);
+  assert.equal(matches[0].parent, '01 Projects');
+  for (const result of matches.slice(1)) {
+    assert.equal(result.matchCount, 2);
+    assert.deepEqual(result.hits.map(h => result.excerpt.slice(h.start, h.end)), ['A+[b].', term]);
+  }
+  assert.deepEqual((await store.backlinks('00 Inbox/目标.md')).map(entry => entry.name), ['9.md']);
+  await write('00 Inbox/9.md', '不再引用');
+  assert.deepEqual(await store.backlinks('00 Inbox/目标.md'), []);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(store.search(term, { signal: controller.signal }), { name: 'AbortError' });
+  await assert.rejects(store.backlinks('00 Inbox/目标.md', { signal: controller.signal }), { name: 'AbortError' });
+});

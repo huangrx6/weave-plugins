@@ -17,6 +17,8 @@ import { MoreMenu, TreeContextMenu, type MenuGroups, type MenuLeaf } from './Men
 import { NotesTree, type CreateKind } from './NotesTree';
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { MoveEntry } from './NotesDialogs';
+import { FindInNote } from './FindInNote';
+import { revealCallout } from './NoteBlockquote';
 import { QuickSwitcher } from './QuickSwitcher';
 import { TabBar } from './TabBar';
 import { Breadcrumb, IconButton, ThemeMenu } from './Toolbar';
@@ -25,8 +27,8 @@ import {
   MAX_TABS, mergeScroll, normalizeView, primaryModifier, scrollKey,
   type ViewMode, type ViewPatch, type ViewState,
 } from './viewState';
+import { createNoteWriter, type Draft } from './noteWriter';
 
-type Draft = { note: Note; text: string; external?: Note | null };
 type StoredDraft = { text: string; revision: string };
 type Popup = { kind: 'settings' | 'compare' } | { kind: 'move'; entries: Entry[] } | { kind: 'trash'; entries: Entry[] };
 type Clipboard = { mode: 'copy' | 'cut'; paths: string[] };
@@ -104,12 +106,18 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   snapshotView: unknown;
 }) {
   const [tree, setTree] = useState<Tree>(EMPTY_TREE);
+  const [find, setFind] = useState<{ path: string; term: string; id: number } | null>(null);
   const [query, setQuery] = useState('');
-  const [search, setSearch] = useState<SearchResult | null>(null);
+  const [search, setSearch] = useState<(SearchResult & { term: string }) | null>(null);
   const [searching, setSearching] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [folder, setFolder] = useState('');
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, renderDraft] = useState<Draft | null>(null);
+  const latest = useRef<Draft | null>(null);
+  const setDraft = useCallback((next: Draft | null | ((prev: Draft | null) => Draft | null)) => {
+    latest.current = typeof next === 'function' ? next(latest.current) : next;
+    renderDraft(latest.current);
+  }, []);
   const [localView, setLocalView] = useState<ViewState | null>(null);
   const view = localView ?? normalizeView(snapshotView);
   const viewRequest = useRef(0);
@@ -150,14 +158,30 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   const scrollMemo = useRef<{ key: string; top: number } | null>(null);
   const scrollTimer = useRef(0);
   const restoreTried = useRef(false);
-  const savingPathsRef = useRef<Set<string>>(new Set());
-  const latest = useRef<Draft | null>(null);
-  latest.current = draft;
+  const cachedDraft = useRef('');
+  const clearDraft = useCallback((path: string) => {
+    if (cachedDraft.current === path) cachedDraft.current = '';
+    void request('writeDraft', { library: library.id, path, text: null }).catch(reason => setError(message(reason)));
+  }, [library.id]);
+  const writer = useMemo(() => createNoteWriter({
+    current: () => latest.current,
+    update: setDraft,
+    setSaving,
+    clear: clearDraft,
+    report: reason => setError(message(reason)),
+    write: async ({ note, text }, revision) => {
+      const result = await request<Save>('save', { path: note.path, text, revision, library: library.id });
+      setError('');
+      return result;
+    },
+  }), [clearDraft, library.id, setDraft]);
+  const { save } = writer;
   const dirty = Boolean(draft && draft.text !== draft.note.text);
   const conflict = draft?.external !== undefined;
   const activePath = entry?.path ?? '';
   const format = entry?.kind ?? '';
   const editable = format === 'markdown' || format === 'html';
+  const canFind = format === 'markdown' || (format === 'html' && mode === 'source');
   const opened = draft?.note.path === activePath ? draft : null;
   const missingSections = sections.some(section => !tree.sections[section.id]);
   const entryByPath = useMemo(() => indexEntries(tree.entries), [tree.entries]);
@@ -246,29 +270,34 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
 
   useEffect(() => {
     const scroller = readingRef.current;
-    if (!scroller || !headings.length || mode === 'source') return;
+    if (!outline || outlineTab !== 'outline' || !scroller || !headings.length || mode === 'source') return;
     let raf = 0;
     const updateActive = () => {
       raf = 0;
       const topOffset = scroller.getBoundingClientRect().top + 96;
-      let current = headings[0]?.id ?? '';
-      for (const heading of headings) {
-        const el = document.getElementById(heading.id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top <= topOffset) current = heading.id;
-        else break;
+      // Heading positions are ordered, so a long note only needs log₂(n) layout reads.
+      let lo = 0, hi = headings.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        const heading = document.getElementById(headings[mid].id);
+        const el = heading?.closest('[data-folded]') ?? heading;
+        if (el && el.getBoundingClientRect().top <= topOffset) lo = mid + 1;
+        else hi = mid;
       }
-      setAnchor(prev => (prev === current ? prev : current));
+      let index = Math.max(0, lo - 1);
+      while (index && document.getElementById(headings[index].id)?.closest('[data-folded]')) index--;
+      setAnchor(headings[index].id);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(updateActive);
     };
+    onScroll();
     scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       scroller.removeEventListener('scroll', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [headings, mode, activePath]);
+  }, [headings, mode, activePath, outline, outlineTab]);
 
   useEffect(() => {
     let live = true;
@@ -284,7 +313,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     setSearching(true);
     const timer = window.setTimeout(() => {
       void request<SearchResult>('search', { query, library: library.id }).then(result => {
-        if (live) setSearch(result);
+        if (live) setSearch({ ...result, term: query.trim() });
       }).catch(reason => { if (live) { setSearch(null); setError(message(reason)); } })
         .finally(() => { if (live) setSearching(false); });
     }, 210);
@@ -294,11 +323,13 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   useEffect(() => {
     if (!activePath || !editable) return;
     let live = true;
+    const epoch = writer.epoch;
     const args = { path: activePath, library: library.id };
     const stored = latest.current?.note.path === activePath ? Promise.resolve(null)
       : request<StoredDraft | null>('readDraft', args).catch(() => null);
     void Promise.all([request<Note>('read', args), stored]).then(([note, saved]) => {
-      if (!live) return;
+      if (!live || writer.saving || epoch !== writer.epoch) return;
+      if (saved) cachedDraft.current = note.path;
       setDraft(current => {
         if (!current || current.note.path !== note.path) {
           if (saved && saved.text !== note.text) {
@@ -314,7 +345,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         return { ...current, external: note };
       });
     }).catch(reason => {
-      if (!live) return;
+      if (!live || writer.saving || epoch !== writer.epoch) return;
       const detail = message(reason);
       if (detail.includes('已移走')) {
         setDraft(current => current?.note.path === activePath ? { ...current, external: null } : current);
@@ -322,81 +353,42 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       setError(detail);
     });
     return () => { live = false; };
-  }, [activePath, editable, library.id, refresh, revision]);
+  }, [activePath, editable, library.id, refresh, revision, setDraft, writer]);
 
-  const persistDraft = useCallback((current: Draft | null) => {
+  const persistDraft = useCallback(() => {
+    const current = latest.current;
     if (!current || current.text === current.note.text) return;
     const { note, text } = current;
+    cachedDraft.current = note.path;
     void request('writeDraft', { library: library.id, path: note.path, text, revision: note.revision })
-      .then(() => setError(''))
       .catch(reason => setError(message(reason)));
   }, [library.id]);
 
-  const clearDraft = useCallback((path: string) => {
-    void request('writeDraft', { library: library.id, path, text: null }).catch(() => {});
-  }, [library.id]);
-
-  const saveSnapshot = useCallback(async (
-    snapshot: Draft | null,
-    expected?: string | null,
-  ): Promise<boolean> => {
-    if (!snapshot) return true;
-    const rev = expected === undefined ? snapshot.note.revision : expected;
-    if (rev === undefined) return false;
-    if (snapshot.text === snapshot.note.text && snapshot.external === undefined) return true;
-    const targetPath = snapshot.note.path;
-    if (savingPathsRef.current.has(targetPath)) return false;
-
-    savingPathsRef.current.add(targetPath);
-    if (latest.current?.note.path === targetPath) setSaving(true);
-    try {
-      const result = await request<Save>('save', {
-        path: targetPath,
-        text: snapshot.text,
-        revision: rev,
-        library: library.id,
-      });
-      if (result.status === 'conflict') {
-        setDraft(value => value?.note.path === targetPath ? { ...value, external: result.current } : value);
-        return false;
-      }
-      if (!latest.current || latest.current.note.path !== targetPath || latest.current.text === snapshot.text) {
-        clearDraft(targetPath);
-      }
-      setDraft(value => value?.note.path === result.note.path
-        ? { note: result.note, text: value.text === snapshot.text ? result.note.text : value.text } : value);
-      setError('');
-      return true;
-    } catch (reason) {
-      setError(message(reason));
-      return false;
-    } finally {
-      savingPathsRef.current.delete(targetPath);
-      if (latest.current?.note.path === targetPath || savingPathsRef.current.size === 0) {
-        setSaving(false);
-      }
+  // Recovery copies are independent of disk writes, including during conflicts.
+  useEffect(() => {
+    if (!draft) return;
+    if (!dirty) {
+      // Undo back to the disk version must also discard the old recovery copy.
+      if (!saving && cachedDraft.current === draft.note.path) clearDraft(draft.note.path);
+      return;
     }
-  }, [clearDraft, library.id]);
+    const timer = window.setTimeout(persistDraft, 240);
+    return () => window.clearTimeout(timer);
+  }, [draft, dirty, saving, persistDraft, clearDraft]);
 
-  const save = useCallback(
-    (expected?: string | null) => saveSnapshot(latest.current, expected),
-    [saveSnapshot],
-  );
-
-  // Crash-safe draft cache + silent debounced auto-save to disk
   useEffect(() => {
     if (!dirty || conflict) return;
-    const draftTimer = window.setTimeout(() => persistDraft(latest.current), 240);
-    const saveTimer = window.setTimeout(() => {
-      if (latest.current && latest.current.external === undefined) {
-        void saveSnapshot(latest.current);
-      }
-    }, 650);
+    const timer = window.setTimeout(() => { void save(); }, 650);
+    return () => window.clearTimeout(timer);
+  }, [conflict, dirty, draft?.note.path, draft?.text, save]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', persistDraft);
     return () => {
-      window.clearTimeout(draftTimer);
-      window.clearTimeout(saveTimer);
+      writer.cancelNavigation();
+      window.removeEventListener('pagehide', persistDraft);
     };
-  }, [conflict, dirty, draft?.note.path, draft?.text, persistDraft, saveSnapshot, saving]);
+  }, [writer, persistDraft]);
 
   useEffect(() => {
     if (!outline || !activePath || !editable) return;
@@ -424,6 +416,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       }
     }
     if (!el) return false;
+    revealCallout(el);
     if (scroller && scroller.contains(el)) {
       const targetTop = scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 20;
       scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
@@ -496,18 +489,12 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     setPopup(next);
   }
 
-  function flushBeforeLeave(): Promise<boolean> {
-    const current = latest.current;
-    if (!current || current.text === current.note.text) return Promise.resolve(true);
-    if (current.external !== undefined) {
-      persistDraft(current);
-      return Promise.resolve(true);
-    }
-    return saveSnapshot(current);
-  }
-
   function switchMode(next: ViewMode) {
     if (next === mode) return;
+    if (find?.path === activePath) {
+      const input = document.querySelector<HTMLInputElement>('.note-find input');
+      if (input) setFind({ ...find, term: input.value });
+    }
     flushScroll();
     pendingScrollRef.current = view.scroll[scrollKey(next, activePath)] ?? 0;
     patchView({ mode: next });
@@ -524,6 +511,17 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
 
   function open(next: Entry, hash = '', options?: { newTab?: boolean; keepTabs?: boolean }) {
     if (busy || next.kind === 'folder') return;
+    if (next.path === activePath) {
+      writer.cancelNavigation();
+      activate(next, hash, options);
+    } else writer.leave(() => activate(next, hash, options));
+  }
+
+  function activate(next: Entry, hash = '', options?: { newTab?: boolean; keepTabs?: boolean }) {
+    const match = 'excerpt' in next && next.excerpt ? query.trim() : '';
+    if (match && (next.kind === 'markdown' || (next.kind === 'html' && mode === 'source'))) {
+      setFind(current => ({ path: next.path, term: match, id: (current?.id ?? 0) + 1 }));
+    } else if (next.path !== activePath) setFind(null);
     setSelection([next.path]);
     setOutlineTip(null);
     if (!options?.keepTabs) {
@@ -551,14 +549,14 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       return;
     }
     flushScroll();
-    void flushBeforeLeave();
     setError('');
     setDraft(null);
     setHeadings([]);
     pendingJumpRef.current = hash;
     setAnchor(hash);
     const effectiveMode = hash && mode === 'source' ? 'live' : mode;
-    pendingScrollRef.current = view.scroll[scrollKey(effectiveMode, next.path)] ?? 0;
+    pendingScrollRef.current = match ? null : view.scroll[scrollKey(effectiveMode, next.path)] ?? 0;
+    if (effectiveMode !== mode) patchView({ mode: effectiveMode }, true);
     setEntry(next);
     setFolder(next.parent);
   }
@@ -573,6 +571,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   }
 
   function closeTab(targetPath: string) {
+    if (targetPath === activePath) writer.leave(() => removeTab(targetPath));
+    else removeTab(targetPath);
+  }
+
+  function removeTab(targetPath: string) {
     const list = openTabs.map(t => t.path);
     const idx = list.indexOf(targetPath);
     if (idx < 0) return;
@@ -580,11 +583,10 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     const nextPinned = view.pinnedTabs.filter(p => p !== targetPath);
     if (targetPath === activePath) {
       flushScroll();
-      void flushBeforeLeave();
       const neighborPath = nextTabs[idx] ?? nextTabs[idx - 1] ?? '';
       const neighbor = neighborPath ? entryByPath.get(neighborPath) : undefined;
       patchView({ tabs: nextTabs, pinnedTabs: nextPinned, lastPath: neighbor?.path ?? '' }, true);
-      if (neighbor) open(neighbor, '', { keepTabs: true });
+      if (neighbor) activate(neighbor, '', { keepTabs: true });
       else clearActiveDocument();
     } else {
       patchView({ tabs: nextTabs, pinnedTabs: nextPinned }, true);
@@ -592,13 +594,18 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   }
 
   function closeOtherTabs(keepPath: string) {
+    if (activePath !== keepPath) writer.leave(() => keepTab(keepPath));
+    else keepTab(keepPath);
+  }
+
+  function keepTab(keepPath: string) {
     const keepSet = new Set([keepPath, ...view.pinnedTabs]);
     const nextTabs = openTabs.map(t => t.path).filter(p => keepSet.has(p));
     const nextPinned = view.pinnedTabs.filter(p => keepSet.has(p));
     patchView({ tabs: nextTabs, pinnedTabs: nextPinned, lastPath: keepPath }, true);
     if (activePath !== keepPath) {
       const target = entryByPath.get(keepPath);
-      if (target) open(target, '', { keepTabs: true });
+      if (target) activate(target, '', { keepTabs: true });
     }
   }
 
@@ -609,18 +616,20 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     const nextTabs = list.filter((p, i) => i <= idx || pinnedSet.has(p));
     const nextPinned = view.pinnedTabs.filter(p => nextTabs.includes(p));
     const activeKept = nextTabs.includes(activePath);
-    patchView({ tabs: nextTabs, pinnedTabs: nextPinned, ...(activeKept ? {} : { lastPath: pivotPath }) }, true);
-    if (!activeKept) {
+    if (activeKept) patchView({ tabs: nextTabs, pinnedTabs: nextPinned }, true);
+    else writer.leave(() => {
+      patchView({ tabs: nextTabs, pinnedTabs: nextPinned, lastPath: pivotPath }, true);
       const target = entryByPath.get(pivotPath);
-      if (target) open(target, '', { keepTabs: true });
-    }
+      if (target) activate(target, '', { keepTabs: true });
+    });
   }
 
   function closeAllTabs() {
-    flushScroll();
-    void flushBeforeLeave();
-    patchView({ tabs: [], pinnedTabs: [], lastPath: '' }, true);
-    clearActiveDocument();
+    writer.leave(() => {
+      flushScroll();
+      patchView({ tabs: [], pinnedTabs: [], lastPath: '' }, true);
+      clearActiveDocument();
+    });
   }
 
   function togglePinTab(targetPath: string) {
@@ -646,7 +655,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     const files = paths
       .map(p => entryByPath.get(p))
       .filter((item): item is Entry => Boolean(item && item.kind !== 'folder'));
-    if (!files.length) return;
+    if (!files.length || busy) return;
+    writer.leave(() => addDroppedTabs(files, targetPath, side));
+  }
+
+  function addDroppedTabs(files: Entry[], targetPath?: string, side?: 'before' | 'after') {
     const base = openTabs.map(t => t.path);
     const addPaths = files.map(f => f.path).filter(p => !base.includes(p));
     let nextTabs = [...base];
@@ -660,7 +673,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       const ordered = orderTabs(nextTabs, view.pinnedTabs);
       patchView({ tabs: ordered.tabs, pinnedTabs: ordered.pinnedTabs, lastPath: files[0].path }, true);
     }
-    open(files[0], '', { keepTabs: true });
+    activate(files[0], '', { keepTabs: true });
   }
 
   function cycleTab(delta: 1 | -1) {
@@ -738,7 +751,6 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       setCreating(null);
       if ('note' in result) {
         const note = result.note;
-        void flushBeforeLeave();
         const createdEntry: Entry = { path: note.path, parent, name: nameWithExtension, kind };
         const ordered = orderTabs([...openTabs.map(t => t.path), note.path], view.pinnedTabs);
         setEntry(createdEntry);
@@ -752,7 +764,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     });
   }
   function inlineCreate(parent: string, name: string, kind: CreateKind) {
-    if (creating) create(name, kind, parent);
+    if (creating) writer.leave(() => create(name, kind, parent));
   }
   function moveEntries(items: Array<{ path: string; parent?: string; name?: string }>, after?: () => void) {
     if (!items.length) return;
@@ -789,7 +801,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         setToast(`已移动 ${what}${links}${skipped}`);
       });
     };
-    if (touchesCurrent) void flushBeforeLeave().then(proceed);
+    if (touchesCurrent) writer.leave(proceed);
     else proceed();
   }
   function renameEntry(target: Entry, raw: string) {
@@ -808,6 +820,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   async function confirmTrash() {
     const targets = popup?.kind === 'trash' ? popup.entries : [];
     if (!targets.length) return;
+    if (targets.some(t => activePath === t.path || activePath.startsWith(t.path + '/'))
+      && (conflict || !await save())) {
+      setDialogError('请先保存当前笔记并处理版本冲突。');
+      return;
+    }
     let remainingTabs = openTabs.map(t => t.path);
     let remainingPinned = [...view.pinnedTabs];
     let closedActive = false;
@@ -827,7 +844,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     if (closedActive) {
       const fallback = remainingTabs[0] ? entryByPath.get(remainingTabs[0]) : undefined;
       patchView({ tabs: remainingTabs, pinnedTabs: remainingPinned, lastPath: fallback?.path ?? '' }, true);
-      if (fallback) open(fallback, '', { keepTabs: true });
+      if (fallback) activate(fallback, '', { keepTabs: true });
       else clearActiveDocument();
     } else if (remainingTabs.length !== openTabs.length) {
       patchView({ tabs: remainingTabs, pinnedTabs: remainingPinned }, true);
@@ -1039,6 +1056,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       ],
       [{ id: 'ask-ai', label: '带入临时聊天', icon: Sparkles }, { id: 'copy-note', label: '复制全文', icon: Copy }],
     ];
+    if (canFind) groups[0].push({ id: 'find', label: '在笔记中查找', icon: Search, shortcut: mod + 'F' });
     if (format === 'markdown') {
       groups.push([
         { id: 'export-pdf', label: '导出为 PDF…', icon: FileDown },
@@ -1056,6 +1074,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     switch (id) {
       case 'mode-live': switchMode('live'); return;
       case 'mode-source': switchMode('source'); return;
+      case 'find': requestAnimationFrame(() => shortcuts.current.find()); return;
       case 'copy-note': copyCurrentNote(); return;
       case 'export-pdf': void exportCurrentNote('pdf'); return;
       case 'export-html': void exportCurrentNote('html'); return;
@@ -1104,6 +1123,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
 
   const shortcuts = useRef({
     save,
+    find: (): boolean => false,
     newNote: () => {},
     toggleMode: () => {},
     openSwitcher: () => {},
@@ -1114,6 +1134,15 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   });
   shortcuts.current = {
     save,
+    find: () => {
+      if (!canFind || !opened || popup || switcher) return false;
+      const input = document.querySelector<HTMLInputElement>('.note-find input');
+      if (input) { input.focus(); input.select(); return true; }
+      const source = editRef.current;
+      const selection = source ? source.value.slice(source.selectionStart, source.selectionEnd) : window.getSelection()?.toString();
+      setFind({ path: activePath, term: selection?.trim().slice(0, 160) ?? '', id: 0 });
+      return true;
+    },
     newNote: () => newEntry(),
     toggleMode: () => { if (opened) switchMode(mode === 'live' ? 'source' : 'live'); },
     openSwitcher: () => setSwitcher(true),
@@ -1129,6 +1158,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       if (event.shiftKey && key === ']') { event.preventDefault(); shortcuts.current.nextTab(); return; }
       if (event.shiftKey && key === '[') { event.preventDefault(); shortcuts.current.prevTab(); return; }
       switch (key) {
+        case 'f':
+          if (!event.shiftKey && shortcuts.current.find()) event.preventDefault();
+          break;
         case 'k':
           event.preventDefault();
           setNav(true);
@@ -1171,7 +1203,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     {nav && <>
       <button className="notes-nav-scrim" aria-label="关闭目录" type="button" onClick={() => setNav(false)} />
       <NotesTree tree={tree} sections={sections} selected={activePath} folder={folder}
-        searchRef={searchRef} query={query} search={search} searching={searching} onQuery={setQuery}
+        searchRef={searchRef} query={query} search={search?.term === query.trim() ? search : null} searching={searching} onQuery={setQuery}
         selection={selection} onSelection={setSelection}
         onOpen={open} onOpenInNewTab={item => open(item, '', { newTab: true })} onFolder={setFolder}
         revealTarget={revealTarget}
@@ -1217,13 +1249,24 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         </div>
       </header>
       {activePath && (
-        <TreeContextMenu groups={documentGroups()} onSelect={onDocumentMenu}>
-          <div className="notes-breadcrumb-bar">
-            <Breadcrumb path={activePath} onRevealFolder={revealFolderInSidebar} />
-          </div>
-        </TreeContextMenu>
+        <div className="notes-location">
+          <TreeContextMenu groups={documentGroups()} onSelect={onDocumentMenu}>
+            <div className="notes-breadcrumb-bar">
+              <Breadcrumb path={activePath} onRevealFolder={revealFolderInSidebar} />
+            </div>
+          </TreeContextMenu>
+          {canFind && opened && find?.path === activePath && <FindInNote
+            key={find.id + mode} initial={find.term} reader={readingRef} source={editRef} text={opened.text}
+            onSource={mode === 'source' ? undefined : () => switchMode('source')}
+            onClose={() => {
+              setFind(null);
+              const target = editRef.current ?? readingRef.current?.querySelector<HTMLElement>('.typora-prosemirror');
+              target?.focus({ preventScroll: true });
+            }} />}
+        </div>
       )}
       {(error || treeError) && <div className="error-strip" role="alert"><span>{error || treeError}</span>
+        {error && dirty && !conflict && <button type="button" disabled={saving} onClick={() => void save()}>重试保存</button>}
         {treeError && <button type="button" onClick={() => setRefresh(value => value + 1)}>重试</button>}
         <IconButton label="关闭提示" onClick={() => { setError(''); setTreeError(''); }}><X size="var(--icon-sm)" /></IconButton>
       </div>}
@@ -1233,7 +1276,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       </div>}
       {conflict && opened && <div className="conflict-strip" role="alert">
         <span>{opened.external ? '磁盘上的版本已修改，本地内容已保留。' : '磁盘上的文件已移走，本地内容已保留。'}</span>
-        <button type="button" onClick={() => {
+        <button type="button" disabled={saving} onClick={() => {
           clearDraft(activePath);
           if (opened.external) setDraft({ note: opened.external, text: opened.external.text });
           else { setEntry(null); setDraft(null); }
@@ -1253,8 +1296,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         <div className="notes-document" data-mode={opened ? mode : 'live'}>
           {opened ? <>
             {mode === 'source' && <div className="note-editor">
-              <textarea ref={editRef} aria-label="笔记源码" spellCheck={false} value={opened.text}
-                onBlur={() => { void flushBeforeLeave(); }}
+              <textarea ref={editRef} aria-label="笔记源码" spellCheck={false} readOnly={busy} value={opened.text}
+                onBlur={() => { if (!conflict) void save(); }}
                 onScroll={scheduleScrollSave}
                 onKeyDown={handleSourceKeyDown}
                 onChange={event => {
@@ -1278,8 +1321,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
                 library={library.id}
                 treeEntries={tree.entries}
                 hasObsidian={Boolean(tree.hasObsidian)}
+                readOnly={busy}
                 autoFocusEmpty={!opened.text.trim()}
-                onBlur={() => { void flushBeforeLeave(); }}
+                onBlur={() => { if (!conflict) void save(); }}
                 onChange={nextValue => {
                   setDraft(current => current && { ...current, text: nextValue });
                 }}
@@ -1374,7 +1418,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           <div><small>当前目录</small><strong>{library.name}</strong></div>
           <button type="button" disabled={busy || choosing} onClick={async () => {
             setDialogError('');
-            if (await flushBeforeLeave()) await choose();
+            if (!conflict && await save()) await choose();
             else setDialogError('当前笔记未能保存，请先处理后再切换目录。');
           }}>{choosing ? '正在选择…' : '切换目录'}</button>
         </div>

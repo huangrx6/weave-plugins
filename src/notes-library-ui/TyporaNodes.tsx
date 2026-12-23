@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 're
 import { Extension, InputRule, Node, textblockTypeInputRule } from '@tiptap/core';
 import CodeBlock from '@tiptap/extension-code-block';
 import Image from '@tiptap/extension-image';
-import type { Mark } from '@tiptap/pm/model';
+import type { Mark, Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import {
@@ -20,6 +20,7 @@ import {
   Image as ImageIcon, Maximize2, Paperclip, Pencil, Presentation,
 } from 'lucide-react';
 import { request, type AssetInfo, type LocalAsset } from './bridge';
+import type { Heading } from './Reader';
 import type { Scheme } from './appearance';
 import {
   findInlineMathStart,
@@ -1406,46 +1407,49 @@ export function headingSlug(text: string, seen: Map<string, number>): string {
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .trim()
     .replace(/\s+/g, '-') || 'section';
-  const count = (seen.get(base) ?? 0) + 1;
+  let count = (seen.get(base) ?? 0) + 1;
+  while (count > 1 && seen.has(base + '-' + count)) count++;
+  const slug = count === 1 ? base : base + '-' + count;
   seen.set(base, count);
-  return count > 1 ? `${base}-${count}` : base;
+  if (count > 1) seen.set(slug, 1);
+  return slug;
 }
 
-const HEADING_IDS_KEY = new PluginKey('typoraHeadingIds');
+// The sidebar and the editor must use the same IDs, including duplicate headings.
+// Selection changes reuse the index instead of scanning the document again.
+function indexHeadings(doc: ProseNode, previous?: Heading[]) {
+  const decos: Decoration[] = [];
+  const headings: Heading[] = [];
+  const seen = new Map<string, number>();
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'heading') return !node.isTextblock;
+    const text = node.textContent.trim();
+    if (!text) return false;
+    const id = headingSlug(text, seen);
+    const index = headings.length;
+    headings.push({ id, text, level: Number(node.attrs.level) || 1, index });
+    decos.push(Decoration.node(pos, pos + node.nodeSize, { id, 'data-heading-idx': String(index) }));
+    return false;
+  });
+  const unchanged = previous && previous.length === headings.length &&
+    headings.every((h, i) => h.text === previous[i].text && h.level === previous[i].level);
+  return { headings: unchanged ? previous : headings, decorations: DecorationSet.create(doc, decos) };
+}
 
-/**
- * Keeps deterministic `id` and `data-heading-idx` attributes on every rendered heading node
- * via ProseMirror decorations so outline clicks and scroll-spy always find the exact DOM node.
- */
+export const headingIndex = new PluginKey<ReturnType<typeof indexHeadings>>('typoraHeadingIds');
+
 export function createTyporaHeadingIds() {
   return Extension.create({
     name: 'typoraHeadingIds',
     addProseMirrorPlugins() {
-      return [
-        new Plugin({
-          key: HEADING_IDS_KEY,
-          props: {
-            decorations(state) {
-              const decos: Decoration[] = [];
-              const seen = new Map<string, number>();
-              let idx = 0;
-              state.doc.descendants((node, pos) => {
-                if (node.type.name === 'heading') {
-                  const text = node.textContent.trim();
-                  if (!text) return;
-                  const id = headingSlug(text, seen);
-                  decos.push(Decoration.node(pos, pos + node.nodeSize, {
-                    id,
-                    'data-heading-idx': String(idx),
-                  }));
-                  idx += 1;
-                }
-              });
-              return DecorationSet.create(state.doc, decos);
-            },
-          },
-        }),
-      ];
+      return [new Plugin({
+        key: headingIndex,
+        state: {
+          init: (_, state) => indexHeadings(state.doc),
+          apply: (tr, previous) => tr.docChanged ? indexHeadings(tr.doc, previous.headings) : previous,
+        },
+        props: { decorations: state => headingIndex.getState(state)?.decorations },
+      })];
     },
   });
 }

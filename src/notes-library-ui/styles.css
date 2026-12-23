@@ -125,6 +125,7 @@ svg { flex: none; }
 }
 /* Right-align tooltips near panel right edges so overflow:auto never clips them */
 .tree-action[data-tooltip]::after,
+.note-find > .icon-button:last-child[data-tooltip]::after,
 .toolbar-actions > .icon-button:last-child[data-tooltip]::after {
   inset-inline-start: auto;
   inset-inline-end: 0;
@@ -513,7 +514,7 @@ kbd {
 .tree-setup:hover { background: var(--surface-hover); color: var(--text); }
 .quiet-tree-note { padding: 6px 10px; color: var(--faint); font-size: var(--text-description); }
 
-.search-results { display: grid; gap: 1px; }
+.search-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .search-hit {
   display: grid;
   width: 100%;
@@ -526,7 +527,13 @@ kbd {
   transition: background-color 100ms ease;
 }
 .search-hit:hover, .search-hit[data-selected] { background: var(--surface-hover); }
+.search-hit[data-active] {
+  background: var(--nav-selected-bg, color-mix(in srgb, var(--accent) 15%, transparent));
+}
+.search-hit-header { display: flex; align-items: center; gap: 6px; }
 .search-hit-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -536,8 +543,8 @@ kbd {
 }
 .search-hit small { color: var(--muted); font-size: var(--text-description); overflow-wrap: anywhere; }
 .search-hit .search-excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--faint); line-height: 1.45; }
-.search-hit .search-excerpt mark { background: var(--reading-highlight, var(--accent-tint)); color: var(--text); border-radius: 3px; padding: 0 1px; }
-.search-count { justify-self: start; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); font-variant-numeric: tabular-nums; }
+.search-hit mark { background: color-mix(in srgb, var(--reading-link) 22%, transparent); color: var(--text); border-radius: 3px; padding: 0 1px; }
+.search-count { flex: none; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); font-variant-numeric: tabular-nums; }
 
 /* Content Header, Multi-Tab Bar & Breadcrumb */
 .notes-content { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
@@ -707,16 +714,56 @@ kbd {
 }
 .notes-tab-add:hover { background: var(--surface-hover); color: var(--text); }
 
-.notes-breadcrumb-bar {
+.notes-location {
+  container: location / inline-size;
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  background: var(--reading-bg, var(--bg));
+  border-bottom: 1px solid var(--divider);
   position: relative;
   z-index: 30;
+}
+.note-find {
+  display: flex;
+  width: min(332px, 100%);
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 10px;
+  border-inline-start: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-description);
+}
+.note-find .find-source { color: var(--reading-link); font-size: inherit; white-space: nowrap; }
+.note-find input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding-inline: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-label);
+}
+.note-find input:focus-visible { outline: none; box-shadow: none; }
+.note-find:focus-within > svg { color: var(--reading-link); }
+.note-find [role="status"] { margin-right: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note-find .icon-button { width: 24px; height: 24px; }
+::highlight(note-hits) { background: rgb(238 178 49 / 30%); }
+::highlight(note-current) { background: #f6bf55; color: #211606; }
+@container location (max-width: 500px) {
+  .notes-breadcrumb-bar:has(+ .note-find) { display: none; }
+  .note-find { width: 100%; min-height: 28px; border-inline-start: 0; }
+}
+.notes-breadcrumb-bar {
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: 28px;
   padding: 0 14px;
-  border-bottom: 1px solid var(--divider);
-  background: var(--reading-bg, var(--bg));
-  flex: none;
+  flex: 1;
 }
 .breadcrumb-track { position: relative; flex: 1; min-width: 0; overflow: visible; }
 .breadcrumb-visible, .breadcrumb-measure { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -988,10 +1035,39 @@ kbd {
   background: color-mix(in srgb, var(--callout-accent) 7%, var(--reading-bg, var(--bg)));
   color: var(--reading-text);
 }
-.markdown-note blockquote[data-callout="tip"] { --callout-accent: var(--success); }
-.markdown-note blockquote[data-callout="important"] { --callout-accent: var(--code-keyword); }
-.markdown-note blockquote[data-callout="warning"] { --callout-accent: var(--warning); }
-.markdown-note blockquote[data-callout="caution"] { --callout-accent: var(--error); }
+.markdown-note blockquote[data-callout="abstract"] { --callout-accent: light-dark(#09797d, #60c8c8); }
+.markdown-note blockquote:is([data-callout="tip"], [data-callout="success"]) { --callout-accent: var(--success); }
+.markdown-note blockquote:is([data-callout="question"], [data-callout="warning"]) { --callout-accent: var(--warning); }
+.markdown-note blockquote:is([data-callout="failure"], [data-callout="danger"], [data-callout="bug"]) { --callout-accent: var(--error); }
+.markdown-note blockquote[data-callout="example"] { --callout-accent: light-dark(#7343a1, #b19aef); }
+.markdown-note blockquote[data-callout="quote"] { --callout-accent: var(--reading-muted); }
+.markdown-note blockquote[data-folded] > :not(:first-child),
+.markdown-note blockquote[data-folded] > :first-child .callout-body { display: none; }
+.markdown-note blockquote[data-folded] > p:first-child { margin-bottom: 0; }
+.markdown-note .callout-toggle {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 1.4em;
+  height: 1.4em;
+  margin: 0 0.35em 0 -0.35em;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--callout-accent);
+  cursor: pointer;
+}
+.markdown-note .callout-toggle:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
+.markdown-note .callout-toggle::before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.markdown-note .callout-toggle[aria-expanded="false"]::before { transform: rotate(-45deg); }
 .markdown-note .callout-label {
   user-select: none;
   cursor: text;

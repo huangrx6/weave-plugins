@@ -76,7 +76,8 @@ export function QuickSwitcher({ entries, onOpen, onClose }: {
             spellCheck={false}
             onChange={event => setQuery(event.target.value)}
             onKeyDown={event => {
-              if (event.key === 'ArrowDown') { event.preventDefault(); setActive(index => Math.min(results.length - 1, index + 1)); }
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'ArrowDown' && results.length) { event.preventDefault(); setActive(index => Math.min(results.length - 1, index + 1)); }
               else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(index => Math.max(0, index - 1)); }
               else if (event.key === 'Enter') { event.preventDefault(); choose(results[active]); }
               else if (event.key === 'Escape') { event.preventDefault(); onClose(); }

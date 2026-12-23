@@ -16,7 +16,7 @@ import { splitFrontmatter } from './frontmatter';
 import { getDraggedEntries, message, request, setDraggedEntries, type Entry } from './bridge';
 import { primaryModifier } from './viewState';
 import { TreeContextMenu, type MenuGroups } from './Menus';
-import { NoteBlockquote, quotedCallout } from './NoteBlockquote';
+import { calloutPrefix, calloutTypes, NoteBlockquote, quotedCallout } from './NoteBlockquote';
 import { NoteTable } from './NoteTable';
 import { ImageLightbox, type LightboxPayload } from './ImageLightbox';
 import {
@@ -27,7 +27,7 @@ import {
   createTyporaInlineMath,
   createTyporaTabIndent,
   createTyporaWikiEmbed,
-  headingSlug,
+  headingIndex,
   normalizeDisplayMathForEditor,
   restoreDisplayMathFromEditor,
   type TyporaRenderContext,
@@ -252,30 +252,41 @@ const SLASH_ITEMS: SlashItem[] = [
   },
 ];
 
+// The unfiltered menu stays compact. Type /提示块 for all families or
+// /faq to insert that precise alias, keeping the ordinary /todo command first.
+function calloutItem(id: string, label: string, keywords: string[]): SlashItem {
+  return {
+    id: 'callout-' + id,
+    label: '提示块 · ' + label,
+    hint: '[!' + id + ']',
+    keywords: ['callout', '提示块', ...keywords],
+    icon: Quote,
+    run: editor => editor.chain().focus().setBlockquote().insertContent('[!' + id + '] ').run(),
+  };
+}
+const calloutItems = Object.entries(calloutTypes).map(([id, names]) =>
+  calloutItem(id, Object.values(names)[0], [...Object.keys(names), ...Object.values(names)]));
+const defaultSlashItems = [...SLASH_ITEMS, calloutItems[0]];
+
 function filterSlashItems(query: string): SlashItem[] {
   const q = query.trim().toLowerCase();
-  if (!q) return SLASH_ITEMS;
-  return SLASH_ITEMS.filter(
-    (item) => item.id.includes(q)
-      || item.label.toLowerCase().includes(q)
-      || item.keywords.some((kw) => kw.includes(q)),
-  );
+  if (!q) return defaultSlashItems;
+  const matches = (item: SlashItem) => item.id.includes(q)
+    || item.label.toLowerCase().includes(q) || item.keywords.some(kw => kw.includes(q));
+  const normal = SLASH_ITEMS.filter(matches);
+  const callouts = calloutItems.filter(matches);
+  const exact = calloutPrefix('[!' + q + ']');
+  if (exact && exact.id === q) {
+    const index = callouts.findIndex(item => item.id === 'callout-' + exact.type);
+    if (index >= 0) callouts.splice(index, 1);
+    callouts.unshift(calloutItem(q, exact.label, [q]));
+  }
+  return exact && !normal.some(item => item.id === q) ? [...callouts, ...normal] : [...normal, ...callouts];
 }
 
 function syncHeadingsFromEditor(editor: Editor, onHeadings: (headings: Heading[]) => void) {
-  const headings: Heading[] = [];
-  const seen = new Map<string, number>();
-  let index = 0;
-  editor.state.doc.descendants((node) => {
-    if (node.type.name === 'heading') {
-      const text = node.textContent.trim();
-      if (!text) return;
-      const id = headingSlug(text, seen);
-      headings.push({ id, text, level: Number(node.attrs.level) || 1, index });
-      index += 1;
-    }
-  });
-  onHeadings(headings);
+  const index = headingIndex.getState(editor.state);
+  if (index) onHeadings(index.headings);
 }
 
 function joinDocument(frontmatterRaw: string, bodyMarkdown: string, eol: '\n' | '\r\n'): string {
@@ -444,9 +455,9 @@ export function LiveMarkdownEditor({
     StarterKit.configure({
       codeBlock: false,
       blockquote: false,
-      // The paper tail already handles writing below a final table. Don't
-      // append a paragraph just because the preview changed the selection.
-      trailingNode: { notAfter: ['table'] },
+      // Folding a callout or moving the caret must never append a paragraph
+      // and trigger auto-save. The clickable paper tail handles new paragraphs.
+      trailingNode: false,
       link: {
         openOnClick: false,
         autolink: true,
@@ -483,8 +494,20 @@ export function LiveMarkdownEditor({
     const { selection } = ed.state;
     const { $from, from: selFrom, to: selTo, empty } = selection;
 
-    // Hide while the anchor is scrolled out of the viewport; the scroll listener re-shows it when it returns.
-    let anchorRect: { top: number; bottom: number } | null = null;
+    // Ordinary typing and scrolling should not force layout to measure a hidden menu.
+    const prefix = empty && !$from.parent.type.spec.code
+      ? $from.parent.textBetween(0, $from.parentOffset, '\uFFFC', '\uFFFC') : '';
+    const embedMatch = /!\[\[([^\]\r\n]*)$/.exec(prefix);
+    const slashMatch = empty && $from.parent.type.name === 'paragraph' && $from.parentOffset === $from.parent.content.size
+      ? /^\/([^\s/]*)$/.exec(prefix) : null;
+    if (empty && !embedMatch && !slashMatch) {
+      setSlash(null);
+      setEmbedSuggest(null);
+      setBubble(null);
+      setLinkDraft(null);
+      return;
+    }
+    let anchorRect;
     try { anchorRect = ed.view.coordsAtPos(selFrom); } catch { anchorRect = null; }
     if (!anchorRect || anchorRect.bottom < 0 || anchorRect.top > window.innerHeight) {
       setSlash(null);
@@ -494,67 +517,60 @@ export function LiveMarkdownEditor({
     }
 
     // 0. Check `![[...` vault attachment autocomplete
-    if (empty && !$from.parent.type.spec.code) {
-      const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\uFFFC', '\uFFFC');
-      const embedMatch = /!\[\[([^\]\r\n]*)$/.exec(textBefore);
-      if (embedMatch) {
-        const query = embedMatch[1];
-        const candidates = filterAssetEntries(treeEntriesRef.current, query);
-        if (candidates.length > 0) {
-          const coords = ed.view.coordsAtPos(selFrom);
-          const menuHeight = Math.min(300, candidates.length * 40 + 16);
-          const menuWidth = 310;
-          const flipAbove = coords.bottom + menuHeight + 12 > window.innerHeight && coords.top > menuHeight + 16;
-          const left = Math.min(Math.max(10, coords.left), Math.max(10, window.innerWidth - menuWidth - 10));
-          const top = flipAbove ? Math.max(10, coords.top - menuHeight - 6) : coords.bottom + 6;
-          setEmbedSuggest(prev => ({
-            query,
-            rangeFrom: selFrom - embedMatch[0].length,
-            rangeTo: selFrom,
-            left,
-            top,
-            selected: prev && prev.query === query ? Math.min(prev.selected, candidates.length - 1) : 0,
-          }));
-          setSlash(null);
-          setBubble(null);
-          return;
-        }
+    if (embedMatch) {
+      const query = embedMatch[1];
+      const candidates = filterAssetEntries(treeEntriesRef.current, query);
+      if (candidates.length > 0) {
+        const coords = anchorRect;
+        const menuHeight = Math.min(300, candidates.length * 40 + 16);
+        const menuWidth = 310;
+        const flipAbove = coords.bottom + menuHeight + 12 > window.innerHeight && coords.top > menuHeight + 16;
+        const left = Math.min(Math.max(10, coords.left), Math.max(10, window.innerWidth - menuWidth - 10));
+        const top = flipAbove ? Math.max(10, coords.top - menuHeight - 6) : coords.bottom + 6;
+        setEmbedSuggest(prev => ({
+          query,
+          rangeFrom: selFrom - embedMatch[0].length,
+          rangeTo: selFrom,
+          left,
+          top,
+          selected: prev && prev.query === query ? Math.min(prev.selected, candidates.length - 1) : 0,
+        }));
+        setSlash(null);
+        setBubble(null);
+        return;
       }
     }
     setEmbedSuggest(null);
 
     // 1. Check floating slash menu (only at start of a plain paragraph)
-    if (empty && $from.parent.type.name === 'paragraph' && $from.parentOffset === $from.parent.textContent.length) {
-      const match = /^\/([^\s/]*)$/.exec($from.parent.textContent);
-      if (match) {
-        const query = match[1];
-        const items = filterSlashItems(query);
-        if (items.length > 0) {
-          const coords = ed.view.coordsAtPos(selFrom);
-          const menuHeight = Math.min(310, items.length * 34 + 14);
-          const menuWidth = 236;
-          const flipAbove = coords.bottom + menuHeight + 12 > window.innerHeight && coords.top > menuHeight + 16;
-          const left = Math.min(Math.max(10, coords.left), Math.max(10, window.innerWidth - menuWidth - 10));
-          const top = flipAbove ? Math.max(10, coords.top - menuHeight - 6) : coords.bottom + 6;
-          setSlash((prev) => ({
-            query,
-            rangeFrom: $from.start(),
-            rangeTo: selFrom,
-            left,
-            top,
-            flipAbove,
-            selected: prev && prev.query === query ? Math.min(prev.selected, items.length - 1) : 0,
-          }));
-          setBubble(null);
-          return;
-        }
+    if (slashMatch) {
+      const query = slashMatch[1];
+      const items = filterSlashItems(query);
+      if (items.length > 0) {
+        const coords = anchorRect;
+        const menuHeight = Math.min(310, items.length * 34 + 14);
+        const menuWidth = 236;
+        const flipAbove = coords.bottom + menuHeight + 12 > window.innerHeight && coords.top > menuHeight + 16;
+        const left = Math.min(Math.max(10, coords.left), Math.max(10, window.innerWidth - menuWidth - 10));
+        const top = flipAbove ? Math.max(10, coords.top - menuHeight - 6) : coords.bottom + 6;
+        setSlash((prev) => ({
+          query,
+          rangeFrom: $from.start(),
+          rangeTo: selFrom,
+          left,
+          top,
+          flipAbove,
+          selected: prev && prev.query === query ? Math.min(prev.selected, items.length - 1) : 0,
+        }));
+        setBubble(null);
+        return;
       }
     }
     setSlash(null);
 
     // 2. Check floating selection bubble menu (only for non-empty text outside code blocks)
     if (!empty && !ed.isActive('codeBlock')) {
-      const start = ed.view.coordsAtPos(selFrom);
+      const start = anchorRect;
       const end = ed.view.coordsAtPos(selTo);
       const midX = (start.left + end.right) / 2;
       const topY = Math.min(start.top, end.top);
@@ -608,6 +624,7 @@ export function LiveMarkdownEditor({
         spellcheck: 'false',
       },
       handleKeyDown: (_view, event) => {
+        if (event.isComposing || event.keyCode === 229) return false;
         const currentEmbed = embedSuggestRef.current;
         if (currentEmbed) {
           const items = filterAssetEntries(treeEntriesRef.current, currentEmbed.query);
@@ -772,7 +789,7 @@ export function LiveMarkdownEditor({
   editorRef.current = editor;
   useEffect(() => {
     if (editor && editor.isEditable === readOnly) {
-      editor.setEditable(!readOnly);
+      editor.setEditable(!readOnly, false);
     }
   }, [editor, readOnly]);
 
@@ -814,6 +831,9 @@ export function LiveMarkdownEditor({
   const category = from.includes('/') ? from.split('/')[0] : '';
 
   const slashItems = useMemo(() => (slash ? filterSlashItems(slash.query) : []), [slash]);
+  useEffect(() => {
+    if (slash || embedSuggest) document.querySelector('.typora-slash-item.is-selected')?.scrollIntoView({ block: 'nearest' });
+  }, [slash?.selected, embedSuggest?.selected]);
   const embedItems = useMemo(() => (embedSuggest ? filterAssetEntries(treeEntries, embedSuggest.query) : []), [embedSuggest, treeEntries]);
 
   function applyLinkFromBubble() {

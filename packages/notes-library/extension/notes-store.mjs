@@ -610,6 +610,41 @@ export async function openNotesStore(dataDirectory) {
     if (!stat?.isFile()) throw new NotesError('请选择普通文件。');
     return { path: relative, format, ...await readText(absolute) };
   }
+  // Resolve and read in small batches. Reserve the byte budget in directory
+  // order so scheduling never changes the results or which notes are skipped.
+  async function* scanDocuments(directory, entries, signal) {
+    let budget = MAX_SEARCH_BYTES;
+    const batchSize = 8;
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    for (let i = 0; i < entries.length; i += batchSize) {
+      signal?.throwIfAborted();
+      const batch = entries.slice(i, i + batchSize);
+      const files = await Promise.all(batch.map(entry =>
+        budget && (entry.kind === 'markdown' || entry.kind === 'html')
+          ? resolveEntry(directory, entry.path).catch(() => null)
+          : undefined));
+      signal?.throwIfAborted();
+      const rows = await Promise.all(files.map(async (file, index) => {
+        const entry = batch[index];
+        if (file === undefined) return { entry };
+        if (!file || file.stat.size > budget || file.stat.size > MAX_NOTE) return { entry, skipped: true };
+        budget -= file.stat.size;
+        try {
+          const { bytes } = await readBytes(file.absolute, file.stat.size);
+          return { entry, text: decoder.decode(bytes) };
+        } catch {
+          // A file may have moved or changed after its size was checked.
+          return { entry, skipped: true };
+        }
+      }));
+      for (const row of rows) {
+        signal?.throwIfAborted();
+        if (directory !== root) throw new NotesError('笔记目录已切换，请刷新后再试。');
+        yield row;
+      }
+    }
+  }
+
   async function search(query, { library, section, signal } = {}) {
     if (typeof query !== 'string' || !query.trim() || query.length > 160) throw new NotesError('请输入 1 到 160 字的搜索词。');
     const directory = selected(library);
@@ -619,48 +654,41 @@ export async function openNotesStore(dataDirectory) {
     if (section && !parent) return { matches: [], partial: false };
     const candidates = listing.entries.filter(entry => entry.kind !== 'folder' && (!parent || entry.path.startsWith(parent + '/')));
     const winners = [];
-    let budget = MAX_SEARCH_BYTES;
     let partial = listing.partial;
-    const files = [
-      ...candidates.filter(entry => entry.path.toLocaleLowerCase().includes(needle)),
-      ...candidates.filter(entry => !entry.path.toLocaleLowerCase().includes(needle)),
-    ];
-    for (const entry of files) {
-      signal?.throwIfAborted();
-      if (winners.length >= 80) { partial = true; break; }
-      const filenameHit = entry.path.toLocaleLowerCase().includes(needle);
+    const nameHits = [], others = [];
+    for (const entry of candidates) {
+      (entry.path.toLocaleLowerCase().includes(needle) ? nameHits : others).push(entry);
+    }
+    // Match on the original string: lowercasing can change Unicode offsets.
+    const pattern = new RegExp(query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+    const files = nameHits.concat(others);
+    let index = 0;
+    for await (const { entry, text, skipped } of scanDocuments(directory, files, signal)) {
+      if (skipped) partial = true;
+      const filenameHit = index++ < nameHits.length;
       let excerpt = '';
       let excerptStart = 0;
-      let hits = [];
+      const hits = [];
       let matchCount = 0;
-      if (budget > 0 && (entry.kind === 'markdown' || entry.kind === 'html')) {
-        try {
-          const file = await resolveEntry(directory, entry.path);
-          if (file.stat.size > budget || file.stat.size > MAX_NOTE) partial = true;
-          else {
-            const { text, size } = await readText(file.absolute);
-            budget -= size;
-            // Collect up to 50 hit ranges (whitespace is kept so offsets stay valid for highlighting).
-            const haystack = text.toLocaleLowerCase();
-            let cursor = 0;
-            while (matchCount < 1000) {
-              const found = haystack.indexOf(needle, cursor);
-              if (found < 0) break;
-              matchCount += 1;
-              if (hits.length < 50) hits.push({ start: found, end: found + needle.length });
-              cursor = found + needle.length;
-            }
-            if (hits.length) {
-              excerptStart = Math.max(0, hits[0].start - 34);
-              const excerptEnd = Math.min(text.length, hits[0].end + 114);
-              excerpt = text.slice(excerptStart, excerptEnd);
-              hits = hits.filter(hit => hit.start >= excerptStart && hit.end <= excerptEnd)
-                .map(hit => ({ start: hit.start - excerptStart, end: hit.end - excerptStart }));
-            }
+      if (text) {
+        for (const match of text.matchAll(pattern)) {
+          const start = match.index;
+          const end = start + match[0].length;
+          if (!matchCount) {
+            excerptStart = Math.max(0, start - 34);
+            excerpt = text.slice(excerptStart, end + 114);
           }
-        } catch { partial = true; }
-      } else if (budget <= 0) partial = true;
+          if (hits.length < 50 && end <= excerptStart + excerpt.length) {
+            hits.push({ start: start - excerptStart, end: end - excerptStart });
+          }
+          if (++matchCount === 1000) break;
+        }
+      }
       if (filenameHit || excerpt) winners.push({ ...entry, excerpt, excerptStart, hits, matchCount });
+      if (winners.length >= 80) {
+        if (index < files.length) partial = true;
+        break;
+      }
     }
     return { matches: winners, partial };
   }
@@ -673,25 +701,18 @@ export async function openNotesStore(dataDirectory) {
     const byPath = new Map(documents.flatMap(entry => [[entry.path, entry.path], [stem(entry.path), entry.path]]));
     const siblings = documents.filter(entry => stem(entry.name) === stem(path.posix.basename(relative)));
     const links = [];
-    let budget = MAX_SEARCH_BYTES;
-    for (const entry of documents) {
-      signal?.throwIfAborted();
-      if (links.length >= 80 || budget <= 0) break;
-      if (entry.path === relative) continue;
-      try {
-        const file = await resolveEntry(directory, entry.path);
-        if (file.stat.size > budget || file.stat.size > MAX_NOTE) continue;
-        const { text, size } = await readText(file.absolute);
-        budget -= size;
-        const references = text.matchAll(/\[\[([^|\]#\r\n]+)[^\]\r\n]*\]\]|\]\(\s*(?:<([^>\r\n]+)>|([^\s)\r\n]+))/g);
-        for (const ref of references) {
-          const link = (ref[1] ?? ref[2] ?? ref[3]).trim();
-          let linked;
-          try { linked = byPath.get(entryPath(entry.path, link)); } catch { continue; }
-          if (!linked && ref[1]) linked = byPath.get(link) ?? (siblings.length === 1 && stem(siblings[0].name) === link ? siblings[0].path : '');
-          if (linked === relative) { links.push(entry); break; }
-        }
-      } catch { /* Files can disappear or be replaced while scanning. */ }
+    const candidates = documents.filter(entry => entry.path !== relative);
+    for await (const { entry, text } of scanDocuments(directory, candidates, signal)) {
+      if (!text) continue;
+      const references = text.matchAll(/\[\[([^|\]#\r\n]+)[^\]\r\n]*\]\]|\]\(\s*(?:<([^>\r\n]+)>|([^\s)\r\n]+))/g);
+      for (const ref of references) {
+        const link = (ref[1] ?? ref[2] ?? ref[3]).trim();
+        let linked;
+        try { linked = byPath.get(entryPath(entry.path, link)); } catch { continue; }
+        if (!linked && ref[1]) linked = byPath.get(link) ?? (siblings.length === 1 && stem(siblings[0].name) === link ? siblings[0].path : '');
+        if (linked === relative) { links.push(entry); break; }
+      }
+      if (links.length >= 80) break;
     }
     return links;
   }
