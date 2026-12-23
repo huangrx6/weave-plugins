@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Highlighter, ListTree,
   Maximize2, Minimize2, MousePointer2, PanelLeft, Pencil, RotateCw, Search, Type, Undo2, X,
   ZoomIn, ZoomOut,
 } from 'lucide-react';
+import type { PDFPageProxy } from 'pdfjs-dist';
+import { anchoredPdfScroll, fitPdfWidth, layoutPdf, pdfPageRange, rotatedSize, type PageBox, type PageSize } from './pdfLayout';
 import { message } from '../bridge';
 import { dataUrlToUint8Array, saveAttachmentBytes, type EditorWorkspaceProps } from './doc-utils';
 
@@ -43,7 +45,9 @@ function PdfPageTile({
   searchQuery,
   annotations,
   onAddAnnotation,
-  onVisible,
+  box,
+  onMeasure,
+  onEditPage,
 }: {
   doc: PdfDocHandle;
   pdfjs: any;
@@ -55,103 +59,100 @@ function PdfPageTile({
   searchQuery: string;
   annotations: PdfAnnotation[];
   onAddAnnotation: (ann: PdfAnnotation) => void;
-  onVisible: (page: number) => void;
+  box: PageBox;
+  onMeasure: (num: number, size: PageSize) => void;
+  onEditPage: (num: number | null) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasHost = useRef<HTMLDivElement>(null);
+  const bitmap = useRef<{ page: PDFPageProxy; scale: number; rotation: number } | null>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(pageNumber <= 3);
-  const [size, setSize] = useState<{ w: number; h: number }>({ w: 680 * scale, h: 920 * scale });
+  const [page, setPage] = useState<PDFPageProxy | null>(null);
+  const [textReady, setTextReady] = useState(false);
   const [draftBox, setDraftBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [draftInk, setDraftInk] = useState<Array<{ x: number; y: number }>>([]);
   const [textInput, setTextInput] = useState<{ x: number; y: number; value: string } | null>(null);
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setInView(true);
-            if (entry.intersectionRatio > 0.35) onVisible(pageNumber);
-          }
-        }
-      },
-      { rootMargin: '500px 0px', threshold: [0.01, 0.4] },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [pageNumber, onVisible]);
-
-  useEffect(() => {
-    if (!inView) return;
     let cancelled = false;
-    let renderTask: { cancel?: () => void } | null = null;
-    let textLayerInstance: { cancel?: () => void } | null = null;
-
-    async function paint() {
-      const page = await doc.getPage(pageNumber);
+    void doc.getPage(pageNumber).then((value: PDFPageProxy) => {
       if (cancelled) return;
-      const baseRot = (page.rotate || 0) + extraRotation;
-      const viewport = page.getViewport({ scale, rotation: baseRot % 360 });
-      const w = Math.floor(viewport.width);
-      const h = Math.floor(viewport.height);
-      setSize({ w, h });
+      const { width, height } = value.getViewport({ scale: 1 });
+      onMeasure(pageNumber, { width, height });
+      setPage(value);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [doc, pageNumber, onMeasure]);
 
-      const canvas = canvasRef.current;
-      if (!canvas || cancelled) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderTask = page.render({ canvasContext: ctx, viewport, canvas });
-        await (renderTask as any).promise;
-      }
+  const rotation = ((page?.rotate || 0) + extraRotation) % 360;
+  useEffect(() => {
+    const host = canvasHost.current;
+    if (!page || !host) return;
+    const last = bitmap.current;
+    if (last?.page === page && last.scale === scale && last.rotation === rotation) return;
+    let cancelled = false;
+    let task: ReturnType<PDFPageProxy['render']> | undefined;
+
+    // Scale the last completed bitmap immediately. Only swap in a new one when
+    // PDF.js has finished, so cancelled zooms never clear the visible page.
+    const paint = async () => {
+      const viewport = page.getViewport({ scale, rotation });
+      const { width, height } = viewport;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16_000_000 / (width * height)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(width * ratio));
+      canvas.height = Math.max(1, Math.floor(height * ratio));
+      task = page.render({ canvas, viewport, transform: [canvas.width / width, 0, 0, canvas.height / height, 0, 0] });
+      await task.promise;
       if (cancelled) return;
+      host.replaceChildren(canvas);
+      bitmap.current = { page, scale, rotation };
+    };
 
-      // Render selectable text layer on top of canvas
-      const textHost = textLayerRef.current;
-      if (textHost && pdfjs.TextLayer) {
-        textHost.innerHTML = '';
-        textHost.style.width = `${w}px`;
-        textHost.style.height = `${h}px`;
-        textHost.style.setProperty('--scale-factor', String(scale));
-        const textContent = await page.getTextContent();
-        if (cancelled) return;
-        const tl = new pdfjs.TextLayer({
-          textContentSource: textContent,
-          container: textHost,
-          viewport,
-        });
-        textLayerInstance = tl;
-        await tl.render();
-      }
-    }
-
-    void paint().catch(() => {});
+    const delay = last?.page === page && last.rotation === rotation ? 120 : 0;
+    const timer = window.setTimeout(() => {
+      void paint().catch(error => {
+        if (!cancelled) console.warn('PDF page render failed', pageNumber, error);
+      });
+    }, delay);
     return () => {
       cancelled = true;
-      try { renderTask?.cancel?.(); } catch { /* ignore */ }
-      try { textLayerInstance?.cancel?.(); } catch { /* ignore */ }
+      window.clearTimeout(timer);
+      task?.cancel();
     };
-  }, [doc, pdfjs, pageNumber, scale, extraRotation, inView]);
+  }, [page, pageNumber, scale, rotation]);
 
-  // Apply search highlights on rendered text layer spans
+  // Text coordinates are in PDF units. Zoom their container without extracting
+  // or laying out every span again on each click.
   useEffect(() => {
     const host = textLayerRef.current;
-    if (!host) return;
+    if (!host || !page || !pdfjs.TextLayer) return;
+    setTextReady(false);
+    const layer = new pdfjs.TextLayer({
+      textContentSource: page.streamTextContent(),
+      container: host,
+      viewport: page.getViewport({ scale: 1, rotation }),
+    });
+    let cancelled = false;
+    void layer.render().then(() => {
+      if (!cancelled) setTextReady(true);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      layer.cancel();
+      host.replaceChildren();
+    };
+  }, [page, pdfjs, rotation]);
+
+  useEffect(() => {
+    const host = textLayerRef.current;
+    if (!host || !textReady) return;
     const needle = searchQuery.trim().toLowerCase();
-    for (const span of Array.from(host.querySelectorAll('span'))) {
-      const hit = Boolean(needle && (span.textContent || '').toLowerCase().includes(needle));
-      span.classList.toggle('is-search-hit', hit);
+    for (const span of host.querySelectorAll(needle ? 'span' : '.is-search-hit')) {
+      span.classList.toggle('is-search-hit', Boolean(needle && span.textContent?.toLowerCase().includes(needle)));
     }
-  }, [searchQuery, inView, scale, extraRotation]);
+  }, [searchQuery, textReady]);
 
   const toNorm = (clientX: number, clientY: number) => {
     const rect = wrapRef.current!.getBoundingClientRect();
@@ -231,6 +232,7 @@ function PdfPageTile({
         size: 13,
       });
     }
+    onEditPage(null);
     setTextInput(null);
   }
 
@@ -239,13 +241,14 @@ function PdfPageTile({
       ref={wrapRef}
       id={`pdf-page-${pageNumber}`}
       className={`notes-pdf-page${tool !== 'select' ? ' is-annotating' : ''}`}
-      style={{ width: size.w, height: size.h }}
+      style={box}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
-      <canvas ref={canvasRef} className="notes-pdf-canvas" />
-      <div ref={textLayerRef} className={`notes-pdf-text-layer${tool !== 'select' ? ' is-inert' : ''}`} />
+      <div ref={canvasHost} className="notes-pdf-canvas" />
+      <div ref={textLayerRef} className={`notes-pdf-text-layer${tool !== 'select' ? ' is-inert' : ''}`}
+        style={{ scale: String(scale * (page?.userUnit || 1)) }} />
 
       {/* SVG overlay for vector annotations */}
       <svg className="notes-pdf-annot-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -313,11 +316,12 @@ function PdfPageTile({
           placeholder="输入批注文字，回车确认"
           value={textInput.value}
           onChange={e => setTextInput(cur => cur && { ...cur, value: e.target.value })}
+          onFocus={() => onEditPage(pageNumber)}
           onBlur={commitText}
           onPointerDown={e => e.stopPropagation()}
           onKeyDown={e => {
             if (e.key === 'Enter') { e.preventDefault(); commitText(); }
-            if (e.key === 'Escape') { e.preventDefault(); setTextInput(null); }
+            if (e.key === 'Escape') { e.preventDefault(); onEditPage(null); setTextInput(null); }
           }}
         />
       )}
@@ -517,10 +521,13 @@ export default function PdfWorkspace({
   const [pdfBytes, setPdfBytes] = useState<Uint8Array>(() => dataUrlToUint8Array(attachment.dataUrl || ''));
   const [doc, setDoc] = useState<PdfDocHandle | null>(null);
   const [pdfjs, setPdfjs] = useState<any>(null);
-  const [numPages, setNumPages] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [scale, setScale] = useState(1);
-  const [autoFit, setAutoFit] = useState(true);
+  const numPages = doc?.numPages ?? 0;
+  const [pageSizes, setPageSizes] = useState<PageSize[]>([]);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [editingPage, setEditingPage] = useState<number | null>(null);
+  const [range, setRange] = useState({ start: 0, end: 1, current: 1 });
+  const currentPage = range.current;
+  const [manualScale, setManualScale] = useState<number | null>(null);
   const [presentingPage, setPresentingPage] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<'pages' | 'outline'>('pages');
@@ -547,7 +554,7 @@ export default function PdfWorkspace({
     setPdfBytes(dataUrlToUint8Array(attachment.dataUrl || ''));
     setAnnotations([]);
     setRotations({});
-    setAutoFit(true);
+    setManualScale(null);
     setPresentingPage(null);
     revisionRef.current = attachment.revision || '';
   }, [attachment.path, attachment.dataUrl, attachment.revision]);
@@ -583,22 +590,15 @@ export default function PdfWorkspace({
       task = loadingTask;
       const loaded = await loadingTask.promise;
       if (cancelled) { await loadingTask.destroy(); return; }
-      // Compute initial fit-width scale from page 1 before first render so wide/landscape PDFs never clip
-      try {
-        const firstPage = await loaded.getPage(1);
-        if (!cancelled) {
-          const vp = firstPage.getViewport({ scale: 1, rotation: (firstPage.rotate || 0) % 360 });
-          const containerW = scrollRef.current?.clientWidth || Math.max(420, window.innerWidth - 460);
-          const avail = Math.max(300, containerW - 44);
-          const initialScale = Math.max(0.35, Math.min(2.4, Number((avail / vp.width).toFixed(2))));
-          setScale(initialScale);
-        }
-      } catch { /* fallback to default scale */ }
+      // Estimate unseen pages from page one. Only request actual sizes as pages approach.
+      const first = await loaded.getPage(1);
       if (cancelled) return;
+      const { width, height } = first.getViewport({ scale: 1 });
+      setPageSizes(Array(loaded.numPages).fill({ width, height }));
       setPdfjs(mod);
       setDoc(loaded);
-      setNumPages(loaded.numPages);
-      setCurrentPage(1);
+      setRange({ start: 0, end: 1, current: 1 });
+      setEditingPage(null);
       setLoading(false);
 
       // Extract outline if present
@@ -661,39 +661,70 @@ export default function PdfWorkspace({
     return () => { active = false; };
   }, [searchQuery, doc]);
 
-  const scrollToPage = useCallback((pageNum: number) => {
-    const clamped = Math.max(1, Math.min(numPages || 1, pageNum));
-    setCurrentPage(clamped);
-    const el = document.getElementById(`pdf-page-${clamped}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [numPages]);
+  const measurePage = useCallback((num: number, size: PageSize) => {
+    setPageSizes(sizes => {
+      const old = sizes[num - 1];
+      if (!old || (old.width === size.width && old.height === size.height)) return sizes;
+      const next = sizes.slice();
+      next[num - 1] = size;
+      return next;
+    });
+  }, []);
 
-  const fitWidth = useCallback(async () => {
-    if (!doc || !scrollRef.current) return;
-    const pageNum = Math.max(1, Math.min(doc.numPages, currentPage));
-    const page = await doc.getPage(pageNum);
-    const vp = page.getViewport({ scale: 1, rotation: ((page.rotate || 0) + (rotations[pageNum] || 0)) % 360 });
-    const avail = Math.max(300, scrollRef.current.clientWidth - 44);
-    const next = Math.max(0.35, Math.min(2.4, Number((avail / vp.width).toFixed(2))));
-    setScale(prev => (Math.abs(prev - next) >= 0.01 ? next : prev));
-  }, [doc, currentPage, rotations]);
+  useLayoutEffect(() => {
+    const el = scrollRef.current!;
+    const measure = () => {
+      const width = el.clientWidth, height = el.clientHeight;
+      if (!width || !height) return;
+      setViewport(prev => prev.width === width && prev.height === height ? prev : { width, height });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, []);
 
-  // Keep PDF fitted to width when resizing container or toggling the sidebar while autoFit is active
-  useEffect(() => {
-    if (!autoFit || !doc || !scrollRef.current) return;
-    let raf = 0;
-    const scheduleFit = () => {
-      window.cancelAnimationFrame(raf);
-      raf = window.requestAnimationFrame(() => { void fitWidth(); });
-    };
-    scheduleFit();
-    const obs = new ResizeObserver(scheduleFit);
-    obs.observe(scrollRef.current);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      obs.disconnect();
-    };
-  }, [autoFit, doc, sidebarOpen, fitWidth]);
+  const sizes = useMemo(() => pageSizes.map((size, i) => rotatedSize(size, rotations[i + 1] || 0)), [pageSizes, rotations]);
+  const fit = sizes[currentPage - 1] ? fitPdfWidth(viewport.width, sizes[currentPage - 1].width) : 1;
+  const scale = manualScale ?? fit;
+  const layout = useMemo(() => layoutPdf(sizes, scale, viewport), [sizes, scale, viewport]);
+  const activeView = useRef<{ doc: PdfDocHandle; layout: typeof layout } | null>(null);
+  const scroll = useRef({ top: 0, left: 0 });
+
+  const updateRange = useCallback(() => {
+    const el = scrollRef.current;
+    const view = activeView.current;
+    if (!el || !view) return;
+    scroll.current = { top: el.scrollTop, left: el.scrollLeft };
+    const next = pdfPageRange(view.layout, el.scrollTop);
+    setRange(prev => prev.start === next.start && prev.end === next.end && prev.current === next.current ? prev : next);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!doc || !el) return;
+    const prev = activeView.current;
+    const target = prev?.doc === doc
+      ? anchoredPdfScroll(prev.layout, layout, scroll.current)
+      : { top: 0, left: 0 };
+    activeView.current = { doc, layout };
+    el.scrollTo({ ...target, behavior: 'instant' });
+    updateRange();
+  }, [layout, doc, updateRange]);
+
+  function scrollToPage(pageNum: number) {
+    // Search may finish after the user has zoomed. Navigate using the latest layout.
+    const target = activeView.current?.layout.pages[pageNum - 1];
+    const el = scrollRef.current;
+    if (!el || !target) return;
+    const top = target.top - Math.max(0, (el.clientHeight - target.height) / 2);
+    el.scrollTo({ top, left: Math.min(el.scrollLeft, target.left + target.width - el.clientWidth), behavior: 'instant' });
+    updateRange();
+  }
+
+  function zoom(step: number) {
+    setManualScale(value => Math.max(0.35, Math.min(2.6, +((value ?? fit) + step).toFixed(2))));
+  }
 
   // Persist edits (highlights, text notes, ink strokes, page rotations) into real PDF bytes via pdf-lib
   const performSave = useCallback(async () => {
@@ -808,6 +839,10 @@ export default function PdfWorkspace({
 
   const pageNumbers = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages]);
 
+  const mountedPages = pageNumbers.slice(range.start, range.end);
+  // Keep a focused text annotation alive if the user scrolls away while typing.
+  if (editingPage && !mountedPages.includes(editingPage)) mountedPages.push(editingPage);
+
   return (
     <div className="doc-viewer-body is-pdf" data-paper={paper} data-scheme={scheme}>
       <div className="doc-subbar">
@@ -851,10 +886,10 @@ export default function PdfWorkspace({
             <Search size={14} />
           </button>
           <div className="doc-zoom">
-            <button type="button" onClick={() => { setAutoFit(false); setScale(s => Math.max(0.35, +(s - 0.15).toFixed(2))); }} aria-label="缩小"><ZoomOut size={14} /></button>
+            <button type="button" disabled={scale <= 0.35} onClick={() => zoom(-0.15)} aria-label="缩小"><ZoomOut size={14} /></button>
             <span>{Math.round(scale * 100)}%</span>
-            <button type="button" onClick={() => { setAutoFit(false); setScale(s => Math.min(2.6, +(s + 0.15).toFixed(2))); }} aria-label="放大"><ZoomIn size={14} /></button>
-            <button type="button" className={autoFit ? 'is-active' : ''} onClick={() => { setAutoFit(true); void fitWidth(); }}>适宽</button>
+            <button type="button" disabled={scale >= 2.6} onClick={() => zoom(0.15)} aria-label="放大"><ZoomIn size={14} /></button>
+            <button type="button" className={manualScale === null ? 'is-active' : ''} aria-pressed={manualScale === null} onClick={() => setManualScale(null)}>适宽</button>
           </div>
         </div>
       </div>
@@ -933,23 +968,27 @@ export default function PdfWorkspace({
           </aside>
         )}
 
-        <div className="notes-pdf-scroll" ref={scrollRef}>
-          {doc && pdfjs && pageNumbers.map(num => (
-            <PdfPageTile
-              key={num}
-              doc={doc}
-              pdfjs={pdfjs}
-              pageNumber={num}
-              scale={scale}
-              extraRotation={rotations[num] || 0}
-              tool={tool}
-              color={color}
-              searchQuery={searchQuery}
-              annotations={annotations.filter(a => a.page === num)}
-              onAddAnnotation={ann => setAnnotations(prev => [...prev, ann])}
-              onVisible={setCurrentPage}
-            />
-          ))}
+        <div className="notes-pdf-scroll" ref={scrollRef} onScroll={updateRange}>
+          <div className="notes-pdf-stack" style={{ width: layout.width, height: layout.height }}>
+            {doc && pdfjs && mountedPages.map(num => (
+              <PdfPageTile
+                key={num}
+                doc={doc}
+                pdfjs={pdfjs}
+                pageNumber={num}
+                scale={scale}
+                extraRotation={rotations[num] || 0}
+                tool={tool}
+                color={color}
+                searchQuery={searchQuery}
+                annotations={annotations.filter(a => a.page === num)}
+                onAddAnnotation={ann => setAnnotations(prev => [...prev, ann])}
+                box={layout.pages[num - 1]}
+                onMeasure={measurePage}
+                onEditPage={setEditingPage}
+              />
+            ))}
+          </div>
         </div>
       </div>
       {presentingPage !== null && doc && numPages > 0 && (

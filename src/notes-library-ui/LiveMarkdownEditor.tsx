@@ -754,7 +754,7 @@ export function LiveMarkdownEditor({
     },
     onBlur: ({ event }) => {
       const related = event.relatedTarget as HTMLElement | null;
-      if (related?.closest('.typora-slash-popover, .typora-embed-popover, .typora-bubble-menu, .typora-table-bar')) {
+      if (related?.closest('.typora-slash-popover, .typora-embed-popover, .typora-bubble-menu, .typora-table-bar, .typora-table-menu')) {
         return;
       }
       setSlash(null);

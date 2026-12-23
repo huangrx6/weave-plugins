@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
 import { createPortal } from 'react-dom';
 import { ReactRenderer, useEditorState, type Editor } from '@tiptap/react';
 import { Table, TableView } from '@tiptap/extension-table';
@@ -6,7 +7,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { cloneReadingContent } from './export-markdown';
-import { Maximize2, Minimize2, Minus, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Maximize2, Minimize2, Minus, Plus, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 // A soft break after each path segment keeps identifiers intact. Widgets
 // don't introduce invisible characters into selections or saved Markdown.
@@ -63,6 +64,7 @@ function TablePreview({ table, close }: { table: HTMLTableElement; close: () => 
 function TableTools({ editor, view }: { editor: Editor; view: TableView }) {
   const [wide, setWide] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   useLayoutEffect(() => {
     view.dom.classList.toggle('is-wide', wide);
   }, [view, wide]);
@@ -82,23 +84,43 @@ function TableTools({ editor, view }: { editor: Editor; view: TableView }) {
 
   return (
     <>
-      <div className="typora-table-bar" role="toolbar" aria-label="表格操作"
+      <div className="typora-table-bar" role="toolbar" aria-label="表格操作" aria-orientation="vertical"
         onMouseDown={event => event.preventDefault()}>
-        {editing && <>
-          <button type="button" title="下方插入行" onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={12} /><span>行</span></button>
-          <button type="button" title="右侧插入列" onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={12} /><span>列</span></button>
-          <button type="button" title="删除当前行" onClick={() => editor.chain().focus().deleteRow().run()}><Minus size={12} /><span>行</span></button>
-          <button type="button" title="删除当前列" onClick={() => editor.chain().focus().deleteColumn().run()}><Minus size={12} /><span>列</span></button>
-          <button type="button" title="删除表格" className="is-danger" onClick={() => editor.chain().focus().deleteTable().run()}><Trash2 size={12} /></button>
-          <span className="table-tool-divider" />
-        </>}
+        <button type="button" title="放大查看表格" aria-label="放大查看表格" onClick={() => setPreview(true)}>
+          <ZoomIn size={15} />
+        </button>
         <button type="button" aria-label={wide ? '恢复正文宽度' : '文档内全宽'} title={wide ? '恢复正文宽度' : '在文档中全宽显示'} aria-pressed={wide}
           onClick={() => setWide(!wide)}>
-          {wide ? <Minimize2 size={13} /> : <Maximize2 size={13} />}<span>{wide ? '还原' : '全宽'}</span>
+          {wide ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
-        <button type="button" title="放大查看表格" aria-label="放大查看表格" onClick={() => setPreview(true)}>
-          <ZoomIn size={14} /><span>放大</span>
-        </button>
+        {(editing || menuOpen) && (
+          <Menu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+            <Menu.Trigger type="button" title="更多表格操作" aria-label="更多表格操作"><Ellipsis size={16} /></Menu.Trigger>
+            <Menu.Portal container={view.dom.closest('.knowledge-app')}>
+              <Menu.Content className="notes-context-menu typora-table-menu" side="right" align="start"
+                sideOffset={6} collisionPadding={8} onCloseAutoFocus={event => event.preventDefault()}
+                onEscapeKeyDown={() => editor.commands.focus()}>
+                <Menu.Item className="context-menu-item" onSelect={() => editor.chain().focus().addRowAfter().run()}>
+                  <Plus size={14} />下方插入行
+                </Menu.Item>
+                <Menu.Item className="context-menu-item" onSelect={() => editor.chain().focus().addColumnAfter().run()}>
+                  <Plus size={14} />右侧插入列
+                </Menu.Item>
+                <Menu.Separator className="context-menu-sep" />
+                <Menu.Item className="context-menu-item" onSelect={() => editor.chain().focus().deleteRow().run()}>
+                  <Minus size={14} />删除当前行
+                </Menu.Item>
+                <Menu.Item className="context-menu-item" onSelect={() => editor.chain().focus().deleteColumn().run()}>
+                  <Minus size={14} />删除当前列
+                </Menu.Item>
+                <Menu.Separator className="context-menu-sep" />
+                <Menu.Item className="context-menu-item is-danger" onSelect={() => editor.chain().focus().deleteTable().run()}>
+                  <Trash2 size={14} />删除表格
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
+        )}
       </div>
       {preview && <TablePreview table={view.table} close={() => setPreview(false)} />}
     </>
