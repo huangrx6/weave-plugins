@@ -16,6 +16,8 @@ export type Tree = {
 export type Note = { path: string; format: 'markdown' | 'html'; text: string; revision: string; modifiedAt: string };
 export type SearchHit = { start: number; end: number };
 export type Search = {
+  nextOffset?: number | null;
+  incomplete?: boolean;
   matches: Array<Entry & { excerpt: string; excerptStart?: number; hits?: SearchHit[]; matchCount?: number }>;
   partial: boolean;
 };

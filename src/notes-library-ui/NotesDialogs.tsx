@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Folder, FolderInput } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Folder, FolderInput, History } from 'lucide-react';
 import { Dialog, DialogActions } from '../shared/Dialog';
-import type { Entry } from './bridge';
+import { message, request, type Entry } from './bridge';
 
 type MutationDialogProps = { busy: boolean; error: string; onClose: () => void };
 
@@ -85,4 +85,51 @@ export function MoveEntry({
       />
     </Dialog>
   );
+}
+
+type WriteEntry = {
+  id: string;
+  path: string;
+  isNew: boolean;
+  created: number;
+  status: 'saved' | 'pending' | 'undone';
+  undone: number | null;
+};
+
+export function WriteActivity({ library, revision, onClose, onUndo, busy, error }: MutationDialogProps & {
+  library: string;
+  revision: number;
+  onUndo: (id: string, path: string) => void;
+}) {
+  const [items, setItems] = useState<WriteEntry[]>();
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
+    let live = true;
+    void request<WriteEntry[]>('writeActivity', { library }).then(list => {
+      if (live) { setItems(list); setFailure(''); }
+    }).catch(reason => { if (live) setFailure(message(reason)); });
+    return () => { live = false; };
+  }, [library, revision]);
+  return <Dialog title="AI 写入记录" icon={History} busy={busy} onClose={onClose} wide>
+    <div className="dialog-content">
+      <p>当前库保留最近 50 次写入。撤销修改会恢复原文，撤销新建会将笔记移到废纸篓。</p>
+      {(error || failure) && <p role="alert">{error || failure}</p>}
+      {!items && !failure && <p>正在读取记录…</p>}
+      {items?.length === 0 && <p>还没有 AI 写入记录。</p>}
+      {!!items?.length && <ol className="note-write-history">
+        {items.map(item => <li key={item.id}>
+          <div>
+            <strong>{item.path}</strong>
+            <small>{item.isNew ? '新建' : '修改'} · {new Date(item.created).toLocaleString('zh-CN')}</small>
+          </div>
+          {item.status === 'saved'
+            ? <button className="secondary" type="button" disabled={busy} onClick={() => onUndo(item.id, item.path)}
+              aria-label={'撤销' + (item.isNew ? '新建' : '修改') + ' ' + item.path}>撤销{item.isNew ? '新建' : '修改'}</button>
+            : <small title={item.undone ? new Date(item.undone).toLocaleString('zh-CN') : undefined}>
+              {item.status === 'undone' ? '已撤销' : '写入未确认'}
+            </small>}
+        </li>)}
+      </ol>}
+    </div>
+  </Dialog>;
 }

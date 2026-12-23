@@ -48,6 +48,7 @@ const els = {
   dismiss: $('#dismiss'),
   customToggle: $('#custom-toggle'),
   custom: $('#custom'),
+  wakeForAI: $('#opt-ai'),
   tabDuration: $('#tab-duration'),
   tabUntil: $('#tab-until'),
   formDuration: $('#form-duration'),
@@ -91,10 +92,12 @@ const BATTERY_POLICY_SHORT = {
   keep: '拔电保持',
 };
 
+let readingDiagnosis = false;
 let state = null;
 let writable = false;
 let failure = '';
 let busy = false;
+let pendingOptions;
 let reportedHeight = 0;
 let countdownTimer;
 
@@ -165,7 +168,7 @@ function updateLiveTimer() {
 }
 
 function renderHero(error) {
-  const hasSession = Boolean(state && state.mode !== 'off');
+  const hasSession = Boolean(state && (state.mode !== 'off' || state.active));
   const isTimed = hasDeadline();
   syncCountdown();
 
@@ -180,7 +183,7 @@ function renderHero(error) {
     : state.paused ? '防休眠已暂停'
     : state.active ? '防休眠已开启'
     : hasSession ? '防休眠未生效' : '防休眠已关闭';
-  els.retry.hidden = !error;
+  els.retry.hidden = !error && !state?.storageWarning;
   els.primaryToggle.hidden = !state;
   els.primaryToggle.textContent = hasSession ? '关闭' : '开启';
   els.progressWrap.hidden = !isTimed;
@@ -192,9 +195,9 @@ function renderHero(error) {
     els.heroTag.textContent = `唤醒至${day}${when}`;
   }
   if (!isTimed) {
-    els.heroValue.textContent = !state ? '防休眠' : hasSession ? '持续唤醒' : '正常休眠';
+    els.heroValue.textContent = !state ? '防休眠' : state.mode === 'off' && state.active ? '等待释放' : state.mode === 'automatic' ? 'AI 任务中' : hasSession ? '持续唤醒' : '正常休眠';
   }
-  els.heroSub.textContent = error || (state?.paused ? '电池供电已暂停，插电后自动恢复' : '');
+  els.heroSub.textContent = error || state?.storageWarning || (state?.paused ? '电池供电已暂停，插电后自动恢复' : '');
   els.heroSub.hidden = !els.heroSub.textContent;
 }
 
@@ -241,7 +244,8 @@ function render() {
   if (state?.lastAutoReason) els.noticeText.textContent = state.lastAutoReason;
 
   if (state) {
-    const options = state.options || {};
+    const options = { ...state.options, ...pendingOptions };
+    els.wakeForAI.checked = Boolean(options.wakeForAI);
     els.displaySleep.checked = Boolean(options.allowDisplaySleep);
     els.displaySleepSub.textContent = options.allowDisplaySleep
       ? '屏幕熄灭后，电脑仍保持唤醒'
@@ -298,6 +302,8 @@ function render() {
     els.custom.dataset.initialized = '1';
   }
   els.dismiss.disabled = disabled;
+  $('#diagnose').disabled = !writable || !state;
+  $('#diagnosis-refresh').disabled = disabled || readingDiagnosis;
   els.retry.disabled = busy;
   reportHeight();
 }
@@ -320,6 +326,7 @@ const transport = createTransport({
 async function run(method, params) {
   if (!writable || busy) return;
   busy = true;
+  pendingOptions = method === 'updateOptions' ? params : undefined;
   failure = '';
   render();
   try {
@@ -329,6 +336,7 @@ async function run(method, params) {
     failure = error?.message || '操作失败';
   } finally {
     busy = false;
+    pendingOptions = undefined;
     render();
   }
 }
@@ -359,7 +367,7 @@ function selectTab(until) {
 
 els.primaryToggle.addEventListener('click', () => {
   setCustomOpen(false);
-  if (state && state.mode !== 'off') void run('stop');
+  if (state && (state.mode !== 'off' || state.active)) void run('stop');
   else void run('startIndefinite');
 });
 els.extend15.addEventListener('click', () => void run('extend', { minutes: 15 }));
@@ -442,6 +450,7 @@ bindStart(els.formUntil, () => {
 });
 
 const switchBindings = [
+  [els.wakeForAI, () => ({ wakeForAI: els.wakeForAI.checked })],
   [els.displaySleep, () => ({ allowDisplaySleep: els.displaySleep.checked })],
   [els.screenSaver, () => ({ screenSaverEnabled: els.screenSaver.checked })],
   [els.stopLidBattery, () => ({ stopLidOnBattery: els.stopLidBattery.checked })],
@@ -456,9 +465,53 @@ els.lidSwitch.addEventListener('change', () => {
   void run('setLidEnabled', { enabled: els.lidSwitch.checked });
 });
 
+async function diagnose() {
+  if (readingDiagnosis || !actionable()) return;
+  readingDiagnosis = true;
+  $('#diagnosis-refresh').disabled = true;
+  $('#diagnosis-title').textContent = '正在检查…';
+  $('#diagnosis-info').replaceChildren();
+  $('#diagnosis-owners').replaceChildren();
+  $('#diagnosis-scope').textContent = '';
+  try {
+    const result = await transport.invoke('diagnose', {});
+    $('#diagnosis-title').textContent = result.summary;
+    $('#diagnosis-info').textContent = [result.plugin, result.lastAutoReason].filter(Boolean).join('。');
+    for (const item of result.owners) {
+      const row = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      const label = document.createElement('span');
+      label.textContent = item.system && item.display ? '系统和屏幕' : item.system ? '保持唤醒' : '屏幕常亮';
+      row.append(name, label);
+      $('#diagnosis-owners').append(row);
+    }
+    const time = new Date(result.checkedAt).toLocaleTimeString('zh-CN', { hourCycle: 'h23' });
+    $('#diagnosis-scope').textContent = time + ' · ' + result.scope;
+  } catch {
+    $('#diagnosis-title').textContent = '检查失败，请刷新重试';
+  } finally {
+    readingDiagnosis = false;
+    $('#diagnosis-refresh').disabled = !actionable();
+    reportHeight();
+  }
+}
+
+$('#diagnose').onclick = () => {
+  const open = $('#diagnosis').hidden;
+  $('#diagnosis').hidden = !open;
+  $('#diagnose').setAttribute('aria-expanded', String(open));
+  if (open) void diagnose();
+  reportHeight();
+};
+$('#diagnosis-refresh').onclick = diagnose;
+
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  if (!els.guardBody.hidden) {
+  if (!$('#diagnosis').hidden) {
+    $('#diagnose').click();
+    $('#diagnose').focus();
+  } else if (!els.guardBody.hidden) {
     els.guardToggle.click();
     els.guardToggle.focus();
   } else if (!els.custom.hidden) {

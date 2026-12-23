@@ -7,6 +7,7 @@
  */
 
 import crypto from 'node:crypto';
+import { updateChangelogs } from './changelogs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,10 @@ const ICONS_DIR = path.join(SITE_DIR, 'icons');
 const PREVIEWS_SRC_DIR = path.join(ROOT, 'previews');
 const PREVIEWS_SITE_DIR = path.join(SITE_DIR, 'previews');
 const WEBSITE_SRC_DIR = path.join(ROOT, 'website');
+
+const METRICS_EXTENSIONS = new Set([
+  'studio.task-board', 'studio.notes-library', 'studio.excalidraw', 'studio.keep-awake',
+]);
 
 const ZIP_LOCAL_FILE = 0x04034b50;
 const ZIP_CENTRAL_DIRECTORY = 0x02014b50;
@@ -318,6 +323,7 @@ function renderIndexHtml(registry) {
 }
 
 function main() {
+  updateChangelogs(ROOT);
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   fs.rmSync(SITE_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -343,8 +349,20 @@ function main() {
       : manifest.provides?.extension
         ? path.join(packageDir, 'extension')
         : '';
+    let access;
     if (extPath && fs.existsSync(extPath)) {
       const extManifest = JSON.parse(fs.readFileSync(path.join(extPath, 'pi-studio.extension.json'), 'utf8'));
+      const declaration = path.join(packageDir, 'access.json');
+      if (METRICS_EXTENSIONS.has(id)) {
+        fs.copyFileSync(path.join(ROOT, 'src/shared/local-metrics.mjs'), path.join(extPath, 'local-metrics.mjs'));
+      }
+      if (METRICS_EXTENSIONS.has(id) || fs.existsSync(declaration)) {
+        const details = JSON.parse(fs.readFileSync(declaration, 'utf8'));
+        for (const name of ['files', 'network', 'system']) {
+          if (typeof details[name] !== 'string' || !details[name].trim()) throw new Error('Missing ' + name + ' disclosure for ' + id);
+        }
+        access = { ...details, host: extManifest.permissions };
+      }
       if (extManifest.version !== manifest.version) {
         throw new Error(`Version mismatch for ${id}: plugin=${manifest.version}, extension=${extManifest.version}`);
       }
@@ -394,6 +412,7 @@ function main() {
       keywords: Array.isArray(meta.keywords) ? meta.keywords : [],
       ...(meta.media ? { media: meta.media } : {}),
       provides: summarizeProvides(manifest, packageDir),
+      ...(access ? { access } : {}),
     };
 
     remotePlugins.push({

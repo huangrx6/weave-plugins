@@ -222,10 +222,11 @@ test('quick task scheduling, Today, important, overdue and transactional bulk ed
   assert.deepEqual(store.get(b.id).projects, ['上线']);
 });
 
-test('wake control remains global without chat hooks or a selected conversation', (t) => {
+test('wake control stays global with optional generation hooks and no selected conversation', (t) => {
   const url = new URL('../packages/keep-awake/extension/pi-studio.extension.json', import.meta.url);
   const { permissions, contributes } = JSON.parse(fs.readFileSync(url, 'utf8'));
-  assert.deepEqual(permissions.sort(), ['ui.commands', 'ui.data', 'ui.panels']);
+  assert.deepEqual(permissions.sort(), ['agent.hooks', 'agent.tools', 'ui.commands', 'ui.data', 'ui.panels']);
+  assert.deepEqual(contributes.tools.map(tool => tool.name), ['keep_awake_status']);
   const chip = contributes.panels.find((panel) => panel.slot === 'tool.widget');
   const detail = contributes.panels.find((panel) => panel.id === chip.details);
   assert.equal(detail.slot, 'session.detail');
@@ -274,4 +275,53 @@ test('offline empty states ship the same full-size illustrations as the catalog'
     assert.equal(files.length, 1, name);
     assert.ok(fs.readFileSync(new URL(files[0], ui)).equals(art), name);
   }
+});
+
+test('board reads page visible objects with bindings and reject changes between pages', async t => {
+  const ext = activate({ dataDirectory: directory(t) });
+  const scene = ext.dataSources.scene;
+  const { boardId: boardRef } = scene.invoke({}, 'createBoard', { title: '大型画板' });
+  const elements = Array.from({ length: 210 }, (_, n) => ({
+    type: 'text', id: 'a' + n, text: '节点说明' + n, x: n, y: 50, width: 12, height: 20,
+  }));
+  elements.push({ ...elements[0], id: 'deleted', isDeleted: true },
+    { ...elements[1], id: 'shape', type: 'rectangle' },
+    { ...elements[2], id: 'label', containerId: 'shape', text: '边界节点' },
+    { ...elements[3], id: 'connector', type: 'arrow', startBinding: { elementId: 'shape' } },
+    { ...elements[4], id: 'frame', type: 'frame', name: '分组' });
+  const save = revision => scene.invoke({}, 'save', { boardId: boardRef, revision, scene: { elements } });
+  save(0);
+  const tool = ext.durableExtension.tools.find(item => item.name === 'excalidraw_read');
+  const read = async args => JSON.parse((await tool.execute({ boardRef, ...args })).output[0].text);
+  const first = await read({});
+  assert.ok(first.nextOffset > 0);
+  const pages = [first];
+  while (pages.at(-1).nextOffset !== null) {
+    assert.ok(pages.length < 10);
+    pages.push(await read({ offset: pages.at(-1).nextOffset, revision: first.revision }));
+  }
+  assert.deepEqual(pages.flatMap(p => p.annotations.map(x => x.id)), elements.slice(0, 210).map(x => x.id));
+  assert.equal(pages.flatMap(p => p.nodes)[0].label, '边界节点');
+  assert.equal(pages.flatMap(p => p.edges)[0].from, 'shape');
+  assert.equal(pages.flatMap(p => p.other)[0].name, '分组');
+  save(1);
+  await assert.rejects(read({ offset: first.nextOffset, revision: first.revision }), /版本/);
+  await assert.rejects(read({ offset: -1 }), /范围/);
+});
+
+test('panel mutations refresh the control center without sending scenes, including manual saves and deletes', async t => {
+  const scene = activate({ dataDirectory: directory(t) }).dataSources.scene;
+  const snapshots = [];
+  t.after(scene.subscribe({ viewParams: { surface: 'control-center' } }, data => snapshots.push(data.viewData)));
+  const run = (method, args) => scene.invoke({}, method, args);
+  const { boardId } = run('createBoard', { title: '草图' });
+  assert.equal(snapshots.at(-1)?.items[0]?.id, boardId);
+  run('renameBoard', { boardId, title: '处理流程' });
+  assert.equal(snapshots.at(-1).items[0].title, '处理流程');
+  const before = snapshots.length;
+  run('save', { boardId, revision: 0, scene: { elements: [] } });
+  assert.ok(snapshots.length > before);
+  assert.equal(snapshots.at(-1).items[0].scene, undefined);
+  run('deleteBoard', { boardId });
+  assert.equal(snapshots.at(-1).items.length, 0);
 });

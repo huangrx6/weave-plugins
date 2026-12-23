@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/task-board-ui"],
+  "compilerOptions": {
+    "rootDir": "src/task-board-ui",
+    "outDir": "packages/task-board/extension/ui",
+    "noEmit": false,
+    "noEmitOnError": true,
+    "allowJs": false
+  }
+}

@@ -129,7 +129,7 @@ def _check_style(style, where: str, issues: Issues) -> None:
                          f"{value!r} 不在档位里，可用 {list(palette.STYLE_AXES[key])}")
 
 
-def validate(spec: dict) -> Issues:
+def validate(spec: dict, *, mermaid=False) -> Issues:
     issues = Issues()
     if not isinstance(spec, dict):
         issues.error("NOT_OBJECT", "$", "规格必须是一个 JSON 对象")
@@ -229,6 +229,7 @@ def validate(spec: dict) -> Issues:
                          f"在节点的 group 字段里写上这个 id")
 
     # nodes
+    state = mermaid and dtype == "state"
     node_ids: set[str] = set()
     for ni, n in enumerate(nodes):
         where = f"$.nodes[{ni}]"
@@ -253,7 +254,7 @@ def validate(spec: dict) -> Issues:
         kind = n.get("kind")
         if kind is None:
             issues.error("MISSING_KIND", where, f"node {nid!r} 缺少 kind")
-        elif not isinstance(kind, str) or kind not in KINDS:
+        elif not isinstance(kind, str) or (kind not in KINDS and not (state and kind in ("start", "end"))):
             # 判失败而不是 fallback —— fallback 会让"颜色必须在板内"这条校验自己绕过自己
             issues.error("UNKNOWN_KIND", f"{where}.kind",
                          f"未知 kind {kind!r}；允许的取值（色板唯一真相源）：{sorted(KINDS)}")
@@ -332,7 +333,7 @@ def validate(spec: dict) -> Issues:
             elif e[end] not in node_ids:
                 issues.error("DANGLING_EDGE", f"{where}.{end}",
                              f"edge 指向不存在的 node {e[end]!r}")
-        if e.get("from") and e.get("from") == e.get("to") and dtype != "sequence":
+        if e.get("from") and e.get("from") == e.get("to") and dtype != "sequence" and not state:
             issues.error("SELF_LOOP", where, "edge 的起点和终点是同一个节点")
         for field in ("id", "label"):
             if field in e and not isinstance(e[field], str):
@@ -349,6 +350,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="校验 *.diagram.json 规格")
     ap.add_argument("spec", help="规格文件路径")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
+    ap.add_argument("--mermaid", action="store_true", help="允许 Mermaid 状态图的起止标记和自环")
     args = ap.parse_args(argv)
 
     try:
@@ -361,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"不是合法 JSON：{exc}", file=sys.stderr)
         return 2
 
-    issues = validate(spec)
+    issues = validate(spec, mermaid=args.mermaid)
 
     if args.json:
         print(json.dumps({"spec": args.spec, "error_count": len(issues.errors),

@@ -38,7 +38,8 @@ async function makeLibrary(t) {
   }
   const store = await openNotesStore(dataDir);
   await store.bind(root);
-  return { root, write, store, library: store.state().library.id, read: relative => fs.readFile(path.join(root, relative), 'utf8') };
+  t.after(() => store.close());
+  return { dataDir, root, write, store, library: store.state().library.id, read: relative => fs.readFile(path.join(root, relative), 'utf8') };
 }
 
 test('planLinkRewrites keeps relative links, wikilinks, aliases, anchors and embeds valid after a rename', () => {
@@ -363,4 +364,49 @@ test('library scans keep literal offsets, stable priority, fresh backlinks and c
   controller.abort();
   await assert.rejects(store.search(term, { signal: controller.signal }), { name: 'AbortError' });
   await assert.rejects(store.backlinks('00 Inbox/目标.md', { signal: controller.signal }), { name: 'AbortError' });
+});
+
+test('library tools expose every root entry and search hit, including hits beyond the first 80', async t => {
+  const { dataDir, write } = await makeLibrary(t);
+  for (let i = 0; i < 107; i++) {
+    await write((i % 3 ? '记录' : '分页') + i + '.md', '分页 ' + i);
+  }
+  const { activate } = await import('../packages/notes-library/extension/extension.mjs');
+  const ext = await activate({ dataDirectory: dataDir });
+  t.after(() => ext.cleanup?.());
+  const call = async (name, args) => JSON.parse((await ext.durableExtension.tools
+    .find(tool => tool.name === 'notes_library_' + name).execute(args)).output[0].text);
+  const root = await call('list', {});
+  assert.equal(root.rootEntries.length, 100);
+  assert.equal(root.nextOffset, 100);
+  assert.equal(root.partial, true);
+  const rest = await call('list', { offset: root.nextOffset });
+  assert.equal(rest.nextOffset, null);
+  const files = root.rootEntries.concat(rest.rootEntries).filter(x => x.kind === 'markdown');
+  assert.equal(new Set(files.map(x => x.path)).size, 107);
+  const first = await call('search', { query: '分页' });
+  const second = await call('search', { query: '分页', offset: first.nextOffset });
+  assert.equal(first.matches.length, 80);
+  assert.equal(first.partial, true);
+  assert.equal(second.matches.length, 27);
+  assert.equal(second.nextOffset, null);
+  assert.equal(second.partial, false);
+  assert.deepEqual(new Set(first.matches.concat(second.matches).map(x => x.path)), new Set(files.map(x => x.path)));
+  for (const name of ['list', 'search']) await assert.rejects(call(name, { query: '分页', offset: -1 }), /范围/);
+});
+
+test('long UTF-8 paths fit the navigation response without dropping the searchable tail', async () => {
+  const { treeForView } = await import('../packages/notes-library/extension/extension.mjs');
+  const shortTree = { entries: [{ path: '计划.md' }], partial: false };
+  assert.equal(treeForView(shortTree), shortTree);
+  const folder = ('知识库'.repeat(25) + '/').repeat(12);
+  const tree = { entries: Array.from({ length: 3500 }, (_, i) => ({
+    path: folder + i + '.md', parent: folder.slice(0, -1), name: i + '.md', kind: 'markdown',
+  })), partial: false };
+  const clipped = treeForView(tree);
+  assert.equal(clipped.partial, true);
+  assert.ok(Buffer.byteLength(JSON.stringify(clipped)) < 16 * 1024 * 1024);
+  assert.equal(tree.partial, false);
+  assert.equal(tree.entries.length, 3500);
+  assert.ok(clipped.entries.length > 0 && clipped.entries.length < tree.entries.length);
 });

@@ -46,6 +46,7 @@ test('task_board_get single id snapshot matches legacy output verbatim', async (
       title: 'Snapshot Task',
       details: 'A'.repeat(2500),
       status: 'in_progress',
+      actualStartAt: null, // Explicitly unknown in the legacy snapshot.
       priority: 'high',
       type: 'feature',
       projects: ['Alpha'],
@@ -444,4 +445,147 @@ test('summary counts a blocked task with progress once per section and project',
   for (const project of ['Alpha', 'constructor']) {
     assert.deepEqual(stats.byProject[project], { completed: 0, progressed: 1, blocked: 1 });
   }
+});
+
+test('direct creation in active and completed columns records the transition time', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const source = h.ext.dataSources['board-data'];
+  for (const [status, field] of [['in_progress', 'actualStartAt'], ['done', 'actualEndAt']]) {
+    const task = source.invoke({}, 'createTask', { title: '直接添加', status });
+    assert.equal(task[field], task.createdAt);
+    const backdated = source.invoke({}, 'createTask', { title: '补录', status, [field]: '2026-12-02T00:00:30.000Z' });
+    assert.equal(backdated[field], '2026-12-02T00:00:30.000Z');
+  }
+});
+
+test('historical reports cover direct creation in done or blocked without inventing actual dates', t => {
+  const h = createHarness('2026-12-09T12:05:00.000Z');
+  t.after(h.cleanup);
+  const source = h.ext.dataSources['board-data'];
+  const run = (method, args) => source.invoke({}, method, args);
+  const legacy = run('createTask', { title: '旧版已完成', status: 'done', actualEndAt: null });
+  const reopened = run('createTask', { title: '当天重新打开', status: 'done', actualEndAt: null });
+  run('reopenTask', { id: reopened.id, revision: reopened.revision });
+  const blocked = run('createTask', { title: '直接受阻', status: 'blocked' });
+  run('createTask', { title: '补录上月', status: 'done', actualEndAt: '2026-11-01T12:00:00.000Z' });
+  const day = new Date(legacy.createdAt);
+  const from = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const report = run('summarizePeriod', { from, to: from });
+  assert.deepEqual(report.completed.map(t => t.id), [legacy.id]);
+  assert.equal(report.completed[0].actualEndAt, null);
+  assert.ok(report.progressed.some(t => t.id === blocked.id));
+  assert.ok(report.blocked.some(t => t.id === blocked.id));
+});
+
+test('archive from a filtered column includes unloaded matches only and rejects a stale set atomically', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const source = h.ext.dataSources['board-data'];
+  const run = (method, args) => source.invoke({}, method, args);
+  const create = (title, project = 'A') => run('createTask', { title, projects: [project], status: 'done' });
+  const a = create('验收接口'), b = create('验收页面'), other = create('验收接口', 'B'), unrelated = create('测试');
+  const filter = { project: 'A', search: '验收', perColumn: true, columnLimits: { done: 1 } };
+  const current = () => source.read({ viewParams: filter }).viewData.columns.done;
+  const initial = current();
+  assert.equal(initial.total, 2);
+  assert.equal(initial.tasks.length, 1);
+  assert.ok(initial.archiveRevision);
+  run('updateTask', { id: b.id, revision: b.revision, fields: { details: '已核对' } });
+  assert.throws(() => run('archiveDone', { filter, revision: initial.archiveRevision }), /变化/);
+  assert.equal(current().total, 2);
+  assert.throws(() => run('archiveDone', {}), /变化/);
+  const { archivedIds } = run('archiveDone', { filter, revision: current().archiveRevision });
+  assert.deepEqual(new Set(archivedIds), new Set([a.id, b.id]));
+  for (const task of [other, unrelated]) assert.equal(run('getTaskDetail', { id: task.id }).task.archivedAt, null);
+  assert.equal(current().total, 0);
+});
+
+test('shared status labels match control center and tool schemas', t => {
+  const h = createHarness();
+  t.after(h.cleanup);
+  const source = h.ext.dataSources['board-data'];
+  const labels = { todo: '待办', in_progress: '进行中', blocked: '受阻', done: '已完成' };
+  for (const status of Object.keys(labels)) source.invoke({}, 'createTask', { title: status, status });
+  const { items } = source.read({ viewParams: { surface: 'control-center' } }).viewData;
+  assert.deepEqual(Object.fromEntries(items.map(item => [item.title, item.detail])), labels);
+  for (const tool of ['task_board_list', 'task_board_create', 'task_board_update']) {
+    const schema = h.tools.get(tool).parameters.properties.status;
+    assert.deepEqual(schema.enum, Object.keys(labels));
+    for (const [key, label] of Object.entries(labels)) assert.ok(schema.description.includes(key + '（' + label + '）'));
+  }
+});
+
+test('conversation proposals stay outside tasks until the panel accepts them exactly once', async t => {
+  const h = createHarness();
+  t.after(() => h.cleanup());
+  const create = async args => parseResult(await h.tools.get('task_board_create').execute(args));
+  const board = h.ext.dataSources['board-data'];
+  const snapshot = () => board.read({ viewParams: {} }).viewData;
+  const resolve = (id, action) => board.invoke({}, 'resolveDraft', { id, action });
+  const a = { title: '核对交付', projects: ['订单', '接口'], priority: 'high', plannedEndAt: '2026-12-10T10:00:00Z' };
+  const b = { title: '整理会议纪要' };
+  assert.deepEqual(await create({ draft: true, tasks: [a, b, a] }), { createdCount: 0, proposedCount: 2, skippedCount: 1 });
+  assert.equal(snapshot().total, 0);
+  assert.equal(parseResult(await h.tools.get('task_board_list').execute({})).tasks.length, 0);
+  const [draftA, draftB] = snapshot().drafts;
+  const other = extMod.activate({ dataDirectory: h.tmpDir });
+  t.after(() => other.cleanup());
+  assert.deepEqual(other.dataSources['board-data'].read({ viewParams: {} }).viewData.drafts, [draftA, draftB]);
+  const task = resolve(draftA.id, 'accept');
+  assert.equal(task.status, 'todo');
+  assert.equal(task.priority, 'high');
+  assert.equal(task.plannedEndAt, '2026-12-10T10:00:00.000Z');
+  assert.throws(() => other.dataSources['board-data'].invoke({}, 'resolveDraft', { id: draftA.id, action: 'accept' }), /已处理/);
+  assert.equal((await create({ draft: true, ...a })).skippedCount, 1);
+  await create(b);
+  assert.throws(() => resolve(draftB.id, 'accept'), /同名任务/);
+  assert.equal(snapshot().drafts.length, 1);
+  assert.equal(resolve(draftB.id, 'dismiss'), null);
+  assert.equal(snapshot().drafts.length, 0);
+  assert.equal(snapshot().total, 2);
+  await assert.rejects(create({ draft: true, tasks: [{ title: '暂存' }, { title: '错误', status: 'done' }] }), /待办/);
+  assert.equal(snapshot().drafts.length, 0);
+});
+
+test('automatic follow-ups require opt-in, only read the final answer, and never commit tasks', async t => {
+  const h = createHarness();
+  t.after(() => h.cleanup());
+  const data = h.ext.dataSources['board-data'];
+  const hook = h.ext.durableExtension.hooks[0];
+  const after = hook.handlers.afterRun;
+  const run = { reason: 'answer', answer: 81 };
+  const entry = { model: [
+    { role: 'user', content: [{ type: 'text', text: '- [ ] 用户消息' }] },
+    { role: 'assistant', content: [
+      { type: 'thinking', text: '- [ ] 私有思考' },
+      { type: 'text', text: [
+        '- 普通段落', '- [ ] 复核预算', '- [x] 完成的任务',
+        '### 下一步', '1. **发布公告**', '2. 复核预算', '- [X] 确认结束',
+        '~~~txt', '- [ ] 样例', '~~~', '> - [ ] 引用', '    - [ ] 代码',
+        '### 其他', '- 普通列表', '- [ ] 已在看板',
+      ].join('\n') },
+    ] },
+  ] };
+  let reads = 0;
+  const api = { entry: async id => { reads++; assert.equal(id, 81); return entry; } };
+  await after(run, api, {});
+  assert.equal(reads, 0);
+  data.invoke({}, 'createTask', { title: '已在看板', projects: ['项目'] });
+  data.invoke({}, 'setAutoSuggestions', { enabled: true });
+  await after({ reason: 'terminate' }, api, {});
+  assert.equal(reads, 0);
+  assert.equal(await after(run, api, {}), undefined);
+  await after(run, api, {});
+  assert.equal(reads, 2);
+  const snapshot = data.read({}).viewData;
+  assert.equal(snapshot.total, 1);
+  assert.deepEqual(snapshot.drafts.map(d => d.title), ['复核预算', '发布公告']);
+  assert.ok(snapshot.drafts.every(d => !d.details && !d.plannedEndAt));
+  const pending = Promise.withResolvers();
+  const running = after(run, { entry: () => pending.promise }, {});
+  data.invoke({}, 'setAutoSuggestions', { enabled: false });
+  pending.resolve({ model: [{ role: 'assistant', content: [{ type: 'text', text: '- [ ] 关闭后' }] }] });
+  await running;
+  assert.equal(data.read({}).viewData.drafts.length, 2);
 });

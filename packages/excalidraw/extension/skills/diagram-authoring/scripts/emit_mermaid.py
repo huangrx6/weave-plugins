@@ -33,13 +33,59 @@ def label(value):
                    for c in value.replace('\r\n', '\n').replace('\r', '\n'))
 
 
-def emit(spec, *, colors=None):
-    report = load('validate_spec').validate(spec)
+def mindmap(spec, layout, detail):
+    nodes = {node['id']: node for node in spec['nodes']}
+    root = next(iter(nodes))
+    children = {key: [] for key in nodes}
+    if spec.get('groups') or spec.get('cards') or any(node.get('shape') for node in nodes.values()):
+        raise ValueError('Mermaid mindmap 无法保留分组、说明卡或指定形状')
+    for edge in spec.get('edges', []):
+        if edge.get('label') or edge.get('kind', 'sync') != 'sync':
+            raise ValueError('Mermaid mindmap 无法保留连线标签或特殊线型')
+        children[edge['from']].append(edge['to'])
+    lines = ['mindmap']
+    seen = set()
+    stack = [(root, 1)]
+    while stack:
+        key, depth = stack.pop()
+        if key in seen:
+            raise ValueError('思维导图不能有环或多个父节点')
+        seen.add(key)
+        node = nodes[key]
+        text = node['label']
+        if node.get('detail') and layout.shows_node_detail(node, detail):
+            text += '\n' + node['detail']
+        lines.append('  ' * depth + ident(key) + '["' + label(text) + '"]')
+        stack.extend((child, depth + 1) for child in reversed(children[key]))
+    if len(seen) != len(nodes):
+        raise ValueError('思维导图的所有节点必须能从首个根节点到达')
+    return lines
+
+
+def state_markers(spec):
+    markers = {node['id']: node['kind'] for node in spec['nodes'] if node['kind'] in ('start', 'end')}
+    if len(set(markers.values())) != len(markers):
+        raise ValueError('Mermaid 状态图最多支持一个初始标记和一个终止标记')
+    unused = set(markers)
+    for edge in spec.get('edges', []):
+        a, b = edge['from'], edge['to']
+        if markers.get(a) == 'end' or markers.get(b) == 'start' or (a in markers and b in markers):
+            raise ValueError('初始标记只能指向普通状态，终止标记只能接收普通状态的转移')
+        unused.difference_update((a, b))
+    if unused:
+        raise ValueError('初始和终止标记需要连接普通状态')
+    return markers
+
+
+def emit(spec, *, colors=None, network_as_flowchart=False):
+    report = load('validate_spec').validate(spec, mermaid=True)
     if report.errors:
         raise ValueError('规格不通过：' + '; '.join(str(e) for e in report.errors))
     kind = spec['type']
-    if kind not in ('architecture', 'dependency', 'flow', 'state', 'sequence'):
-        raise ValueError('Mermaid 生成器目前支持 architecture/dependency/flow/state/sequence；不把径向或力导向图静默改成流程图')
+    if kind == 'network' and not network_as_flowchart:
+        raise ValueError('Mermaid 网络图只能保留拓扑关系。确认改用分层布局后传入 --network-as-flowchart')
+    if kind == 'mindmap' and colors is not None:
+        raise ValueError('Mermaid mindmap 使用原生分支配色，无法保留自定义色板')
     for node in spec['nodes']:
         if any(key in node for key in ('icon', 'rank', 'pin')):
             raise ValueError(f"节点 {node['id']}：Mermaid 不支持本契约的 icon/rank/pin；请改用其他后端或明确调整规格")
@@ -48,7 +94,8 @@ def emit(spec, *, colors=None):
     if state and (spec.get('groups') or spec.get('cards') or
                   any(n.get('shape') not in (None, 'rect', 'round') for n in spec['nodes']) or
                   any(e.get('kind', 'sync') != 'sync' for e in spec.get('edges', []))):
-        raise ValueError('stateDiagram-v2 当前仅支持普通状态与同步转移；分组、卡片、特殊形状和非同步边请用其他后端，不能丢弃')
+        raise ValueError('stateDiagram-v2 的分组、卡片、特殊形状和非同步边请用其他后端')
+    markers = state_markers(spec) if state else {}
     palette = load('palette')
     palette.use_backend('drawio', mood=spec.get('mood'), visual=spec.get('visual'))
     if colors is not None:
@@ -131,6 +178,10 @@ def emit(spec, *, colors=None):
     if spec.get('title'):
         lines.append('title: ' + json.dumps(spec['title'], ensure_ascii=False))
     lines += ['config: ' + json.dumps(config, ensure_ascii=False), '---']
+    if kind == 'mindmap':
+        return '\n'.join(lines + mindmap(spec, layout, detail)) + '\n'
+    if kind == 'network':
+        lines.append('%% Network topology only. Mermaid computes a layered layout.')
     cards = spec.get('cards', [])
     lines += ['stateDiagram-v2', '  direction ' + direction] if state else ['flowchart ' + ('TB' if cards else direction)]
     if cards:
@@ -166,7 +217,7 @@ def emit(spec, *, colors=None):
         return f'  {nid}{left}{label(text)}{right}'
 
     for node in spec['nodes']:
-        if not node.get('group'):
+        if not node.get('group') and node['id'] not in markers:
             lines.append(node_line(node))
     for group in spec.get('groups', []):
         gid = ident(group['id'], 'g')
@@ -184,6 +235,10 @@ def emit(spec, *, colors=None):
         if not text and detail == 'diagnostic' and edge.get('kind', 'sync') != 'sync':
             text = palette.EDGE_KINDS[edge['kind']]['zh']
         if state:
+            if edge['from'] in markers:
+                source = '[*]'
+            if edge['to'] in markers:
+                target = '[*]'
             lines.append(f'  {source} --> {target}' + (f' : {label(text)}' if text else ''))
         else:
             arrow = '-.->' if edge.get('kind') in ('async', 'optional') else '-->'
@@ -217,9 +272,11 @@ def main(argv=None):
     parser.add_argument('-o', '--out', type=Path)
     parser.add_argument('--colors')
     parser.add_argument('--stdout', action='store_true')
+    parser.add_argument('--network-as-flowchart', action='store_true', help='网络图保留有向拓扑，改用分层布局')
     args = parser.parse_args(argv)
     try:
-        text = emit(json.loads(args.spec.read_text(encoding='utf-8')), colors=args.colors)
+        text = emit(json.loads(args.spec.read_text(encoding='utf-8')), colors=args.colors,
+                    network_as_flowchart=args.network_as_flowchart)
         if args.stdout:
             print(text, end='')
             return 0

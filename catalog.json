@@ -8,7 +8,7 @@
       "description": "独立白板工作台。按名称或 ID 搜索画板，一键复制画板 ID。AI 可查找、新建或修改指定画板。支持缩略图与列表、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
       "homepage": "https://excalidraw.com/",
       "keywords": ["画布", "绘图", "diagram", "mermaid", "excalidraw", "sequence", "时序图"],
-      "publishedAt": "2026-12-20T11:57:06.000Z",
+      "publishedAt": "2026-12-23T08:25:28.000Z",
       "media": {
         "cover": {
           "dark": "previews/excalidraw-cover-dark.webp",
@@ -25,9 +25,9 @@
     "studio.task-board": {
       "packageDir": "packages/task-board",
       "summary": "用一句话添加任务，在今日视图跟进进度，批量调整状态、优先级和项目。",
-      "description": "在今日、看板、列表和归档间切换。快速添加支持常见日期与优先级，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
+      "description": "在今日、看板、列表和归档间切换。支持 AI 待办建议、周期任务和到期提醒，按逾期、高优先级或项目筛选，批量修改任务，记录进展并在聊天中整理日报与周报。",
       "keywords": ["任务", "看板", "计划", "日报", "周报", "kanban", "tasks"],
-      "publishedAt": "2026-12-20T12:16:18.000Z",
+      "publishedAt": "2026-12-23T08:25:28.000Z",
       "media": {
         "cover": {
           "dark": "previews/task-board-cover-dark.webp",
@@ -46,7 +46,7 @@
       "summary": "边写边渲染的本地 PARA 知识库，同一处阅读、实时编辑与 AI 检索。",
       "description": "连接已有笔记目录，内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
       "keywords": ["知识库", "笔记库", "PARA", "Markdown", "HTML", "PDF", "Excel", "Word", "PPT", "学习", "notes"],
-      "publishedAt": "2026-12-23T07:24:04.000Z",
+      "publishedAt": "2026-12-23T08:25:28.000Z",
       "media": {
         "cover": {
           "dark": "previews/notes-library-cover-dark.webp",
@@ -82,9 +82,9 @@
     "studio.keep-awake": {
       "packageDir": "packages/keep-awake",
       "summary": "全局控制电脑休眠，可持续唤醒或定时关闭。",
-      "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+      "description": "从底部状态栏一键开启或关闭防休眠，也可选择时长或结束时刻。支持手动续时、常用时长、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。可选在 AI 任务期间自动唤醒，支持查看休眠诊断。",
       "keywords": ["防休眠", "保持唤醒", "屏幕保护", "电源", "合盖运行", "咖啡因", "amphetamine", "keep awake", "caffeine"],
-      "publishedAt": "2026-12-20T11:57:06.000Z",
+      "publishedAt": "2026-12-23T08:25:28.000Z",
       "media": {
         "cover": {
           "dark": "previews/keep-awake-cover-dark.webp",

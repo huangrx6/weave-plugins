@@ -4,23 +4,38 @@
   "files": [
     {
       "path": "extension.mjs",
-      "sha256": "2ba48ce624db93592acff54bccdeec5e3e9c42b8682ddaeca0a01e0c024a6916",
-      "size": 29171
+      "sha256": "53a1e64bc476f2370028bec84450f82a0454d936f7412526615d68b80ddc9ba9",
+      "size": 31158
+    },
+    {
+      "path": "follow-ups.mjs",
+      "sha256": "831df7886197c2c70842392a497d4f9d03e956d16c8e1f8fb2e3d3601c5971f7",
+      "size": 2979
+    },
+    {
+      "path": "local-metrics.mjs",
+      "sha256": "abeaa13b5366751c254bad94917c051a270c3a1bc5883e75a8af2c7eda214e90",
+      "size": 4602
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "f5da4a76f9157d8956b660889e7278108978bd83b9bebbdbd7b1c9ac069c4cfb",
-      "size": 2564
+      "sha256": "0c635ebe2a1a0c81d68c849042802dc9addf2c08eac605d3e8e1d6988b448fca",
+      "size": 2569
+    },
+    {
+      "path": "schedule.mjs",
+      "sha256": "a72dc795909887fc1481c26869bc259bced1b91889742eefa7f0c6772e6fec0e",
+      "size": 3895
     },
     {
       "path": "store.mjs",
-      "sha256": "d26b6456a5cddf4c7e49a6b2b1103b3547f74f80975dcaef939c3c7869fdf673",
-      "size": 44128
+      "sha256": "324bd2fa042b88a56e077a9fe075ae22e9209185eca528d7dfae38179b9c8bc0",
+      "size": 54022
     },
     {
       "path": "ui/app.js",
-      "sha256": "d00ddcc0075d1da25f35e18484f07e5b3ed84dbd0521b158c77cd77dc2ea0afc",
-      "size": 77302
+      "sha256": "c11bb9c7bee90ca166b96dd2e6c3b6c7d963f03d048d64f7ba4fe1a4e986ad35",
+      "size": 94902
     },
     {
       "path": "ui/artwork.webp",
@@ -29,23 +44,28 @@
     },
     {
       "path": "ui/controls.js",
-      "sha256": "5582780cb0c5c5625dd8b88982e02aa15ec2ed702f04675488ca3a5d5adaf322",
-      "size": 21812
+      "sha256": "c034bacfa2555c7ae7ce57a7f54feda302da117c0f42f385368124c5a0eb6ca8",
+      "size": 24482
     },
     {
       "path": "ui/index.html",
-      "sha256": "5d69d115f53b5259c1fabf4297ed68e73a77934ba33a4631fae863b77cc50d25",
-      "size": 4598
+      "sha256": "9893bf7b4eb29d8dcb221ba6487628df287ed66baa4d18ccf6fc48d6c56dfcda",
+      "size": 4823
     },
     {
       "path": "ui/quick.js",
-      "sha256": "f89c3a099f86c5a7e3a30babaca9516ff9d89b053ad35839526287b0c59f479e",
-      "size": 2131
+      "sha256": "1ded36144a721b53841e0ed595ba37b598b454b690484bef541f388ab29dadc2",
+      "size": 2319
+    },
+    {
+      "path": "ui/status.js",
+      "sha256": "dea3373303d1a338e53227cc5b6450981dbc9b456271808c7fca815fba6818c5",
+      "size": 407
     },
     {
       "path": "ui/styles.css",
-      "sha256": "a3b9b6a035798b329c0b32d158d68deb723865aceaef9f3fe97baf9938d5c015",
-      "size": 53195
+      "sha256": "1f350eaacc200c78abe00d015f14141f4fb1d417672222dc1b6e9ed01453ef32",
+      "size": 55045
     }
   ]
 }

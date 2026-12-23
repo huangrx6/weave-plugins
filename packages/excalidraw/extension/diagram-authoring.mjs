@@ -1,3 +1,5 @@
+import { renderLayoutScene } from './diagram.mjs';
+import { createLayoutScene, diagramTypes as types, supportsNativeLayout } from './layout-scene.mjs';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -9,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 const run = promisify(execFile);
 const emitter = fileURLToPath(new URL('./skills/diagram-authoring/scripts/emit_excalidraw.py', import.meta.url));
 const presets = ['fit', 'doc-inline', 'doc-wide', 'slide-16x9', 'print-a4-landscape'];
-const types = ['architecture', 'dependency', 'flow', 'state', 'sequence', 'network', 'mindmap'];
 const maxInputBytes = 2 * 1024 * 1024;
 const maxOutputBytes = 8 * 1024 * 1024;
 const pythonCommands = process.platform === 'win32'
@@ -25,6 +26,7 @@ const pythonEntry = [
 ].join('\n');
 
 export const authoringParameters = {
+  engine: { enum: ['auto', 'javascript', 'python'], description: 'By default use offline JS for standard diagrams and Python for advanced styles. State kind:start/end and state self-loops require JS.' },
   spec: {
     type: 'object',
     description: 'The diagram-authoring specification (7 types including native sequence). Use the bundled diagram-authoring skill references for node kinds, frameless shape:"icon", style.edges (rounded/curved/sharp/straight with elbowed/fixedSegments), multi-stage groups, icons, and port hints.',
@@ -88,10 +90,12 @@ async function emitScene(directory, args, signal) {
       throw new Error(detail?.slice(0, 4_000) || '图形排版失败，请检查 diagram-authoring 规格');
     }
   }
-  throw new Error('实时绘图需要本机安装 Python 3.10 或更新版本');
+  throw new Error('此高级排版需要 Python 3.10+。可移除高级样式、素材库或输出预设，使用内置排版。');
 }
 
-export async function generateDiagram({ spec, colors, preset, quality, library }, signal) {
+export async function generateDiagram(options, signal) {
+  const { spec, colors, preset, quality, library, engine = 'auto' } = options;
+  if (!['auto', 'javascript', 'python'].includes(engine)) throw new Error('未知的排版引擎');
   const specification = JSON.stringify(spec);
   const palette = colors && JSON.stringify(colors);
   const icons = library !== undefined ? JSON.stringify(library) : '';
@@ -101,6 +105,8 @@ export async function generateDiagram({ spec, colors, preset, quality, library }
   if (preset !== undefined && !presets.includes(preset)) throw new Error('未知的图形输出预设');
   if (quality !== undefined && !['standard', 'showcase'].includes(quality)) throw new Error('未知的图形质量档位');
   signal?.throwIfAborted();
+  if (engine !== 'python' && supportsNativeLayout(options)) return renderLayoutScene(createLayoutScene(spec));
+  if (engine === 'javascript') throw new Error('内置排版不支持此规格中的高级选项，请精简规格或使用 Python 排版');
   const directory = await mkdtemp(path.join(tmpdir(), 'pi-studio-diagram-'));
   try {
     await writeFile(path.join(directory, 'diagram.json'), specification, { mode: 0o600 });

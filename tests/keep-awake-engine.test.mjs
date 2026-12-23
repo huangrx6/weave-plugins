@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { createGenerationHook } from '../packages/keep-awake/extension/core/generation.mjs';
 import { computeUntilTarget, createKeepAwakeEngine, formatShortRemaining } from '../packages/keep-awake/extension/core/engine.mjs';
 import {
   createJsonFileStore,
@@ -345,6 +346,7 @@ test('invalid persisted options fall back to safe defaults', () => {
   assert.deepEqual(normalizeOptions({
     lastMinutes: 0,
     favoriteMinutes: 1500,
+    wakeForAI: 'yes',
     allowDisplaySleep: 'yes',
     screenSaverIdleMinutes: 0,
     onBatteryPolicy: 'explode',
@@ -353,6 +355,7 @@ test('invalid persisted options fall back to safe defaults', () => {
   }), {
     lastMinutes: 60,
     favoriteMinutes: 45,
+    wakeForAI: false,
     allowDisplaySleep: true,
     screenSaverEnabled: false,
     screenSaverIdleMinutes: 1,
@@ -364,4 +367,193 @@ test('invalid persisted options fall back to safe defaults', () => {
   });
   assert.equal(normalizeOptions({ lowBatteryThreshold: 0 }).lowBatteryThreshold, 0);
   assert.equal(normalizeOptions({ screenSaverIdleMinutes: 120 }).screenSaverIdleMinutes, 120);
+});
+
+test('a failed display mode switch keeps the old assertion reachable until retry or stop', () => {
+  for (const action of ['retry', 'stop', 'close']) {
+    const { engine, blocker } = fixture();
+    engine.invoke('startIndefinite');
+    const stop = blocker.stop;
+    blocker.stop = () => { throw new Error('busy'); };
+    const switched = engine.invoke('updateOptions', { allowDisplaySleep: false });
+    assert.equal(switched.status, '状态异常');
+    assert.equal(blocker.locks.size, 2);
+    engine.invoke('retry');
+    assert.equal(blocker.locks.size, 2);
+    blocker.stop = stop;
+    if (action === 'retry') {
+      assert.equal(engine.invoke('retry').error, '');
+      assert.deepEqual([...blocker.locks.values()], ['prevent-display-sleep']);
+    }
+    if (action !== 'close') {
+      assert.equal(engine.invoke('stop').active, false);
+      assert.equal(blocker.locks.size, 0);
+    }
+    engine.close();
+    assert.equal(blocker.locks.size, 0);
+  }
+});
+
+test('failed status probes cannot lose the returned assertion ID or start duplicates', () => {
+  const { engine, blocker, lid, screenSaver } = fixture();
+  const probe = blocker.isStarted;
+  blocker.isStarted = () => { throw new Error('unavailable'); };
+  assert.equal(engine.invoke('startIndefinite').status, '状态异常');
+  assert.equal(engine.snapshot.active, false);
+  assert.equal(lid.wanted.at(-1), false);
+  assert.equal(screenSaver.configured.at(-1).active, false);
+  assert.equal(engine.invoke('retry').status, '状态异常');
+  assert.equal(blocker.locks.size, 1);
+  blocker.isStarted = probe;
+  assert.equal(engine.invoke('retry').active, true);
+  assert.equal(blocker.history.length, 1);
+  engine.close();
+  assert.equal(blocker.locks.size, 0);
+});
+
+test('timer expiry retries transient release errors without a panel and stops retrying after success', () => {
+  const { engine, blocker, timers } = fixture();
+  engine.invoke('startDuration', { minutes: 1 });
+  const stop = blocker.stop;
+  blocker.stop = () => {};
+  timers.advance(60000);
+  assert.equal(engine.snapshot.status, '状态异常');
+  assert.equal(engine.snapshot.active, true);
+  blocker.stop = stop;
+  timers.advance(2000);
+  assert.equal(engine.snapshot.active, false);
+  assert.equal(blocker.locks.size, 0);
+  assert.equal(timers.pending, 0);
+  engine.close();
+});
+
+test('retry persists the newest preference after a write failure without restarting the assertion', () => {
+  const { engine, store, blocker } = fixture();
+  store.failWrites = true;
+  engine.invoke('startDuration', { minutes: 10 });
+  const changed = engine.invoke('updateOptions', { favoriteMinutes: 25 });
+  assert.match(changed.storageWarning, /未保存/);
+  assert.equal(changed.active, true);
+  store.failWrites = false;
+  assert.equal(engine.invoke('retry').storageWarning, '');
+  assert.equal(store.state.options.favoriteMinutes, 25);
+  assert.equal(store.state.session.endsAt, changed.endsAt);
+  assert.equal(blocker.history.length, 1);
+  engine.close();
+});
+
+for (const start of ['startDuration', 'startIndefinite']) test(`a battery pause survives plugin reload and resumes on AC (${start})`, () => {
+  const f = fixture({ options: { onBatteryPolicy: 'pause' } });
+  f.engine.invoke(start, { minutes: 10 });
+  f.guard.send({ type: 'battery-disconnected', power: { onBattery: true } });
+  f.engine.close();
+  const guard = createGuard();
+  guard.send({ type: 'power-update', power: { onBattery: true } });
+  const stored = normalizePersistedState({ ...f.store.state, bootId: 'test' }, { now: f.timers.now(), bootId: 'test' });
+  const engine = createKeepAwakeEngine({ ...f.timers, blocker: f.blocker, powerGuard: guard, store: { load: () => stored } });
+  assert.equal(engine.snapshot.paused, true);
+  assert.equal(f.blocker.locks.size, 0);
+  guard.send({ type: 'ac-connected', power: { onBattery: false } });
+  assert.equal(engine.snapshot.active, true);
+  assert.equal(engine.snapshot.endsAt, stored.session.endsAt);
+  engine.close();
+});
+
+function withGenerations(t, options) {
+  const f = fixture({ options });
+  const generation = createGenerationHook(f.engine, f.timers);
+  t.after(() => { generation.close(); f.engine.close(); });
+  const api = taskId => ({ taskId, get conversationId() { throw Error('must not read conversation'); } });
+  const handlers = generation.hook.handlers;
+  const request = { get messages() { throw Error('must not read messages'); } };
+  return {
+    ...f, generation,
+    start: (id, signal) => handlers.beforeRequest(request, api(id), { abortSignal: signal }),
+    finish: id => handlers.afterRun(undefined, api(id)),
+    response: (id, stopReason) => handlers.afterResponse({ stopReason }, api(id)),
+  };
+}
+
+test('AI wake is opt-in, global, transient, concurrent and never requests privileged helpers', t => {
+  const { engine, start, finish, response, store, timers, lid, screenSaver, blocker } = withGenerations(t);
+  assert.equal(engine.snapshot.options.wakeForAI, false);
+  assert.equal(start(1), undefined);
+  assert.equal(timers.pending, 0);
+  assert.equal(engine.snapshot.mode, 'off');
+  engine.invoke('updateOptions', { wakeForAI: true, screenSaverEnabled: true });
+  const abort = new AbortController();
+  start(2, abort.signal);
+  start(2, abort.signal);
+  start(3);
+  assert.equal(timers.pending, 2);
+  assert.equal(blocker.locks.size, 1);
+  assert.equal(engine.snapshot.mode, 'automatic');
+  assert.equal(lid.wanted.includes(true), false);
+  assert.equal(screenSaver.configured.at(-1).active, false);
+  engine.invoke('updateOptions', { allowDisplaySleep: false });
+  assert.equal(store.state.session.mode, 'off');
+  assert.equal(store.state.options.wakeForAI, true);
+  abort.abort();
+  finish(2);
+  response(3, 'toolUse');
+  assert.equal(engine.snapshot.active, true);
+  finish(3);
+  assert.equal(engine.snapshot.active, false);
+  assert.equal(timers.pending, 0);
+  start(4, abort.signal);
+  assert.equal(blocker.locks.size, 0);
+  start(5);
+  response(5, 'error');
+  assert.equal(blocker.locks.size, 0);
+  start(6);
+  response(6, 'aborted');
+  assert.equal(blocker.locks.size, 0);
+});
+
+test('manual control wins over generation completion, retries and an older concurrent task', t => {
+  const { engine, start, finish, timers } = withGenerations(t, { wakeForAI: true });
+  start(1);
+  engine.invoke('startIndefinite');
+  finish(1);
+  assert.equal(engine.snapshot.mode, 'indefinite');
+  start(2);
+  assert.equal(engine.snapshot.mode, 'indefinite');
+  engine.invoke('stop');
+  start(2);
+  assert.equal(engine.snapshot.mode, 'off');
+  start(3);
+  finish(3);
+  assert.equal(engine.snapshot.mode, 'off');
+  start(4);
+  engine.invoke('updateOptions', { wakeForAI: false });
+  assert.equal(engine.snapshot.active, false);
+  assert.equal(timers.pending, 0);
+  finish(4);
+});
+
+test('automatic wake observes battery guards, worker disappearance and plugin shutdown', t => {
+  const { engine, guard, start, timers, generation, blocker } = withGenerations(t, { wakeForAI: true });
+  start(1);
+  guard.send({ type: 'battery-disconnected', power: { onBattery: true, batteryPercent: 70 } });
+  assert.equal(engine.snapshot.active, false);
+  start(2);
+  assert.equal(engine.snapshot.active, false);
+  engine.invoke('updateOptions', { onBatteryPolicy: 'keep' });
+  guard.send({ type: 'power-update', power: { onBattery: true, batteryPercent: 10 } });
+  start(3);
+  assert.equal(engine.snapshot.active, false);
+  guard.send({ type: 'ac-connected', power: { onBattery: false, batteryPercent: 10 } });
+  start(4);
+  assert.equal(engine.snapshot.active, true);
+  timers.advance(120 * 60_000);
+  assert.equal(blocker.locks.size, 0);
+  start(4);
+  assert.equal(blocker.locks.size, 0, 'a late retry must not restart the expired task');
+  start(5);
+  assert.equal(blocker.locks.size, 1);
+  generation.close();
+  assert.equal(blocker.locks.size, 0);
+  assert.equal(timers.pending, 0);
+  start(6);
+  assert.equal(engine.snapshot.active, false);
 });

@@ -1,3 +1,7 @@
+import { followUpHook } from './follow-ups.mjs';
+import { withLocalMetrics } from './local-metrics.mjs';
+import { STATUS_LABELS } from './ui/status.js';
+import { RECURRENCES, REMINDERS, startReminders } from './schedule.mjs';
 import { watch } from 'node:fs';
 import {
   ARCHIVE_MODES,
@@ -197,11 +201,19 @@ function shapeSummaryResult(raw, budget = SUMMARY_OUTPUT_BUDGET) {
   };
 }
 
+function statusSchema() {
+  return {
+    type: 'string',
+    enum: [...TASK_STATUSES],
+    description: TASK_STATUSES.map(status => `${status}（${STATUS_LABELS[status]}）`).join('、'),
+  };
+}
+
 function taskFieldProperties(titleRequired = false) {
   return {
     title: { type: 'string', maxLength: 160, description: titleRequired ? 'Task title (required).' : 'Updated task title.' },
     details: { type: 'string', maxLength: 4000 },
-    status: { type: 'string', enum: [...TASK_STATUSES] },
+    status: statusSchema(),
     priority: { type: 'string', enum: [...TASK_PRIORITIES] },
     type: { type: 'string', enum: [...TASK_TYPES] },
     projects: {
@@ -210,6 +222,8 @@ function taskFieldProperties(titleRequired = false) {
       items: { type: 'string', maxLength: 80 },
       description: 'Linked project names (multi-project allowed).',
     },
+    recurrence: { type: 'string', enum: RECURRENCES, description: 'Only when requested. Requires plannedEndAt. Completion creates one future todo and returns nextTaskId.' },
+    reminder: { type: 'string', enum: REMINDERS, description: 'Only when requested. Notify on this device at plannedEndAt (due) or before it (15m, 1h, 1d). Default none.' },
     plannedStartAt: { type: ['string', 'null'], description: 'ISO-8601 date-time with timezone (or null to clear).' },
     plannedEndAt: { type: ['string', 'null'], description: 'ISO-8601 date-time with timezone (or null to clear).' },
     actualStartAt: { type: ['string', 'null'], description: 'ISO-8601 date-time with timezone (or null to clear).' },
@@ -230,7 +244,7 @@ function taskTools(store, onMutated) {
         type: 'object',
         additionalProperties: false,
         properties: {
-          status: { type: 'string', enum: [...TASK_STATUSES] },
+          status: statusSchema(),
           priority: { type: 'string', enum: [...TASK_PRIORITIES] },
           type: { type: 'string', enum: [...TASK_TYPES] },
           project: { type: 'string', maxLength: 80, description: 'Filter tasks linked to a specific project or integration target.' },
@@ -471,12 +485,13 @@ function taskTools(store, onMutated) {
     },
     {
       name: 'task_board_create',
-      description: 'Create one task (passing title and optional fields) or up to 25 tasks in one batch (passing tasks array) on the global Task Board. Live board views refresh automatically.',
+      description: 'Create one task (passing title and optional fields) or up to 25 tasks in one batch (passing tasks array) on the global Task Board. For follow-ups inferred from a conversation, pass draft=true to propose todos for review. Drafts are not tasks until accepted. Only create directly when the user requests creation.',
       parameters: {
         type: 'object',
         additionalProperties: false,
         properties: {
           ...singleCreateProps,
+          draft: { type: 'boolean', description: 'Propose todos for user approval. Omit progress, notes and actual dates.' },
           tasks: {
             type: 'array',
             minItems: 1,
@@ -491,6 +506,12 @@ function taskTools(store, onMutated) {
         },
       },
       async execute(args = {}) {
+        if (args.draft !== undefined && typeof args.draft !== 'boolean') throw new Error('建议模式参数无效');
+        if (args.draft) {
+          const result = store.suggestTasks(args.tasks === undefined ? [args] : args.tasks);
+          if (result.proposedCount) onMutated();
+          return jsonResult(result);
+        }
         if (Array.isArray(args.tasks)) {
           const created = store.createTasks(args.tasks);
           onMutated();
@@ -571,13 +592,15 @@ function taskTools(store, onMutated) {
   ];
 }
 
-export function activate({ dataDirectory, now }) {
+export function activate({ dataDirectory, now }, { notify } = {}) {
   const store = openTaskStore(dataDirectory, now);
   const subscribers = new Set();
   let watcher = null;
   let watchTimer = null;
 
+  const reminders = startReminders(store, () => notifySubscribers(), notify, now);
   const notifySubscribers = () => {
+    reminders.reset();
     for (const refresh of subscribers) {
       try { refresh(); }
       catch { /* A failed refresh does not undo a committed task. */ }
@@ -615,15 +638,16 @@ export function activate({ dataDirectory, now }) {
   };
 
   const snapshot = ({ viewParams }) => {
-    if (viewParams?.surface !== 'control-center') return { viewData: store.query(viewParams || {}) };
+    if (viewParams?.surface !== 'control-center') return { viewData: { ...store.query(viewParams || {}), drafts: store.listDrafts(), autoSuggestions: store.autoSuggestions(), alerts: store.reminderAlerts() } };
     const { tasks, total } = store.query({ limit: 8, archived: 'active' });
-    const labels = { todo: '待办', in_progress: '进行中', done: '已完成', blocked: '阻塞' };
     return { viewData: { heading: '最近添加的任务', summary: total + ' 项未归档',
-      items: tasks.map(({ id, title, status }) => ({ id, title, detail: labels[status] || status })) } };
+      items: tasks.map(({ id, title, status }) => ({ id, title, detail: STATUS_LABELS[status] || status })) } };
   };
 
-  return {
-    durableExtension: { name: 'studio.task-board', tools: taskTools(store, notifySubscribers) },
+  const tools = taskTools(store, notifySubscribers);
+  const suggestions = followUpHook(store, tools.find(tool => tool.name === 'task_board_create'));
+  return withLocalMetrics(dataDirectory, {
+    durableExtension: { name: 'studio.task-board', tools, hooks: [suggestions] },
     dataSources: {
       'board-data': {
         read: snapshot,
@@ -642,6 +666,15 @@ export function activate({ dataDirectory, now }) {
           let result;
           let shouldNotify = true;
           switch (method) {
+            case 'dismissReminder':
+              result = store.dismissReminder(params);
+              break;
+            case 'setAutoSuggestions':
+              result = store.setAutoSuggestions(params.enabled);
+              break;
+            case 'resolveDraft':
+              result = store.resolveDraft(params);
+              break;
             case 'createTask':
               result = store.createTask(params);
               break;
@@ -668,7 +701,7 @@ export function activate({ dataDirectory, now }) {
               result = store.archiveTask(params?.id, params?.revision);
               break;
             case 'archiveDone':
-              result = store.archiveDone();
+              result = store.archiveDone(params);
               break;
             case 'restoreTask':
               result = store.restoreTask(params?.id, params?.revision);
@@ -691,7 +724,8 @@ export function activate({ dataDirectory, now }) {
     cleanup() {
       subscribers.clear();
       stopWatcher();
+      reminders.close();
       store.close();
     },
-  };
+  });
 }

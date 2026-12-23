@@ -29,6 +29,7 @@ function chipText(active, status, mode, remainingMs) {
   if (status === '状态异常') return '防休眠 · 异常';
   if (status === '已暂停') return '防休眠 · 暂停';
   if (mode === 'off') return '防休眠';
+  if (mode === 'automatic') return active ? '唤醒 · AI' : 'AI 唤醒 · 未生效';
   if (mode === 'indefinite') return active ? '唤醒 · ∞' : '无限期 · 未生效';
   return active ? `唤醒 · ${formatShortRemaining(remainingMs)}` : '定时 · 未生效';
 }
@@ -36,6 +37,7 @@ function chipText(active, status, mode, remainingMs) {
 function detailText(mode, untilLabel, status) {
   const names = {
     off: '关闭',
+    automatic: 'AI 任务运行中',
     indefinite: '无限期',
     duration: '定时唤醒',
     until: untilLabel ? `直到 ${untilLabel}` : '定时唤醒',
@@ -67,10 +69,14 @@ export function createKeepAwakeEngine({
   let powerState = powerGuard?.snapshot
     ? { ...powerGuard.snapshot }
     : { onBattery: false, batteryPercent: null, externalDisplayCount: 0 };
-  let pausedByBattery = false;
+  let pausedByBattery = initial.pausedByBattery === true && options.onBatteryPolicy === 'pause'
+    && session.mode !== 'off' && powerState.onBattery;
+  let storageWarning = '';
   let lastAutoReason = '';
-  let blockerId;
-  let blockerType;
+  // Keep every handle until the system confirms its release, including across mode switches.
+  const assertions = new Map();
+  let releaseTimer;
+  let releaseDelay = 1000;
   let expiryTimer;
   let closed = false;
   let snapshot;
@@ -78,9 +84,12 @@ export function createKeepAwakeEngine({
 
   function persist() {
     try {
-      store?.save?.({ options, session });
+      store?.save?.(session.mode === 'automatic'
+        ? { options, session: IDLE_SESSION, pausedByBattery: false }
+        : { options, session, pausedByBattery });
+      storageWarning = '';
     } catch {
-      // A failed write must not desynchronise the real system power state.
+      storageWarning = '设置未保存，请检查磁盘空间后重试。';
     }
   }
 
@@ -108,38 +117,56 @@ export function createKeepAwakeEngine({
   }
 
   function alignBlocker(wanted) {
-    const targetType = desiredBlockerType();
-    let active = blockerId !== undefined && blocker.isStarted(blockerId);
-    if (!active) {
-      blockerId = undefined;
-      blockerType = undefined;
-    }
+    const target = wanted ? desiredBlockerType() : null;
+    let keep;
     if (wanted) {
-      if (!active) {
-        const nextId = blocker.start(targetType);
-        if (!blocker.isStarted(nextId)) throw new Error('start-failed');
-        blockerId = nextId;
-        blockerType = targetType;
-      } else if (blockerType !== targetType) {
-        // Start the next assertion before releasing the previous one so the
-        // machine can never suspend inside the switch.
-        const previousId = blockerId;
-        const nextId = blocker.start(targetType);
-        if (!blocker.isStarted(nextId)) throw new Error('switch-failed');
-        blockerId = nextId;
-        blockerType = targetType;
-        blocker.stop(previousId);
-        if (blocker.isStarted(previousId)) throw new Error('switch-stop-failed');
+      for (const [id, handle] of assertions) {
+        if (handle.type !== target) continue;
+        if (blocker.isStarted(id)) {
+          handle.confirmed = true;
+          keep = id;
+          break;
+        }
+        assertions.delete(id);
       }
-      return true;
+      if (keep === undefined) {
+        // Start before releasing the old mode to avoid a gap in protection.
+        keep = blocker.start(target);
+        const handle = { type: target, confirmed: false };
+        assertions.set(keep, handle);
+        handle.confirmed = blocker.isStarted(keep);
+        if (!handle.confirmed) {
+          assertions.delete(keep);
+          throw new Error('start-failed');
+        }
+      }
     }
-    if (active) {
-      blocker.stop(blockerId);
-      if (blocker.isStarted(blockerId)) throw new Error('stop-failed');
-      blockerId = undefined;
-      blockerType = undefined;
+    for (const id of assertions.keys()) {
+      if (id === keep) continue;
+      try {
+        blocker.stop(id);
+        if (!blocker.isStarted(id)) assertions.delete(id);
+      } catch {
+        // A failure on one handle must not block cleanup of the others.
+      }
     }
-    return false;
+    if (assertions.size > Number(wanted)) throw new Error('stop-failed');
+    return wanted;
+  }
+
+  function scheduleReleaseRetry(needed) {
+    if (closed || !needed) {
+      if (releaseTimer !== undefined) clearTimer(releaseTimer);
+      releaseTimer = undefined;
+      releaseDelay = 1000;
+    } else if (releaseTimer === undefined) {
+      releaseTimer = setTimer(() => {
+        releaseTimer = undefined;
+        reconcile();
+      }, releaseDelay);
+      releaseTimer?.unref?.();
+      releaseDelay = Math.min(30000, releaseDelay * 2);
+    }
   }
 
   function reconcile() {
@@ -163,9 +190,13 @@ export function createKeepAwakeEngine({
     try {
       active = alignBlocker(wanted);
     } catch {
-      active = blockerId !== undefined && blocker.isStarted(blockerId);
-      error = wanted ? '系统未确认防休眠请求' : '系统未确认释放防休眠请求';
+      // A returned handle alone is not confirmation that lid or screen-saver
+      // helpers can be enabled. Keep it available for a retry or shutdown.
+      active = [...assertions.values()].some(handle => handle.confirmed);
+      error = !wanted ? '系统未确认释放防休眠请求'
+        : assertions.size > 1 ? '旧的防休眠请求尚未释放' : '系统未确认防休眠请求';
     }
+    scheduleReleaseRetry(assertions.size > Number(wanted));
 
     let status = '未生效';
     if (error) status = '状态异常';
@@ -177,11 +208,11 @@ export function createKeepAwakeEngine({
       lowBatteryThreshold: options.lowBatteryThreshold,
     });
     screenSaver?.configure?.({
-      active: wanted && active,
+      active: wanted && active && session.mode !== 'automatic',
       enabled: options.screenSaverEnabled,
       idleMinutes: options.screenSaverIdleMinutes,
     });
-    lidControl?.setWanted?.(wanted && active);
+    lidControl?.setWanted?.(wanted && active && session.mode !== 'automatic');
     scheduleExpiry(now);
 
     const remainingMs = (session.mode === 'duration' || session.mode === 'until') && session.endsAt
@@ -196,6 +227,7 @@ export function createKeepAwakeEngine({
       chipLabel: chipText(active, status, session.mode, remainingMs),
       label: detailText(session.mode, session.untilLabel, status),
       lastAutoReason,
+      storageWarning,
       error,
       startedAt: session.startedAt,
       endsAt: session.endsAt,
@@ -218,6 +250,7 @@ export function createKeepAwakeEngine({
       || snapshot.status !== next.status
       || snapshot.chipLabel !== next.chipLabel
       || snapshot.lastAutoReason !== next.lastAutoReason
+      || snapshot.storageWarning !== next.storageWarning
       || snapshot.error !== next.error
       || snapshot.startedAt !== next.startedAt
       || snapshot.endsAt !== next.endsAt
@@ -285,6 +318,7 @@ export function createKeepAwakeEngine({
           autoStopSession('已拔掉充电器，防休眠已自动结束。', { disableLid: options.stopLidOnBattery });
         } else if (options.onBatteryPolicy === 'pause') {
           pausedByBattery = true;
+          persist();
           lastAutoReason = '已拔掉充电器，防休眠已暂停，重新插电后将自动恢复。';
           reconcile();
         } else {
@@ -298,6 +332,7 @@ export function createKeepAwakeEngine({
       case 'ac-connected':
         if (pausedByBattery) {
           pausedByBattery = false;
+          persist();
           lastAutoReason = '';
         }
         reconcile();
@@ -393,6 +428,7 @@ export function createKeepAwakeEngine({
   function updateOptions(patch) {
     assertOpen();
     options = normalizeOptions(patch, options);
+    if (!options.wakeForAI && session.mode === 'automatic') return stop();
     if (pausedByBattery) {
       if (options.onBatteryPolicy === 'keep') {
         pausedByBattery = false;
@@ -420,6 +456,7 @@ export function createKeepAwakeEngine({
   }
 
   function invoke(method, params = {}) {
+    assertOpen();
     switch (method) {
       case 'startIndefinite': return startIndefinite();
       case 'startDuration': return startDuration(params?.minutes, params?.pin);
@@ -429,7 +466,9 @@ export function createKeepAwakeEngine({
       case 'updateOptions': return updateOptions(params);
       case 'setLidEnabled': return setLidEnabled(params?.enabled);
       case 'dismissNotice': return dismissNotice();
-      case 'retry': return reconcile();
+      case 'retry':
+        if (storageWarning) persist();
+        return reconcile();
       default: throw new Error(`不支持的防休眠操作：${String(method)}`);
     }
   }
@@ -443,6 +482,22 @@ export function createKeepAwakeEngine({
   return {
     get snapshot() { return snapshot; },
     invoke,
+    // Internal lifecycle only. The UI and AI tools cannot issue these calls.
+    beginAutomatic() {
+      if (closed || !options.wakeForAI || session.mode !== 'off') return;
+      if (powerState.onBattery && (options.onBatteryPolicy !== 'keep'
+        || (options.lowBatteryThreshold && powerState.batteryPercent != null
+          && powerState.batteryPercent <= options.lowBatteryThreshold))) return;
+      session = { mode: 'automatic', startedAt: clock(), endsAt: null, untilLabel: '' };
+      lastAutoReason = '';
+      reconcile();
+    },
+    endAutomatic() {
+      if (closed || session.mode !== 'automatic') return;
+      session = { ...IDLE_SESSION };
+      lastAutoReason = '';
+      reconcile();
+    },
     subscribe(listener) {
       listeners.add(listener);
       listener(snapshot);
@@ -451,6 +506,7 @@ export function createKeepAwakeEngine({
     close() {
       if (closed) return;
       closed = true;
+      if (storageWarning) persist();
       clearExpiryTimer();
       offGuard?.();
       powerMonitor?.removeListener?.('resume', onResume);

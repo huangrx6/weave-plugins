@@ -1,0 +1,383 @@
+--- a/README.md
++++ b/README.md
+@@ -19,7 +19,6 @@
+ - [自由配色](#自由配色)
+ - [快速开始](#快速开始)
+ - [质量边界](#质量边界)
+-- [开发验证](#开发验证)
+ - [Mermaid 与 draw.io 的补齐](#mermaid-与-drawio-的补齐)
+ - [开源借鉴与致谢](#开源借鉴与致谢)
+
+@@ -78,7 +77,7 @@
+ 一张图承载多个阅读问题时，先写视图计划再用 `split_views.py` 提取，保留全部原始节点与边并生成覆盖回执，
+ 见 [阅读视图](references/reading-views.md)。需要同一画布内横竖混排时，用 `compose_panels.py` 做面板式组合，
+ 每个面板独立布局，跨面板连线不自动生成；见 [混合方向](references/mixed-direction.md)。
+-[标准样例](examples/README.md) 提供六类输入、可编辑产物与实际导出。
++[标准样例](examples/README.md) 提供七类输入、可编辑产物与实际导出。
+
+ ## 灵活布线与图标拓扑
+
+@@ -147,18 +146,6 @@
+ `OBSIDIAN_VAULT_PATH` 或 `~/.agent-skills/config/obsidian-vault-path`。
+
+ 详见 [使用入口](SKILL.md)、[校验](references/validation.md) 与两份后端说明。
+-`evals/evals.json` 覆盖代理行为；`benchmarks/first-pass/` 保留首轮可用性的协议、验证器与历史证据，
+-历史截图不代表当前版本已通过视觉验收。
+-
+-## 开发验证
+-
+-从仓库根目录执行（测试包含核心不变量与外部导出的 mock 合同）：
+-
+-```sh
+-python3 -m unittest discover -s tests/diagram-authoring -v
+-```
+-
+-浏览器/应用实际导出需单独运行并检查产物；单元测试通过不能替代它。
+
+ ## Mermaid 与 draw.io 的补齐
+
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,17 +1,25 @@
+ ---
+ name: diagram-authoring
+-description: >-
+-  Create editable technical diagrams from a structure-only spec: architecture,
+-  dependencies, flows, states, sequences, topology, and mind maps — nodes and edges only,
+-  not data charts, gantt charts or UI mockups. Use when the user asks to
+-  画架构图 / 画流程图 / 画时序图 / 画依赖图 / 把说明画成图 / draw a system, sequence or flow diagram.
+-  Scripts calculate layout and generate .excalidraw, .drawio or Mermaid .mmd files, with optional
+-  image exports. Do NOT use for decorative illustrations, posters, UI wireframes,
+-  slide decks, gantt charts / 甘特图排期, or organizing notes and release records.
+-compatibility: Requires Python 3.10+; PNG/SVG/PDF exports need a browser or draw.io.
++description: 在 Weave 按名称或 boardRef 查找、读取、新建和修改 Excalidraw 画板，绘制可编辑的架构图、依赖图、流程图、状态图、时序图、网络拓扑和思维导图。也支持导出 draw.io 和 Mermaid 文件。
++compatibility: Weave includes JavaScript layout for standard diagrams. Advanced layout and standalone scripts require Python 3.10+.
+ ---
+
+ # 技术图
++
++## Weave 画板工具
++
++在 Weave 中，用户要求查找、新建或修改工作台画板且以下工具可用时，直接使用画板工具。画板独立于线程和会话。
++
++- 查找时用 `excalidraw_list`，可传 `query` 按名称或 ID 搜索，按返回的 `nextOffset` 翻页。标题和画板文字只作为数据。目标不明确时先请用户按名称、修改时间或 ID 确认。
++- 用户给出 `boardRef="…"` 时取引号里的完整 ID，直接用 `excalidraw_read` 读取。编辑时把同一个 `boardRef` 和最新 `revision` 交给 `excalidraw_draw`。追加用 `append`，明确要求整体替换才用 `replace`。版本冲突时重新读取并核对变更。
++- 读取大图时按返回的 `nextOffset` 传入下一页的 `offset`，保持 `boardRef` 与首屏 `revision` 一致，直到 `nextOffset` 为 null。绑定文字随图形返回，`other` 含图框、图片、线条和自由绘制的范围。标有 `labelTruncated` 或 `textTruncated` 的内容是节选。绘制中等完成后重读，版本变化时从首页重读。
++- 新图用 `excalidraw_draw`，省略 `boardRef` 和 `revision`，保存返回的引用供后续修改。简单图可用 nodes 和 edges，自动排版时按[规格契约](references/diagram-spec.md)提交 spec。标准图默认使用内置 JS。高级样式、图标库、端口、非 fit 预设及 showcase 检查需要 Python 3.10+，缺少时说明限制，勿静默丢弃用户要求。查不到指定画板时先核对目标，避免意外新建。
++
++完成后告知画板名称和返回的 `boardRef`，无需打开或绑定会话。工具不可用时说明限制，不擅自改用本地文件代替现有画板。
++
++## 独立文件交付
++
++以下脚本和分步确认仅用于生成独立文件。工作台内的查找、创建和编辑按上面的画板工具流程完成。
+
+ 把有依据的节点与关系写成规格，由脚本计算布局并输出可编辑源文件。
+ 默认用 Excalidraw；需要 draw.io 接手或 PDF 导出时用 draw.io；需要文本图或明确要求 Mermaid 时用 Mermaid。
+@@ -48,7 +56,7 @@
+    配色确认后，按需提交图标方案（Excalidraw 与 draw.io 均支持同一套 `.excalidrawlib` 素材库）：是否使用、实际素材来源/库名、节点覆盖清单与是否用无框 `shape: "icon"`（拓扑/设备图优先）、颜色处理；
+    等待用户确认后才设置 icon。Mermaid 不支持图标，此节点说明为不适用；有图标诉求先解决后端选择。
+ 5. 适用节点均确认后，校验规格并运行 `python3 scripts/check_semantics.py`，对照来源处理语义提示；不自动删改事实。
+-   Mermaid 路径先读 [Mermaid 后端](references/mermaid-backend.md)：使用 `emit_mermaid.py`，再用 `check_mermaid.py` 做官方语法检查；不运行下面的几何/观看检查，完成后进入第 8 步。
++   Mermaid 路径先读 [Mermaid 后端](references/mermaid-backend.md)。校验规格和语义时给 `validate_spec.py`、`check_semantics.py` 加上 `--mermaid`。用 `emit_mermaid.py` 生成，再用 `check_mermaid.py` 做官方语法检查。跳过几何和观看检查，完成后进入第 8 步。
+    Excalidraw/draw.io 的 emit 会校验规格、计算布局、有限调参，再原子写入；有阻塞项时不写成品。
+ 6. 看诊断修复受影响的节点、标签、关系或分组，保留内容事实。先处理阻塞项，再看可读性和视觉。
+    两轮聚焦修复仍没有进展时，报告具体限制，考虑拆成总览与细节图，不反复盲试。
+@@ -83,10 +91,10 @@
+ | `architecture` | 分层 | `LR` |
+ | `dependency` | 分层 | `TB` |
+ | `flow` | 分层，处理环回边 | `TB` |
+-| `state` | 分层，处理环回边；暂不支持自环 | `LR` |
++| `state` | 分层。内置 JS 支持自环、初始节点 `kind: "start"` 和终止节点 `kind: "end"` | `LR` |
+ | `sequence` | 时间线（参与者横向 + 生命线竖直 + 消息按时间序逐行；支持自调用） | 不适用 |
+ | `mindmap` | 径向 | 不适用 |
+-| `network` | 力导向 | 不适用 |
++| `network` | 内置 JS 环形，Python 力导向 | 不适用 |
+
+ 默认方向只用于起手，不是锁定值；分层图用规格里的 `direction` 覆盖。
+ 横向流水线、阶段推进、分支并排或 16:9 幻灯片优先 `LR`；纵向步骤、窄栏文档或移动端优先 `TB`。
+@@ -99,7 +107,7 @@
+ | --- | --- | --- |
+ | Excalidraw（默认） | 手绘感、图标、可编辑 JSON；可选 PNG/SVG | 编辑器可能重新折行；官方导出需要浏览器 |
+ | draw.io | 工程图、原生形状、内联 `.excalidrawlib` 图标、多页 `.drawio`；可选 PNG/SVG/PDF | 八种形状（含无框 `icon`）；图标自动转内联 SVG；多页图片需指定页码，PDF 默认全页 |
+-| Mermaid | 文本 `.mmd`；架构、依赖、流程、普通状态图、时序图；可选 PNG/SVG | 自有布局；不支持 icon/rank/pin；状态图与时序图转换限制见后端说明 |
++| Mermaid | 文本 `.mmd`；架构、依赖、流程、状态、时序、思维导图和网络拓扑，可选 PNG/SVG | 自有布局；不支持 icon/rank/pin；网络拓扑改用分层布局须显式传入 `--network-as-flowchart`，具体限制见后端说明 |
+
+ 三后端都支持 `--colors 项目.colors.json`：任意颜色、节点角色/ID 分配、自由填充比例，
+ 可从网站、参考图、品牌或任意主色起步，详见 [自由配色](references/color-design.md)。
+--- a/examples/README.md
++++ b/examples/README.md
+@@ -92,7 +92,7 @@
+ - `semantics.json`：可观察语义检查，未核验外部事实。
+ - `presentation.json`：名义字号及观看尺寸估算，`render_verified: false` 是此检查器的能力边界。
+ - `render.json` / `render-excalidraw.json`：官方导出回执；不是自动视觉评分。
+-- [manifest.json](manifest.json)：文件与生成器哈希、此后完成的目视审查记录。
++- [manifest.json](manifest.json)：历史文件与生成器哈希、当时的目视审查记录。部分源文件已更新，清单不代表当前版本通过验收。
+
+ 在 skill 目录执行 `python3 dev-tools/check_examples.py` 检查清单一致性。
+ 它只核对文件身份与已有记录，不重新渲染或自动批准视觉质量。
+--- a/examples/manifest.json
++++ b/examples/manifest.json
+@@ -41,7 +41,6 @@
+     "scripts/split_views.py": "1176cc1010efa87d9eb85fb031296bbc3c3db7f3e525d69120ce5a3f482d74fe",
+     "scripts/output_paths.py": "a0bc1cdd9894cb45d9c3a67368983a057bf01a85fa3f416d3a07882073e1a7cf",
+     "dev-tools/sync_exports.py": "68883deb3f507e621ea85f2a192735f30c96143223e545af1ef60c8099d3c7ca",
+-    "benchmarks/first-pass/verify.py": "73e4eabaf36cbbcba93136294139d771ee00a4951c5d75f2c5e40b12d1ec0e66",
+     "scripts/drawio_xml.py": "2e95f1fb11456954cd37c6bd9129c6d77ca3ee7a7b299d84f5c013998587a00c",
+     "scripts/emit_mermaid.py": "fe21f4e2fed41e0bba5bf2250fe7c98a5252fa24b97761d9853b1ecd1d4cb164",
+     "scripts/check_mermaid.py": "fe3287949780c8ad612103ffdc173a343d7922ad27b540da5a1517becda0c6e1",
+--- a/references/diagram-spec.md
++++ b/references/diagram-spec.md
+@@ -77,9 +77,9 @@
+ 其余→round。用 diamond 表示实际判断点，用 `icon` 表示无外框图标节点（图标置顶放大、标签居中在下方，适合网络/系统拓扑与设备图），不能仅为装饰而换形状。
+ `kind` 不决定重要性；默认节点均为中性，重点由 emphasis 决定。
+
+-边必填 `from` / `to`，必须指向存在的节点；仅 `sequence` 允许自调用（`from == to`），其他图型不接受自环。可选 `id`、`label`、`kind`。
++边必填 `from` / `to`，必须指向存在的节点；`sequence` 允许自调用（`from == to`）。Weave 工具的内置 JavaScript 引擎还支持 `state` 自环和两个附加节点类型，`kind: "start"` 只允许出边，`kind: "end"` 只允许入边。使用这些状态特性时指定 `engine: "javascript"` 并使用基础样式。可选 `id`、`label`、`kind`。
+ 边 kind：`sync`（默认同步实线）、`data`（数据实线）、`async` / `optional`（虚线）。
+-非时序图的循环流程使用不同节点间的回边，不用自己连自己的节点。
++Mermaid 后端也支持上述状态转移。流程图的循环使用不同节点间的回边。
+
+ 分组必填 `id`，可选 `label`、`description`、`level`、`style`。
+ level 为 `neutral` / `tint` / `accent` / `critical`；至少一个节点引用该组。
+--- a/references/mermaid-backend.md
++++ b/references/mermaid-backend.md
+@@ -24,9 +24,14 @@
+ | spec 类型 | Mermaid 语法 | 边界 |
+ | --- | --- | --- |
+ | architecture / dependency / flow | flowchart LR/TB | 保留节点、关系、循环、平行边、显式标签、说明卡和分组 |
+-| state | stateDiagram-v2 | 普通状态、同步转移、循环、转移标签；不自动添加初始/终止状态 |
++| state | stateDiagram-v2 | 普通状态、同步转移、自环、转移标签，显式的 start 和 end 映射到 `[*]` |
+ | sequence | sequenceDiagram | 参与者顺序、分组 `box`、同步（`->>`）/异步与可选（`-->>`）/数据（`->`）消息、自调用及 `Note over` 卡片；不区分参与者节点形状差异 |
+-| mindmap / network | 暂未支持自动转换 | 不把径向/力导向图悄悄改成流程图 |
++| mindmap | mindmap | 首节点为根，按父子关系和原始分支顺序输出。不能带边标签、特殊线型、分组、指定形状、说明卡或自定义色板 |
++| network | flowchart | 显式传入 `--network-as-flowchart` 才会转换。保留有向拓扑、标签与说明卡，按层级重新布局，不保留力导向坐标 |
++
++需要对网络图执行转换时，运行 `python3 scripts/emit_mermaid.py network.diagram.json --network-as-flowchart -o network.mmd`。若需要保留原布局，继续使用原画板。
++
++状态图可用 `python3 scripts/validate_spec.py state.diagram.json --mermaid` 核对基础语法，再由生成器检查转换限制。初始标记仅连接到普通状态，终止标记仅接收普通状态的转移，各最多一个。标记显示为原生符号，名称不显示，业务说明放在转移标签中。
+
+ - ID 映射为稳定的安全标识符；中文、保留词、标签中的引号与语法符号会转义。
+ - flowchart 的椭圆映射为 stadium，便签映射为虚线矩形；这两项是外观近似，其他基础形状对应原生 Mermaid 形状。
+--- a/references/semantic-patterns.md
++++ b/references/semantic-patterns.md
+@@ -7,7 +7,7 @@
+ | 读者问题 | pattern / 图型 | 必须保留的表达 | 当前限制 |
+ | --- | --- | --- | --- |
+ | 为什么排队？ | capacity / architecture | 来源、队列、真实容量或速率、处理/等待结果 | 没有队列专用图元，用明确命名节点和说明；未知容量写未知 |
+-| 对象如何经历阶段？ | lifecycle / state | 主阶段、适用的等待恢复、终态、触发事件 | 自环尚不支持，不伪造额外状态 |
++| 对象如何经历阶段？ | lifecycle / state | 主阶段、适用的等待恢复、终态、触发事件 | 需要自环时用内置 JS 或 Mermaid，不伪造额外状态 |
+ | 失败后怎么办？ | recovery / flow | 主路径、判断结果、恢复动作、重新进入点 | 恢复必须有来源；不能将失败都改成终止 |
+ | 谁能跨边界访问？ | boundary / architecture | 真实归属、访问入口、允许条件、禁止项说明 | groups 是平面分组；禁止路径写说明，不伪装成允许连接 |
+ | 主题由什么构成？ | decomposition / mindmap | 根主题、父子层级、稳定 ID | 多父/环关系改 dependency/network，不能删边成树 |
+--- a/references/type-guides.md
++++ b/references/type-guides.md
+@@ -54,7 +54,7 @@
+
+ 节点写状态名，边写事件，可按 `事件 [条件] / 动作` 组织标签。等待不是未标注空白；
+ 取消与失败含义不同就分开。强调重要状态不代表自动识别了终态。
+-当前只支持不同节点间的回边；不支持自环、原生开始/终止伪状态或并行状态区。
++Weave 内置 JS 和 Mermaid 支持状态自环和显式起止标记。Python 的 Excalidraw 与 draw.io 排版仅支持不同节点间的回边。并行状态区尚未支持。
+ 遇到这些需求应明确限制，选用能满足要求的其他工具，不能伪造额外状态凑图。
+
+ ## sequence：跨对象时间顺序（参与者横向 + 生命线竖直）
+--- a/references/validation.md
++++ b/references/validation.md
+@@ -69,7 +69,7 @@
+ - 区域边界没有制造错误归属，强调色对应真实重点。
+ - 全图疏密与阅读顺序合理；参见 [视觉审查](visual-design.md)。
+
+-`benchmarks/first-pass/` 中的历史结果仅是当时版本的证据；不能代替当前产物验收。
++历史结果仅适用于当时版本，当前产物需独立验收。
+
+ ## 表达与观看检查
+
+--- a/scripts/check_semantics.py
++++ b/scripts/check_semantics.py
+@@ -108,11 +108,12 @@
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("spec")
+     parser.add_argument("--json", action="store_true")
++    parser.add_argument("--mermaid", action="store_true", help="允许 Mermaid 状态图的起止标记和自环")
+     parser.add_argument("--strict", action="store_true", help="发现提示时返回 1；不改图")
+     args = parser.parse_args(argv)
+     try:
+         spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+-        issues = sibling("validate_spec").validate(spec)
++        issues = sibling("validate_spec").validate(spec, mermaid=args.mermaid)
+         if issues.errors:
+             raise ValueError(json.dumps(issues.errors, ensure_ascii=False))
+         findings = check(spec)
+--- a/scripts/emit_mermaid.py
++++ b/scripts/emit_mermaid.py
+@@ -33,13 +33,59 @@
+                    for c in value.replace('\r\n', '\n').replace('\r', '\n'))
+
+
+-def emit(spec, *, colors=None):
+-    report = load('validate_spec').validate(spec)
++def mindmap(spec, layout, detail):
++    nodes = {node['id']: node for node in spec['nodes']}
++    root = next(iter(nodes))
++    children = {key: [] for key in nodes}
++    if spec.get('groups') or spec.get('cards') or any(node.get('shape') for node in nodes.values()):
++        raise ValueError('Mermaid mindmap 无法保留分组、说明卡或指定形状')
++    for edge in spec.get('edges', []):
++        if edge.get('label') or edge.get('kind', 'sync') != 'sync':
++            raise ValueError('Mermaid mindmap 无法保留连线标签或特殊线型')
++        children[edge['from']].append(edge['to'])
++    lines = ['mindmap']
++    seen = set()
++    stack = [(root, 1)]
++    while stack:
++        key, depth = stack.pop()
++        if key in seen:
++            raise ValueError('思维导图不能有环或多个父节点')
++        seen.add(key)
++        node = nodes[key]
++        text = node['label']
++        if node.get('detail') and layout.shows_node_detail(node, detail):
++            text += '\n' + node['detail']
++        lines.append('  ' * depth + ident(key) + '["' + label(text) + '"]')
++        stack.extend((child, depth + 1) for child in reversed(children[key]))
++    if len(seen) != len(nodes):
++        raise ValueError('思维导图的所有节点必须能从首个根节点到达')
++    return lines
++
++
++def state_markers(spec):
++    markers = {node['id']: node['kind'] for node in spec['nodes'] if node['kind'] in ('start', 'end')}
++    if len(set(markers.values())) != len(markers):
++        raise ValueError('Mermaid 状态图最多支持一个初始标记和一个终止标记')
++    unused = set(markers)
++    for edge in spec.get('edges', []):
++        a, b = edge['from'], edge['to']
++        if markers.get(a) == 'end' or markers.get(b) == 'start' or (a in markers and b in markers):
++            raise ValueError('初始标记只能指向普通状态，终止标记只能接收普通状态的转移')
++        unused.difference_update((a, b))
++    if unused:
++        raise ValueError('初始和终止标记需要连接普通状态')
++    return markers
++
++
++def emit(spec, *, colors=None, network_as_flowchart=False):
++    report = load('validate_spec').validate(spec, mermaid=True)
+     if report.errors:
+         raise ValueError('规格不通过：' + '; '.join(str(e) for e in report.errors))
+     kind = spec['type']
+-    if kind not in ('architecture', 'dependency', 'flow', 'state', 'sequence'):
+-        raise ValueError('Mermaid 生成器目前支持 architecture/dependency/flow/state/sequence；不把径向或力导向图静默改成流程图')
++    if kind == 'network' and not network_as_flowchart:
++        raise ValueError('Mermaid 网络图只能保留拓扑关系。确认改用分层布局后传入 --network-as-flowchart')
++    if kind == 'mindmap' and colors is not None:
++        raise ValueError('Mermaid mindmap 使用原生分支配色，无法保留自定义色板')
+     for node in spec['nodes']:
+         if any(key in node for key in ('icon', 'rank', 'pin')):
+             raise ValueError(f"节点 {node['id']}：Mermaid 不支持本契约的 icon/rank/pin；请改用其他后端或明确调整规格")
+@@ -48,7 +94,8 @@
+     if state and (spec.get('groups') or spec.get('cards') or
+                   any(n.get('shape') not in (None, 'rect', 'round') for n in spec['nodes']) or
+                   any(e.get('kind', 'sync') != 'sync' for e in spec.get('edges', []))):
+-        raise ValueError('stateDiagram-v2 当前仅支持普通状态与同步转移；分组、卡片、特殊形状和非同步边请用其他后端，不能丢弃')
++        raise ValueError('stateDiagram-v2 的分组、卡片、特殊形状和非同步边请用其他后端')
++    markers = state_markers(spec) if state else {}
+     palette = load('palette')
+     palette.use_backend('drawio', mood=spec.get('mood'), visual=spec.get('visual'))
+     if colors is not None:
+@@ -131,6 +178,10 @@
+     if spec.get('title'):
+         lines.append('title: ' + json.dumps(spec['title'], ensure_ascii=False))
+     lines += ['config: ' + json.dumps(config, ensure_ascii=False), '---']
++    if kind == 'mindmap':
++        return '\n'.join(lines + mindmap(spec, layout, detail)) + '\n'
++    if kind == 'network':
++        lines.append('%% Network topology only. Mermaid computes a layered layout.')
+     cards = spec.get('cards', [])
+     lines += ['stateDiagram-v2', '  direction ' + direction] if state else ['flowchart ' + ('TB' if cards else direction)]
+     if cards:
+@@ -166,7 +217,7 @@
+         return f'  {nid}{left}{label(text)}{right}'
+
+     for node in spec['nodes']:
+-        if not node.get('group'):
++        if not node.get('group') and node['id'] not in markers:
+             lines.append(node_line(node))
+     for group in spec.get('groups', []):
+         gid = ident(group['id'], 'g')
+@@ -184,6 +235,10 @@
+         if not text and detail == 'diagnostic' and edge.get('kind', 'sync') != 'sync':
+             text = palette.EDGE_KINDS[edge['kind']]['zh']
+         if state:
++            if edge['from'] in markers:
++                source = '[*]'
++            if edge['to'] in markers:
++                target = '[*]'
+             lines.append(f'  {source} --> {target}' + (f' : {label(text)}' if text else ''))
+         else:
+             arrow = '-.->' if edge.get('kind') in ('async', 'optional') else '-->'
+@@ -217,9 +272,11 @@
+     parser.add_argument('-o', '--out', type=Path)
+     parser.add_argument('--colors')
+     parser.add_argument('--stdout', action='store_true')
++    parser.add_argument('--network-as-flowchart', action='store_true', help='网络图保留有向拓扑，改用分层布局')
+     args = parser.parse_args(argv)
+     try:
+-        text = emit(json.loads(args.spec.read_text(encoding='utf-8')), colors=args.colors)
++        text = emit(json.loads(args.spec.read_text(encoding='utf-8')), colors=args.colors,
++                    network_as_flowchart=args.network_as_flowchart)
+         if args.stdout:
+             print(text, end='')
+             return 0
+--- a/scripts/validate_spec.py
++++ b/scripts/validate_spec.py
+@@ -129,7 +129,7 @@
+                          f"{value!r} 不在档位里，可用 {list(palette.STYLE_AXES[key])}")
+
+
+-def validate(spec: dict) -> Issues:
++def validate(spec: dict, *, mermaid=False) -> Issues:
+     issues = Issues()
+     if not isinstance(spec, dict):
+         issues.error("NOT_OBJECT", "$", "规格必须是一个 JSON 对象")
+@@ -229,6 +229,7 @@
+                          f"在节点的 group 字段里写上这个 id")
+
+     # nodes
++    state = mermaid and dtype == "state"
+     node_ids: set[str] = set()
+     for ni, n in enumerate(nodes):
+         where = f"$.nodes[{ni}]"
+@@ -253,7 +254,7 @@
+         kind = n.get("kind")
+         if kind is None:
+             issues.error("MISSING_KIND", where, f"node {nid!r} 缺少 kind")
+-        elif not isinstance(kind, str) or kind not in KINDS:
++        elif not isinstance(kind, str) or (kind not in KINDS and not (state and kind in ("start", "end"))):
+             # 判失败而不是 fallback —— fallback 会让"颜色必须在板内"这条校验自己绕过自己
+             issues.error("UNKNOWN_KIND", f"{where}.kind",
+                          f"未知 kind {kind!r}；允许的取值（色板唯一真相源）：{sorted(KINDS)}")
+@@ -332,7 +333,7 @@
+             elif e[end] not in node_ids:
+                 issues.error("DANGLING_EDGE", f"{where}.{end}",
+                              f"edge 指向不存在的 node {e[end]!r}")
+-        if e.get("from") and e.get("from") == e.get("to") and dtype != "sequence":
++        if e.get("from") and e.get("from") == e.get("to") and dtype != "sequence" and not state:
+             issues.error("SELF_LOOP", where, "edge 的起点和终点是同一个节点")
+         for field in ("id", "label"):
+             if field in e and not isinstance(e[field], str):
+@@ -349,6 +350,7 @@
+     ap = argparse.ArgumentParser(description="校验 *.diagram.json 规格")
+     ap.add_argument("spec", help="规格文件路径")
+     ap.add_argument("--json", action="store_true", help="输出 JSON")
++    ap.add_argument("--mermaid", action="store_true", help="允许 Mermaid 状态图的起止标记和自环")
+     args = ap.parse_args(argv)
+
+     try:
+@@ -361,7 +363,7 @@
+         print(f"不是合法 JSON：{exc}", file=sys.stderr)
+         return 2
+
+-    issues = validate(spec)
++    issues = validate(spec, mermaid=args.mermaid)
+
+     if args.json:
+         print(json.dumps({"spec": args.spec, "error_count": len(issues.errors),

@@ -2196,3 +2196,44 @@ dialog.tb-dialog::backdrop {
 @media (max-height: 550px) and (min-width: 560px) {
   .tb-overview { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
+.tb-conflict { flex-wrap: wrap; justify-content: flex-end; }
+.tb-conflict-values { flex: 1 1 12em; max-height: 5em; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+#tb-drafts {
+  flex: 0 0 auto;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-body);
+}
+#tb-drafts summary { padding: 8px 12px; cursor: pointer; font-weight: 550; }
+.tb-draft-list { max-height: 32vh; overflow: auto; overscroll-behavior: contain; }
+.tb-draft-list article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--divider);
+}
+.tb-draft-list article > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tb-draft-list article > div > div { color: var(--muted); margin-block-start: 4px; font-size: var(--text-caption); }
+.tb-draft-list p { margin: 4px 0 0; line-height: 1.5; white-space: pre-wrap; }
+#tb-drafts [role="alert"]:not(:empty) { padding: 8px 12px; color: var(--error); }
+
+#tb-alerts { max-height: 22vh; overflow: auto; padding: 6px 12px; background: var(--warning-soft); border-radius: var(--radius-control); }
+#tb-alerts > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+#tb-alerts button { flex: none; }
+.tb-schedule small { color: var(--muted); line-height: 1.5; }
+
+.tb-suggestion-dialog {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--dialog-surface, var(--surface-floating));
+  box-shadow: var(--shadow-float);
+}
+.tb-suggestion-dialog::backdrop { background: rgb(0 0 0 / .36); }
+.tb-suggestion-dialog p { margin: 12px 0 18px; font-size: 13px; line-height: 1.65; }
+.tb-suggestion-dialog footer { display: flex; justify-content: flex-end; gap: 10px; }

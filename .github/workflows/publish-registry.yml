@@ -2,51 +2,76 @@ name: Publish Plugin Registry
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
 
-      - name: Build registry & ZIP packages
-        run: node scripts/build-registry.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-      - name: Validate plugins & run test suite
-        run: npm test
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Check compiled Task Board modules
+        run: |
+          npm run build:task-ui
+          test -z "$(git status --porcelain -- packages/task-board/extension/ui)" || {
+            git status --short -- packages/task-board/extension/ui
+            exit 1
+          }
+      - run: npm run build
+      - run: npm test
+      - run: node --test tests/diagram-authoring/boards.test.mjs
+      - name: Test packaged panels in Chromium
+        run: |
+          npx --no-install playwright-core install --with-deps --only-shell chromium
+          npm run test:browser
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
+      - name: Sign and verify registry when a release key is configured
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          WEAVE_REGISTRY_SIGNING_KEY: ${{ secrets.WEAVE_REGISTRY_SIGNING_KEY }}
+        run: node scripts/registry-signature.mjs publish
+      - name: Upload verified Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
     steps:
+      - uses: actions/configure-pages@v5
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowRight, Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
-  FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
+  FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, History, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
   Search, Settings2, Sparkles, SquarePlus, Trash2, X,
 } from 'lucide-react';
 import libraryArt from '../../packages/notes-library/assets/artwork.webp';
@@ -16,7 +16,7 @@ import { buildExportHtml } from './export-markdown';
 import { MoreMenu, TreeContextMenu, type MenuGroups, type MenuLeaf } from './Menus';
 import { NotesTree, type CreateKind } from './NotesTree';
 import { Dialog, DialogActions } from '../shared/Dialog';
-import { MoveEntry } from './NotesDialogs';
+import { MoveEntry, WriteActivity } from './NotesDialogs';
 import { FindInNote } from './FindInNote';
 import { revealCallout } from './NoteBlockquote';
 import { QuickSwitcher } from './QuickSwitcher';
@@ -30,7 +30,7 @@ import {
 import { createNoteWriter, type Draft } from './noteWriter';
 
 type StoredDraft = { text: string; revision: string };
-type Popup = { kind: 'settings' | 'compare' } | { kind: 'move'; entries: Entry[] } | { kind: 'trash'; entries: Entry[] };
+type Popup = { kind: 'settings' | 'compare' | 'activity' } | { kind: 'move'; entries: Entry[] } | { kind: 'trash'; entries: Entry[] };
 type Clipboard = { mode: 'copy' | 'cut'; paths: string[] };
 type MoveResult = { moved: Array<{ path: string; destination: string }>; rewritten: number; files: string[]; skipped: string[] };
 const EMPTY_TREE: Tree = { entries: [], sections: {}, partial: false };
@@ -107,8 +107,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
 }) {
   const [tree, setTree] = useState<Tree>(EMPTY_TREE);
   const [find, setFind] = useState<{ path: string; term: string; id: number } | null>(null);
-  const [query, setQuery] = useState('');
-  const [search, setSearch] = useState<(SearchResult & { term: string }) | null>(null);
+  const [query, changeQuery] = useState('');
+  const [searchPages, setSearchPages] = useState([0]);
+  const searchOffset = searchPages[searchPages.length - 1];
+  const setQuery = (term: string) => { changeQuery(term); setSearchPages([0]); };
+  const [search, setSearch] = useState<(SearchResult & { term: string; offset: number; library: string }) | null>(null);
   const [searching, setSearching] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [folder, setFolder] = useState('');
@@ -312,13 +315,13 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     let live = true;
     setSearching(true);
     const timer = window.setTimeout(() => {
-      void request<SearchResult>('search', { query, library: library.id }).then(result => {
-        if (live) setSearch({ ...result, term: query.trim() });
+      void request<SearchResult>('search', { query, library: library.id, offset: searchOffset }).then(result => {
+        if (live) setSearch({ ...result, term: query.trim(), offset: searchOffset, library: library.id });
       }).catch(reason => { if (live) { setSearch(null); setError(message(reason)); } })
         .finally(() => { if (live) setSearching(false); });
-    }, 210);
+    }, searchOffset ? 0 : 210);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [library.id, query, revision]);
+  }, [library.id, query, revision, searchOffset]);
 
   useEffect(() => {
     if (!activePath || !editable) return;
@@ -1035,18 +1038,22 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   }
 
   function documentGroups(): MenuGroups {
+    const libraryActions = [
+      { id: 'activity', label: 'AI 写入记录', icon: History },
+      { id: 'settings', label: '知识库设置', icon: Settings2 },
+    ];
     if (!entry) {
       return [
         [{ id: 'new', label: '新建', icon: Plus, sub: newSub }],
         [{ id: 'switcher', label: '快速打开…', icon: Search, shortcut: `${mod}O` }],
-        [{ id: 'settings', label: '知识库设置', icon: Settings2 }],
+        libraryActions,
       ];
     }
     if (!editable) {
       return [
         [{ id: 'reveal', label: `在 ${fileManagerName()} 中显示`, icon: FolderSearch }, { id: 'open-external', label: '使用默认应用打开', icon: ExternalLink }],
         [{ id: 'new-note', label: '新建笔记', icon: FilePlus2, shortcut: `${mod}N` }, { id: 'switcher', label: '快速打开…', icon: Search, shortcut: `${mod}O` }],
-        [{ id: 'settings', label: '知识库设置', icon: Settings2 }],
+        libraryActions,
       ];
     }
     const groups: MenuGroups = [
@@ -1066,12 +1073,13 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     groups.push(
       [{ id: 'reveal', label: `在 ${fileManagerName()} 中显示`, icon: FolderSearch }, { id: 'open-external', label: '使用默认应用打开', icon: ExternalLink }],
       [{ id: 'new-note', label: '新建笔记', icon: FilePlus2, shortcut: `${mod}N` }, { id: 'switcher', label: '快速打开…', icon: Search, shortcut: `${mod}O` }],
-      [{ id: 'settings', label: '知识库设置', icon: Settings2 }],
+      libraryActions,
     );
     return groups;
   }
   function onDocumentMenu(id: string) {
     switch (id) {
+      case 'activity': show({ kind: 'activity' }); return;
       case 'mode-live': switchMode('live'); return;
       case 'mode-source': switchMode('source'); return;
       case 'find': requestAnimationFrame(() => shortcuts.current.find()); return;
@@ -1203,7 +1211,12 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     {nav && <>
       <button className="notes-nav-scrim" aria-label="关闭目录" type="button" onClick={() => setNav(false)} />
       <NotesTree tree={tree} sections={sections} selected={activePath} folder={folder}
-        searchRef={searchRef} query={query} search={search?.term === query.trim() ? search : null} searching={searching} onQuery={setQuery}
+        searchRef={searchRef} query={query} search={search?.term === query.trim() && search.library === library.id && search.offset === searchOffset ? search : null}
+        searching={searching} onQuery={setQuery} searchPage={searchPages.length}
+        onSearchPage={offset => {
+          setSearchPages(pages => offset == null ? pages.slice(0, -1) : [...pages, offset]);
+          searchRef.current?.focus({ preventScroll: true });
+        }}
         selection={selection} onSelection={setSelection}
         onOpen={open} onOpenInNewTab={item => open(item, '', { newTab: true })} onFolder={setFolder}
         revealTarget={revealTarget}
@@ -1411,6 +1424,18 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       </div>
     </section>
     {switcher && <QuickSwitcher entries={tree.entries} onOpen={open} onClose={() => setSwitcher(false)} />}
+    {popup?.kind === 'activity' && <WriteActivity library={library.id} revision={revision}
+      busy={busy} error={dialogError} onClose={close} onUndo={(id, path) => {
+        if (activePath === path && (dirty || conflict || writer.saving)) {
+          setDialogError('请先保存当前笔记并处理版本冲突。');
+          return;
+        }
+        void mutation<{ trashed: boolean }>('undoWrite', { id }, result => {
+          if (result.trashed) removeTab(path);
+          setRefresh(value => value + 1);
+          setToast(result.trashed ? '已将新建笔记移到废纸篓' : '已恢复写入前的内容');
+        });
+      }} />}
     {popup?.kind === 'settings' && <Dialog icon={Settings2} title="知识库设置" busy={busy || choosing} onClose={close}>
       <div className="dialog-content settings-actions">
         <div className="library-location">

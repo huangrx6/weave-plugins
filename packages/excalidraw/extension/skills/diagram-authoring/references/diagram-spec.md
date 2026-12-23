@@ -77,9 +77,9 @@
 其余→round。用 diamond 表示实际判断点，用 `icon` 表示无外框图标节点（图标置顶放大、标签居中在下方，适合网络/系统拓扑与设备图），不能仅为装饰而换形状。
 `kind` 不决定重要性；默认节点均为中性，重点由 emphasis 决定。
 
-边必填 `from` / `to`，必须指向存在的节点；仅 `sequence` 允许自调用（`from == to`），其他图型不接受自环。可选 `id`、`label`、`kind`。
+边必填 `from` / `to`，必须指向存在的节点；`sequence` 允许自调用（`from == to`）。Weave 工具的内置 JavaScript 引擎还支持 `state` 自环和两个附加节点类型，`kind: "start"` 只允许出边，`kind: "end"` 只允许入边。使用这些状态特性时指定 `engine: "javascript"` 并使用基础样式。可选 `id`、`label`、`kind`。
 边 kind：`sync`（默认同步实线）、`data`（数据实线）、`async` / `optional`（虚线）。
-非时序图的循环流程使用不同节点间的回边，不用自己连自己的节点。
+Mermaid 后端也支持上述状态转移。流程图的循环使用不同节点间的回边。
 
 分组必填 `id`，可选 `label`、`description`、`level`、`style`。
 level 为 `neutral` / `tint` / `accent` / `critical`；至少一个节点引用该组。

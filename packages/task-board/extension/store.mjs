@@ -1,10 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { TASK_STATUSES } from './ui/status.js';
+import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { RECURRENCES, REMINDERS, nextPeriod, reminderTime } from './schedule.mjs';
 
-const DATABASE_VERSION = 2;
-export const TASK_STATUSES = Object.freeze(['todo', 'in_progress', 'blocked', 'done']);
+const DATABASE_VERSION = 3;
+export { TASK_STATUSES };
 export const TASK_PRIORITIES = Object.freeze(['low', 'normal', 'high', 'urgent']);
 export const TASK_TYPES = Object.freeze(['feature', 'bug', 'improvement', 'chore']);
 export const ARCHIVE_MODES = Object.freeze(['active', 'archived', 'all']);
@@ -32,6 +34,8 @@ const DATE_COLUMNS = new Map([
 
 const TASK_COLUMNS = `
   t.id, t.title, t.details, t.status, t.priority, t.type,
+  (SELECT json_object('recurrence', recurrence, 'reminder', reminder, 'nextTaskId', successor)
+    FROM task_schedules WHERE task_id = t.id) AS scheduleJson,
   t.projects_json AS projectsJson, t.revision,
   t.archived_at AS archivedAt,
   t.created_at AS createdAt, t.updated_at AS updatedAt,
@@ -129,7 +133,13 @@ function parseProjectsJson(raw) {
 
 function mapTaskRow(row) {
   if (!row) return undefined;
-  const { projectsJson, ...rest } = row;
+  const { projectsJson, scheduleJson, ...rest } = row;
+  if (scheduleJson) {
+    const schedule = JSON.parse(scheduleJson);
+    if (schedule.reminder !== 'none') rest.reminder = schedule.reminder;
+    if (schedule.recurrence !== 'none') rest.recurrence = schedule.recurrence;
+    if (schedule.nextTaskId) rest.nextTaskId = schedule.nextTaskId;
+  }
   return {
     ...rest,
     projects: parseProjectsJson(projectsJson),
@@ -208,6 +218,8 @@ function normalizeFields(value, partial = false) {
   if (!partial || Object.hasOwn(source, 'priority')) fields.priority = choice(source.priority ?? 'normal', TASK_PRIORITIES, '任务优先级');
   if (!partial || Object.hasOwn(source, 'type')) fields.type = choice(source.type ?? 'chore', TASK_TYPES, '任务类型');
   if (!partial || Object.hasOwn(source, 'projects')) fields.projects = normalizeProjects(source.projects);
+  if (Object.hasOwn(source, 'recurrence')) fields.recurrence = choice(source.recurrence, RECURRENCES, '重复周期');
+  if (Object.hasOwn(source, 'reminder')) fields.reminder = choice(source.reminder, REMINDERS, '提醒时间');
   for (const key of SCHEDULE_FIELDS) {
     if (!partial || Object.hasOwn(source, key)) fields[key] = source[key] == null ? null : instant(source[key]);
   }
@@ -255,7 +267,7 @@ function applyMigration(db, version) {
         revision INTEGER NOT NULL DEFAULT 1
       ) STRICT;
       ${activitySchema}
-      PRAGMA user_version = ${DATABASE_VERSION};
+      PRAGMA user_version = 2;
       COMMIT;
     `);
     return;
@@ -268,7 +280,7 @@ function applyMigration(db, version) {
       ALTER TABLE tasks ADD COLUMN projects_json TEXT NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN archived_at TEXT;
       ${activitySchema}
-      PRAGMA user_version = ${DATABASE_VERSION};
+      PRAGMA user_version = 2;
       COMMIT;
     `);
     return;
@@ -303,6 +315,24 @@ export function openTaskStore(directory, now = () => new Date()) {
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
     applyMigration(db, version);
+    if (version < 3) db.exec(`
+      BEGIN IMMEDIATE;
+      CREATE TABLE IF NOT EXISTS task_schedules (
+        task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+        recurrence TEXT NOT NULL, reminder TEXT NOT NULL, anchor INTEGER,
+        successor TEXT, notify_at TEXT, delivered INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE INDEX IF NOT EXISTS task_due ON task_schedules(notify_at) WHERE delivered = 0 AND notify_at IS NOT NULL;
+      PRAGMA user_version = ${DATABASE_VERSION};
+      COMMIT;
+    `);
+    db.exec(`CREATE INDEX IF NOT EXISTS tasks_active_title ON tasks(title) WHERE archived_at IS NULL;
+    CREATE TABLE IF NOT EXISTS task_preferences (
+      key TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK (enabled IN (0,1))
+    ) STRICT`);
+    db.exec(`CREATE TABLE IF NOT EXISTS task_drafts (
+      id TEXT PRIMARY KEY, fields TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL
+    ) STRICT`);
   } catch (error) {
     db.close();
     throw error;
@@ -384,8 +414,7 @@ export function openTaskStore(directory, now = () => new Date()) {
     return [...names.values()].sort((a, b) => a.localeCompare(b, 'zh-CN'));
   }
 
-  function query(raw = {}) {
-    const { archived, status, priority, type, project, search, dateField, from, to, limit, offset, perColumn, columnLimits } = normalizeQuery(raw);
+  function queryConditions(raw, { archived, priority, type, project, search, dateField, from, to }) {
     const baseConditions = [];
     const baseValues = [];
     if (archived === 'active') baseConditions.push('t.archived_at IS NULL');
@@ -435,6 +464,23 @@ export function openTaskStore(directory, now = () => new Date()) {
       }
     }
 
+    return { baseConditions, baseValues, tomorrow };
+  }
+
+  const doneOrder = 'COALESCE(t.actual_end_at, t.updated_at, t.created_at) DESC, t.rowid DESC';
+  function archiveTargets({ baseConditions, baseValues }) {
+    return db.prepare(`SELECT t.id, t.revision FROM tasks t
+      WHERE ${[...baseConditions, "t.status = 'done'"].join(' AND ')} ORDER BY ${doneOrder}`).all(...baseValues);
+  }
+
+  function archiveRevision(rows) {
+    return createHash('sha256').update(JSON.stringify(rows.map(row => [row.id, row.revision]))).digest('hex');
+  }
+
+  function query(raw = {}) {
+    const filter = normalizeQuery(raw);
+    const { archived, status, limit, offset, perColumn, columnLimits } = filter;
+    const { baseConditions, baseValues, tomorrow } = queryConditions(raw, filter);
     const baseWhere = baseConditions.length ? ` WHERE ${baseConditions.join(' AND ')}` : '';
     const summaryRows = db.prepare(`
       SELECT
@@ -477,7 +523,7 @@ export function openTaskStore(directory, now = () => new Date()) {
         const colConditions = [...baseConditions, 't.status = ?'];
         const colWhere = ` WHERE ${colConditions.join(' AND ')}`;
         const colOrderBy = st === 'done'
-          ? 'COALESCE(t.actual_end_at, t.updated_at, t.created_at) DESC, t.rowid DESC'
+          ? doneOrder
           : 't.created_at DESC, t.rowid DESC';
         const colTasks = colTotal > 0
           ? db.prepare(`SELECT ${TASK_SELECT} FROM tasks t${colWhere} ORDER BY ${colOrderBy} LIMIT ?`)
@@ -492,6 +538,10 @@ export function openTaskStore(directory, now = () => new Date()) {
           hasMore: remaining > 0,
           remaining,
         };
+        if (st === 'done' && colTotal && archived === 'active') {
+          const targets = remaining ? archiveTargets({ baseConditions, baseValues }) : colTasks;
+          if (targets.length === colTotal) columns.done.archiveRevision = archiveRevision(targets);
+        }
         tasks.push(...colTasks);
       }
       const total = status ? byStatus[status].total : summaryTotal;
@@ -531,11 +581,11 @@ export function openTaskStore(directory, now = () => new Date()) {
     };
   }
 
-  function autoAdjustTimestamps(current, fields, time) {
+  function autoAdjustTimestamps(current, fields, time, supplied = fields) {
     const next = { ...current, ...fields };
     const statusChanged = current ? next.status !== current.status : true;
-    const explicitStart = Object.hasOwn(fields, 'actualStartAt');
-    const explicitEnd = Object.hasOwn(fields, 'actualEndAt');
+    const explicitStart = Object.hasOwn(supplied, 'actualStartAt');
+    const explicitEnd = Object.hasOwn(supplied, 'actualEndAt');
 
     if (statusChanged) {
       if (next.status === 'in_progress' && !explicitStart && !next.actualStartAt) {
@@ -551,7 +601,72 @@ export function openTaskStore(directory, now = () => new Date()) {
     return next;
   }
 
-  function insertOneTask(input, time) {
+  function syncSchedule(task, previous, time, inheritedDay) {
+    const saved = db.prepare('SELECT * FROM task_schedules WHERE task_id=?').get(task.id);
+    let { recurrence = 'none', reminder = 'none' } = task;
+    let successor = saved?.successor ?? null;
+    if (successor && recurrence !== 'none') throw new Error('本期已经生成下一期，请在下一期调整重复设置');
+    if (recurrence === 'none' && reminder === 'none' && !successor) {
+      if (saved) db.prepare('DELETE FROM task_schedules WHERE task_id=?').run(task.id);
+      return;
+    }
+    const notifyAt = reminderTime(task);
+    const anchor = recurrence === 'monthly' ? inheritedDay ??
+      (previous?.plannedEndAt === task.plannedEndAt ? saved?.anchor : null) ?? new Date(task.plannedEndAt).getDate() : null;
+    if (recurrence !== 'none' && task.status === 'done') {
+      if (previous?.status === 'done') throw new Error('请在未完成的任务上设置重复');
+      const next = insertOneTask({
+        title: task.title, details: task.details, projects: task.projects, type: task.type,
+        priority: task.priority, recurrence, reminder, ...nextPeriod(task, time, anchor),
+      }, time, anchor);
+      successor = next.id;
+      recurrence = 'none';
+      reminder = 'none';
+    }
+    const delivered = saved && saved.notify_at === notifyAt && previous?.plannedEndAt === task.plannedEndAt
+      && saved.reminder === reminder ? saved.delivered : 0;
+    db.prepare(`INSERT OR REPLACE INTO task_schedules
+      (task_id, recurrence, reminder, anchor, successor, notify_at, delivered) VALUES (?,?,?,?,?,?,?)`)
+      .run(task.id, recurrence, reminder, anchor, successor, notifyAt, delivered);
+  }
+
+  function nextReminder() {
+    return db.prepare(`SELECT min(s.notify_at) AS due FROM task_schedules s JOIN tasks t ON t.id=s.task_id
+      WHERE s.delivered=0 AND s.notify_at IS NOT NULL AND t.archived_at IS NULL AND t.status!='done'`).get().due;
+  }
+
+  function claimReminders() {
+    const time = now().toISOString();
+    const due = nextReminder();
+    if (!due || due > time) return [];
+    return inTransaction(() => {
+      const rows = db.prepare(`SELECT t.id, t.title, t.planned_end_at AS due, s.notify_at AS notifyAt
+        FROM task_schedules s JOIN tasks t ON t.id=s.task_id WHERE s.delivered=0 AND s.notify_at<=?
+        AND t.archived_at IS NULL AND t.status!='done' ORDER BY s.notify_at LIMIT 25`).all(time);
+      const mark = db.prepare('UPDATE task_schedules SET delivered=1 WHERE task_id=?');
+      for (const row of rows) mark.run(row.id);
+      return rows;
+    });
+  }
+
+  function failedReminders(rows) {
+    inTransaction(() => {
+      const mark = db.prepare('UPDATE task_schedules SET delivered=2 WHERE task_id=? AND notify_at=? AND delivered=1');
+      for (const row of rows) mark.run(row.id, row.notifyAt);
+    });
+  }
+
+  function reminderAlerts() {
+    return db.prepare(`SELECT t.id, t.title, s.notify_at AS notifyAt FROM task_schedules s JOIN tasks t ON s.task_id=t.id
+      WHERE s.delivered=2 AND t.status!='done' AND t.archived_at IS NULL ORDER BY s.notify_at LIMIT 25`).all();
+  }
+
+  function dismissReminder({ id, notifyAt }) {
+    db.prepare('UPDATE task_schedules SET delivered=1 WHERE task_id=? AND notify_at=? AND delivered=2')
+      .run(normalizeTaskId(id), instant(notifyAt));
+  }
+
+  function insertOneTask(input, time, inheritedDay) {
     const source = object(input, '新增任务');
     const id = source.id ? normalizeTaskId(source.id) : randomUUID();
     const rawFields = source.fields ?? source;
@@ -561,7 +676,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       : text(rawFields.note, '初始进展内容', 1_000);
     const existing = findTask(id);
     if (existing) return existing;
-    const next = autoAdjustTimestamps(null, fields, time);
+    const next = autoAdjustTimestamps(null, fields, time, rawFields);
     const schedule = scheduleValues(next);
     const result = insertTaskStmt.run(
       id, next.title, next.details, next.status, next.priority, next.type,
@@ -569,6 +684,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       ...schedule, time, time,
     );
     if (result.changes > 0) {
+      if (next.recurrence || next.reminder) syncSchedule({ ...next, id }, null, time, inheritedDay);
       insertActivityStmt.run(randomUUID(), id, 'created', null, next.status, '', time);
       if (initialNote) {
         insertActivityStmt.run(randomUUID(), id, 'note', null, null, initialNote, time);
@@ -587,6 +703,64 @@ export function openTaskStore(directory, now = () => new Date()) {
     if (items.length > 25) throw new Error('单次最多批量创建 25 条任务');
     const time = now().toISOString();
     return inTransaction(() => items.map((item) => insertOneTask(item, time)));
+  }
+
+  // A proposal is deliberately outside tasks and activities. No queries or
+  // reports see it until the UI accepts it in the same transaction as creation.
+  function listDrafts() {
+    return db.prepare('SELECT id, fields FROM task_drafts ORDER BY created_at, rowid').all()
+      .map(row => ({ id: row.id, ...JSON.parse(row.fields) }));
+  }
+
+  const readAuto = db.prepare("SELECT enabled FROM task_preferences WHERE key='autoSuggestions'");
+  const activeTitle = db.prepare('SELECT 1 FROM tasks WHERE archived_at IS NULL AND title=? LIMIT 1');
+  function autoSuggestions() { return readAuto.get()?.enabled === 1; }
+  function setAutoSuggestions(enabled) {
+    if (typeof enabled !== 'boolean') throw new Error('请明确选择是否自动提取待办');
+    db.prepare("INSERT OR REPLACE INTO task_preferences VALUES ('autoSuggestions', ?)").run(Number(enabled));
+    return enabled;
+  }
+
+  function activeMatch(fields) {
+    const projects = JSON.stringify([...fields.projects].sort());
+    return db.prepare('SELECT projects_json FROM tasks WHERE archived_at IS NULL AND title=?')
+      .all(fields.title).some(row => JSON.stringify(JSON.parse(row.projects_json).sort()) === projects);
+  }
+
+  function suggestTasks(items) {
+    if (!Array.isArray(items) || !items.length || items.length > 25) throw new Error('每次请提议 1–25 条待办');
+    return inTransaction(() => {
+      const add = db.prepare('INSERT INTO task_drafts VALUES (?, ?, ?) ON CONFLICT(fields) DO NOTHING');
+      const createdAt = now().toISOString();
+      let proposedCount = 0;
+      for (const item of items) {
+        const fields = normalizeFields(item);
+        if (fields.status !== 'todo' || fields.actualStartAt || fields.actualEndAt || item.note) {
+          throw new Error('待确认的建议仅支持待办，请勿填写实际进度');
+        }
+        scheduleValues(fields);
+        reminderTime(fields);
+        if (activeMatch(fields)) continue;
+        fields.projects.sort();
+        proposedCount += add.run(randomUUID(), JSON.stringify(fields), createdAt).changes;
+      }
+      if (db.prepare('SELECT count(*) AS total FROM task_drafts').get().total > 25) {
+        throw new Error('最多保留 25 条建议，请先在看板采纳或忽略已有建议');
+      }
+      return { createdCount: 0, proposedCount, skippedCount: items.length - proposedCount };
+    });
+  }
+
+  function resolveDraft({ id, action }) {
+    if (!['accept', 'dismiss'].includes(action)) throw new Error('未知的建议操作');
+    return inTransaction(() => {
+      const row = db.prepare('DELETE FROM task_drafts WHERE id=? RETURNING fields').get(normalizeTaskId(id));
+      if (!row) throw new Error('建议已处理，请刷新看板');
+      if (action === 'dismiss') return null;
+      const fields = JSON.parse(row.fields);
+      if (activeMatch(fields)) throw new Error('相同项目已有同名任务，请核对后忽略建议');
+      return insertOneTask(fields, now().toISOString());
+    });
   }
 
   function updateTask(input) {
@@ -634,6 +808,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       ...schedule, time, id, targetRevision,
     );
     if (result.changes === 0) throw new Error('任务已被更新，请重新打开任务后再保存');
+    if (next.recurrence || next.reminder) syncSchedule(next, current, time);
     if (next.status !== current.status) {
       insertActivityStmt.run(randomUUID(), id, 'status_changed', current.status, next.status, '', time);
     }
@@ -841,20 +1016,25 @@ export function openTaskStore(directory, now = () => new Date()) {
     });
   }
 
-  function archiveDone() {
+  function archiveDone(scope) {
     const time = now().toISOString();
     return inTransaction(() => {
-      const targets = db.prepare("SELECT id FROM tasks WHERE status = 'done' AND archived_at IS NULL").all();
+      const filter = { ...scope?.filter, archived: 'active' };
+      const targets = archiveTargets(queryConditions(filter, normalizeQuery(filter)));
+      // The explicit global AI action has no panel scope. Panel actions must match
+      // the entire filtered column that was shown, including unloaded pages.
+      if (scope !== undefined && scope?.revision !== archiveRevision(targets)) {
+        throw new Error('已完成任务或筛选条件已变化，请刷新后重新归档');
+      }
+      const archive = db.prepare(`
+        UPDATE tasks SET archived_at = ?, revision = revision + 1
+        WHERE id = ? AND revision = ? AND status = 'done' AND archived_at IS NULL
+      `);
       const archivedIds = [];
       for (const row of targets) {
-        const result = db.prepare(`
-          UPDATE tasks SET archived_at = ?, revision = revision + 1
-          WHERE id = ? AND status = 'done' AND archived_at IS NULL
-        `).run(time, row.id);
-        if (result.changes > 0) {
-          insertActivityStmt.run(randomUUID(), row.id, 'archived', 'done', 'done', '', time);
-          archivedIds.push(row.id);
-        }
+        if (!archive.run(time, row.id, row.revision).changes) throw new Error('任务已变化，请重新归档');
+        insertActivityStmt.run(randomUUID(), row.id, 'archived', 'done', 'done', '', time);
+        archivedIds.push(row.id);
       }
       return { archivedCount: archivedIds.length, archivedIds };
     });
@@ -896,6 +1076,7 @@ export function openTaskStore(directory, now = () => new Date()) {
         WHERE id = ? AND revision = ?
       `).run(status, nextActualStart, time, normalizedId, rev);
       if (result.changes === 0) throw new Error('任务已被更新，请刷新后再试');
+      if (current.reminder) syncSchedule({ ...current, status }, current, time);
       insertActivityStmt.run(randomUUID(), normalizedId, 'reopened', current.status, status, '', time);
       return { task: findTask(normalizedId) };
     });
@@ -951,7 +1132,7 @@ export function openTaskStore(directory, now = () => new Date()) {
       const task = taskById.get(taskId);
       let finished = false;
       for (const item of items) {
-        if (item.kind === 'status_changed' && item.toStatus === 'done') finished = true;
+        if ((item.kind === 'created' || item.kind === 'status_changed') && item.toStatus === 'done') finished = true;
         else if (item.kind === 'reopened' || (item.kind === 'status_changed' && item.fromStatus === 'done' && item.toStatus !== 'done')) {
           finished = false;
         }
@@ -967,8 +1148,8 @@ export function openTaskStore(directory, now = () => new Date()) {
       const meaningful = items.some((item) => (
         item.kind === 'note'
         || item.kind === 'reopened'
-        || (item.kind === 'status_changed' && (item.toStatus === 'in_progress' || item.toStatus === 'blocked'))
-        || (item.kind === 'created' && item.toStatus === 'in_progress')
+        || ((item.kind === 'created' || item.kind === 'status_changed')
+          && (item.toStatus === 'in_progress' || item.toStatus === 'blocked'))
       ));
       if (meaningful) progressedIds.add(taskId);
     }
@@ -987,7 +1168,7 @@ export function openTaskStore(directory, now = () => new Date()) {
     for (const [taskId, items] of activitiesByTask.entries()) {
       const task = taskById.get(taskId);
       if (completedIds.has(taskId)) continue;
-      if (items.some((item) => item.kind === 'status_changed' && item.toStatus === 'blocked')) {
+      if (items.some(item => (item.kind === 'created' || item.kind === 'status_changed') && item.toStatus === 'blocked')) {
         if (task.status === 'blocked' || !includesToday) blockedIds.add(taskId);
       }
     }
@@ -1088,7 +1269,9 @@ export function openTaskStore(directory, now = () => new Date()) {
     getDetails,
     getNotesByTaskIds,
     createTask,
-    createTasks,
+    createTasks, listDrafts, suggestTasks, resolveDraft,
+    autoSuggestions, setAutoSuggestions, hasActiveTitle: title => Boolean(activeTitle.get(title)),
+    nextReminder, claimReminders, failedReminders, reminderAlerts, dismissReminder,
     updateTask,
     batchUpdate,
     deleteTask,

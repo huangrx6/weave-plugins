@@ -1,9 +1,11 @@
+import { withLocalMetrics } from './local-metrics.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { reviewWrite } from './write-history.mjs';
 import { noteError, NotesError, openNotesStore, SECTIONS } from './notes-store.mjs';
 
 const require = createRequire(import.meta.url);
@@ -11,9 +13,25 @@ const sections = SECTIONS.map(section => ({ id: section.id, name: section.name }
 const sectionFilter = { type: 'string', enum: sections.map(section => section.id) };
 const relativePath = { type: 'string', description: 'File path relative to the selected Notes Library root.' };
 
+// Reserve space for section and attachment metadata in the host's 16 MiB RPC.
+// Clip only the navigation payload, never the underlying list used by search.
+export function treeForView(tree) {
+  let remaining = 15 * 1024 * 1024;
+  for (const [index, entry] of tree.entries.entries()) {
+    remaining -= Buffer.byteLength(JSON.stringify(entry)) + 1;
+    if (remaining < 0) return { ...tree, entries: tree.entries.slice(0, index), partial: true };
+  }
+  return tree;
+}
+
 function desktop() {
   const { BrowserWindow, clipboard, dialog, shell } = require('electron');
   return {
+    reviewWrite(change) {
+      const parent = BrowserWindow.getFocusedWindow();
+      return reviewWrite(options => parent && !parent.isDestroyed()
+        ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options), change);
+    },
     async chooseDirectory() {
       const parent = BrowserWindow.getFocusedWindow();
       const options = { title: '选择笔记目录', properties: ['openDirectory', 'createDirectory'] };
@@ -66,26 +84,31 @@ function result(value) {
   return { output: [{ type: 'text', text: JSON.stringify(value) }] };
 }
 
-function notesTools(store, announce) {
+function notesTools(store, announce, native) {
   function tool(name, description, properties, required, run, replay) {
     return {
       name, description, ...(replay && { replay }),
       parameters: { type: 'object', additionalProperties: false, properties, required },
-      async execute(args) {
-        try { return result(await run(args)); }
+      async execute(args, _context, options) {
+        try { return result(await run(args, options?.abortSignal)); }
         catch (error) { throw noteError(error); }
       },
     };
   }
+  const cursor = { type: 'integer', minimum: 0, description: 'Use the previous nextOffset for the same request.' };
   return [
-    tool('notes_library_list', 'List the configured Notes Library and the actual names of its PARA sections. Read notes-spec.md in the system section for local organization rules.',
-      {}, [], async () => {
+    tool('notes_library_list', 'List the configured Notes Library and the actual names of its PARA sections. Follow nextOffset until null. A partial final page means some entries could not be scanned.',
+      { offset: cursor }, [], async ({ offset = 0 } = {}) => {
+        if (!Number.isSafeInteger(offset) || offset < 0) throw new NotesError('目录读取范围无效。');
         const { sections, entries, partial } = await store.tree();
-        return { ...store.state(), sections, rootEntries: entries.filter(entry => !entry.parent).slice(0, 100), partial };
+        const root = entries.filter(entry => !entry.parent);
+        const nextOffset = offset + 100 < root.length ? offset + 100 : null;
+        return { ...store.state(), sections, rootEntries: root.slice(offset, offset + 100), nextOffset,
+          partial: partial || nextOffset !== null, incomplete: partial };
       }, 'safe'),
-    tool('notes_library_search', 'Search titles and full text in the single configured Notes Library. Optionally limit matching to a PARA section.',
-      { query: { type: 'string', minLength: 1, maxLength: 160 }, section: sectionFilter }, ['query'],
-      ({ query, section }) => store.search(query, { section }), 'safe'),
+    tool('notes_library_search', 'Search titles and full text in the single configured Notes Library. Optionally limit matching to a PARA section. Follow nextOffset until null, keeping query and section unchanged. Check incomplete on every page.',
+      { query: { type: 'string', minLength: 1, maxLength: 160 }, section: sectionFilter, offset: cursor }, ['query'],
+      ({ query, section, offset }, signal) => store.search(query, { section, offset, signal }), 'safe'),
     tool('notes_library_read', 'Read a Markdown or HTML file and the revision required to update it. Only paths relative to the selected Notes Library are accepted.',
       { path: relativePath, offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 80_000 } },
       ['path'], async ({ path, offset = 0, limit = 80_000 }) => {
@@ -96,14 +119,12 @@ function notesTools(store, announce) {
         const end = offset + limit;
         return { ...note, text: note.text.slice(offset, end), nextOffset: end < note.text.length ? end : null };
       }, 'safe'),
-    tool('notes_library_write', 'Create or replace a Markdown or HTML note in the selected Notes Library when the user authorizes the write. Use null revision only for a new file. For an existing file, read its current complete content and pass the returned revision. A conflict preserves the current file and requires a fresh read.',
+    tool('notes_library_write', 'Create or replace a Markdown or HTML note in the selected Notes Library when the user authorizes the write. Use null revision only for a new file. For an existing file, read its current complete content and pass the returned revision. The user reviews changes before writing. Never retry a cancellation. A conflict preserves the current file and requires a fresh read.',
       { path: relativePath, text: { type: 'string', maxLength: 2_097_152 }, revision: { type: ['string', 'null'] } },
-      ['path', 'text', 'revision'], async args => {
-        const saved = await store.save(args);
-        if (saved.status === 'conflict') throw new NotesError('文件已变化，请重新读取并合并后再保存。');
-        announce();
-        const { path, revision, modifiedAt } = saved.note;
-        return { path, revision, modifiedAt };
+      ['path', 'text', 'revision'], async (args, signal) => {
+        const saved = await store.writeWithReview(args, change => native().reviewWrite(change), signal);
+        if (!saved.unchanged) announce();
+        return saved;
       }),
   ];
 }
@@ -136,7 +157,6 @@ export async function activate({ dataDirectory }, native = desktop) {
     }
   }
   function announce() {
-    store.invalidate();
     revision++;
     publish();
   }
@@ -151,15 +171,14 @@ export async function activate({ dataDirectory }, native = desktop) {
     if (!subscribers.size || !store.state().library) return;
     const fallback = () => {
       stopWatch();
-      poll = setInterval(announce, 3_500);
+      poll = setInterval(() => { store.invalidate(); announce(); }, 3_500);
       poll.unref?.();
     };
     try {
       watcher = store.watchLibrary(() => {
         clearTimeout(debounce);
         debounce = setTimeout(announce, 150);
-      });
-      watcher?.once('error', fallback);
+      }, fallback);
     } catch {
       fallback();
     }
@@ -183,7 +202,9 @@ export async function activate({ dataDirectory }, native = desktop) {
           } finally { choosing = false; }
           break;
         }
-        case 'tree': return await store.tree(library);
+        case 'writeActivity': return store.writeActivity(library);
+        case 'undoWrite': changed = await store.undoWrite(params, target => native().trashItem(target)); break;
+        case 'tree': return treeForView(await store.tree(library));
         case 'setAppearance': {
           const settings = await store.setAppearance(params ?? {});
           publish();
@@ -199,7 +220,7 @@ export async function activate({ dataDirectory }, native = desktop) {
         case 'saveAttachment': changed = await store.saveAttachment(params); break;
         case 'readDraft': return await store.readDraft(params);
         case 'writeDraft': return await store.writeDraft(params);
-        case 'search': return await store.search(query, { library, section, signal: context.signal });
+        case 'search': return await store.search(query, { library, section, offset: params.offset, signal: context.signal });
         case 'backlinks': return await store.backlinks(path, { library, signal: context.signal });
         case 'asset': return await store.asset(params);
         case 'assetInfo': return await store.assetInfo(params);
@@ -269,8 +290,8 @@ export async function activate({ dataDirectory }, native = desktop) {
     }
   }
 
-  return {
-    durableExtension: { name: 'studio.notes-library', tools: notesTools(store, announce) },
+  return withLocalMetrics(dataDirectory, {
+    durableExtension: { name: 'studio.notes-library', tools: notesTools(store, announce, native) },
     dataSources: {
       'library-data': {
         read,
@@ -290,6 +311,7 @@ export async function activate({ dataDirectory }, native = desktop) {
     cleanup() {
       subscribers.clear();
       stopWatch();
+      store.close();
     },
-  };
+  });
 }

@@ -3,9 +3,19 @@
   "algorithm": "sha256",
   "files": [
     {
+      "path": "core/diagnostics.mjs",
+      "sha256": "1507092a130891f93cf6c7b2ca3e4166bcc92cf2d5311986ccb5917a4267e92c",
+      "size": 4557
+    },
+    {
       "path": "core/engine.mjs",
-      "sha256": "b081f12922b3e282543f44250bd550eed7ceacebdc8bb011a6ddf95ee376300a",
-      "size": 16130
+      "sha256": "15015bf8f0c2fe7903662008fd839a4367f50d353132ea5dd61183828d1b6cb7",
+      "size": 18461
+    },
+    {
+      "path": "core/generation.mjs",
+      "sha256": "a4cdd913c98a0499e20c26bc9060dce1ca47647c9d9ed89e76af969e9f04495f",
+      "size": 2624
     },
     {
       "path": "core/lid-guard.pl",
@@ -29,23 +39,28 @@
     },
     {
       "path": "core/store.mjs",
-      "sha256": "e88a0cb036484d2296efe35953884c33b50805c571a1cf769784a6f48ca52206",
-      "size": 4891
+      "sha256": "3b8cfdb55eea5110e2fcf1b1cc954fcefbb8cf6714a9b8895aa59d6e9a445cae",
+      "size": 5086
     },
     {
       "path": "extension.mjs",
-      "sha256": "0eeeabc20a37eac703f72fb25cc41caae973464022f1dbd0146035a6c1c1de7c",
-      "size": 1780
+      "sha256": "7fcea5cc8f5932caf4efaba6aab3af576e89155ab45958216bc7f0de18c87837",
+      "size": 2299
+    },
+    {
+      "path": "local-metrics.mjs",
+      "sha256": "abeaa13b5366751c254bad94917c051a270c3a1bc5883e75a8af2c7eda214e90",
+      "size": 4602
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "a2c69a6694dee5749289186cd57111f999888eddd338606be9e8e9e841e33909",
-      "size": 1933
+      "sha256": "039e20fc918c1a3ed396f9ea47e17ea14845da97c1992d01f5e218209d4b3d47",
+      "size": 2195
     },
     {
       "path": "ui/app.js",
-      "sha256": "68b5a2d6d548e567c576dbf5dfafb66d2d798b0d3feedaed460125a75999f414",
-      "size": 18123
+      "sha256": "738889d41a4c831e30953c2fba6038a81fae45ae431c6aaaf76adf89a54e411d",
+      "size": 20472
     },
     {
       "path": "ui/coffee.webp",
@@ -54,13 +69,13 @@
     },
     {
       "path": "ui/index.html",
-      "sha256": "b5d60fa75814a1b3d06c2326ce974647de45956c9b2d4216a20a0e1ce3230f25",
-      "size": 9227
+      "sha256": "7adbd1894c0b47e82b65825c63820448d419b821cb0653030914c521328fe2f5",
+      "size": 10478
     },
     {
       "path": "ui/styles.css",
-      "sha256": "5d73d4c308934ca9d8fdfe28c5b6c860f510a0928423eb183f66dbc2b3002d38",
-      "size": 17393
+      "sha256": "242d982d9fcb5af86ba3758bc6b1503d45e88c245a893bd686b04e4494940fab",
+      "size": 17899
     },
     {
       "path": "ui/time.js",

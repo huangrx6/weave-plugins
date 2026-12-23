@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.notes-library",
   "name": "知识库",
-  "version": "1.7.37",
+  "version": "1.7.38",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -15,7 +15,7 @@
       { "name": "notes_library_list", "description": "读取知识库的目录入口及实际的 PARA 分类名称。" },
       { "name": "notes_library_search", "description": "按关键词和可选的 PARA 分类搜索标题及正文。" },
       { "name": "notes_library_read", "description": "读取 Markdown 或 HTML 笔记及其文件版本。" },
-      { "name": "notes_library_write", "description": "按文件版本创建或更新 Markdown 或 HTML 笔记。" }
+      { "name": "notes_library_write", "description": "预览改动并经用户确认后，按版本创建或更新 Markdown 或 HTML 笔记。" }
     ],
     "panels": [{
       "id": "library",

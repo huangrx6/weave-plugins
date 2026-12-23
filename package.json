@@ -14,11 +14,16 @@
   },
   "scripts": {
     "build": "node scripts/build-registry.mjs",
+    "build:task-ui": "tsc -p tsconfig.task-board.json",
     "build:notes-ui": "node scripts/build-notes-ui.mjs",
     "build:ppt-graphics": "node scripts/build-ppt-graphics.mjs",
     "build:ppt-ui": "node scripts/build-ppt-studio-ui.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-plugins.mjs && node --test tests/*.test.mjs",
+    "metrics": "node scripts/plugin-metrics.mjs",
+    "benchmark:notes": "node scripts/benchmark-notes.mjs",
+    "test:browser": "node --test --test-concurrency=1 --test-timeout=60000 tests/browser/market.mjs tests/browser/diagram-mermaid.mjs tests/browser/excalidraw.mjs tests/browser/keep-awake.mjs tests/browser/task-board.mjs tests/browser/notes-editor.mjs tests/browser/notes-attachments.mjs",
+    "sync:diagram": "node scripts/sync-diagram-skill.mjs",
+    "test": "node scripts/sync-diagram-skill.mjs --check && node scripts/test-plugins.mjs && node --test tests/*.test.mjs",
     "build:excalidraw-ui": "node scripts/build-excalidraw-ui.mjs"
   },
   "devDependencies": {
@@ -59,6 +64,7 @@
     "mermaid": "11.17.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.61.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-zoom-pan-pinch": "^4.4.0",

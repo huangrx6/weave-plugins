@@ -264,6 +264,16 @@
     document.body.style.overflow = '';
   }
 
+  function accessInfo(access, compact = false) {
+    if (!access) return '';
+    const rows = [['文件', access.files], ['网络', access.network], ['系统', access.system]];
+    return `<details class="plugin-access" ${compact ? '' : 'open'}>
+      <summary>权限与数据使用${access.administrator ? ' · 合盖需管理员授权' : ''}</summary>
+      <dl>${rows.map(([label, value]) => `<dt>${label}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>
+      ${compact ? '' : `<small>宿主权限　${escapeHtml(access.host.join(' · '))}</small>`}
+    </details>`;
+  }
+
   function openDrawer(id) {
     const p = plugins.find((item) => item.id === id) || plugins[0];
     if (!p || !detailDrawer || !drawerInner) return;
@@ -284,6 +294,7 @@
         <button type="button" class="drawer-close" id="closeDrawerBtn" aria-label="关闭">✕</button>
       </div>
       <p style="margin:0;font-size:14px;color:var(--muted)">${escapeHtml(p.description || p.summary || '')}</p>
+      ${accessInfo(p.access)}
       <div class="drawer-imgs">
         <img loading="lazy" decoding="async" src="${escapeHtml(mediaUrl(p, 'cover'))}" alt="${escapeHtml(p.name)} 3D 封面" />
         <img loading="lazy" decoding="async" src="${escapeHtml(mediaUrl(p, 'preview'))}" alt="${escapeHtml(p.media?.alt || p.name)}" />
@@ -355,6 +366,7 @@
             <div class="tk-tab-body">
               <div>
                 <p class="tk-tab-desc">${escapeHtml(p.description || p.summary || '')}</p>
+                ${accessInfo(p.access, true)}
                 <div class="tk-tab-actions">
                   ${cmd ? `<span class="tk-chip">/${escapeHtml(cmd)}</span>` : ''}
                   <button type="button" class="tk-chip tk-chip-solid" data-open-plugin="${escapeHtml(p.id)}">查看完整工具 API ↗</button>

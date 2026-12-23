@@ -29,3 +29,13 @@ test('the plugin can draw, locate and read each example without a chat', async (
     });
   }
 });
+
+test('Python remains available for advanced layout of all seven fixtures', async t => {
+  const { generateDiagram } = await import('../../packages/excalidraw/extension/diagram-authoring.mjs');
+  const { diagramTypes } = await import('../../packages/excalidraw/extension/layout-scene.mjs');
+  for (const type of diagramTypes) await t.test(type, async () => {
+    const spec = JSON.parse(readFileSync(new URL(type + '/source.diagram.json', examples), 'utf8'));
+    const scene = await generateDiagram({ spec, engine: 'python' });
+    assert.ok(scene.elements.length >= spec.nodes.length + spec.edges.length);
+  });
+});

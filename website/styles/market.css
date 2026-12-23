@@ -1078,3 +1078,16 @@ html[data-theme="dark"] .mq-lime { color: var(--ink); }
   }
   [data-reveal] { opacity: 1; transform: none; transition: none; }
 }
+
+.plugin-access {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.tk-tab-body .plugin-access { margin-bottom: 12px; }
+.plugin-access summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.plugin-access dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 10px 0; }
+.plugin-access dt { color: var(--ink); }
+.plugin-access dd { margin: 0; }
+.plugin-access small { font: 11px/1.6 var(--mono); }

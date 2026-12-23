@@ -46,7 +46,14 @@ try {
       if (method === 'setView') result = Object.assign(view, params);
       if (method === 'read') result = notes[params.path];
       if (method === 'backlinks') result = [];
-      if (method === 'search') result = { matches: [entries[0], { ...entries[1], excerpt: '设备接口' }] };
+      if (method === 'writeActivity') result = [{ id: 'w1', path: 'A.md', created: Date.now(), isNew: false, status: 'saved' }];
+      if (method === 'undoWrite') {
+        window.undone = params;
+        result = { path: 'A.md', trashed: false };
+      }
+      if (method === 'search') result = params.offset === 95
+        ? { matches: [entries[2]], nextOffset: null }
+        : { matches: [entries[0], { ...entries[1], excerpt: '设备接口' }], nextOffset: 95 };
       if (method === 'save') {
         const note = notes[params.path];
         window.writes.push(params);
@@ -67,7 +74,19 @@ try {
   const frame = page.frameLocator('iframe');
   const tab = name => frame.locator('.notes-tab-label', { hasText: name });
   const query = frame.getByLabel('搜索标题和正文');
+  await tab('A').waitFor();
+  await frame.getByRole('button', { name: '更多', exact: true }).click();
+  await frame.getByText('AI 写入记录', { exact: true }).click();
+  const undo = frame.getByRole('button', { name: '撤销修改 A.md' });
+  await undo.click();
+  await undo.waitFor({ state: 'hidden' });
+  assert.deepEqual(await page.evaluate(() => window.undone), { library: 'test', id: 'w1' });
   await query.fill('设备');
+  await frame.locator('.search-hit').nth(1).waitFor();
+  await frame.locator('.search-pages').getByText('下一页').click();
+  await frame.locator('.search-hit[data-path="C.md"]').waitFor();
+  assert.equal(await frame.locator('.search-hit').count(), 1);
+  await frame.locator('.search-pages').getByText('上一页').click();
   await frame.locator('.search-hit').nth(1).waitFor();
   await query.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
   assert.equal(await frame.locator('.note-find').count(), 0);

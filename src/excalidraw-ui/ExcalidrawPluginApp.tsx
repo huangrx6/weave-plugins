@@ -23,16 +23,6 @@ import {
   History,
   Palette,
 } from 'lucide-react';
-import {
-  CaptureUpdateAction,
-  exportToBlob,
-  exportToSvg,
-  Excalidraw,
-  MainMenu,
-  TTDDialog,
-  restoreElements,
-  serializeAsJSON,
-} from '@excalidraw/excalidraw';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type {
   AppState,
@@ -42,7 +32,7 @@ import type {
 } from '@excalidraw/excalidraw/types';
 import '@excalidraw/excalidraw/index.css';
 import { Gallery } from './Gallery';
-import { CanvasPlayback, type PlaybackTiming } from './CanvasPlayback';
+import type { PlaybackTiming } from './CanvasPlayback';
 import { applyStudioTheme } from '../shared/view-theme.mjs';
 
 const PROTOCOL = 'pi-studio:ext-view:v1';
@@ -158,7 +148,9 @@ async function serializeScene(scene: CanvasScene): Promise<CanvasScene> {
   return { elements, files, ...(scene.appState ? { appState: scene.appState } : {}) };
 }
 
-function downloadScene(title: string, scene: CanvasScene) {
+type Editor = typeof import('./editor');
+
+function downloadScene(serializeAsJSON: Editor['serializeAsJSON'], title: string, scene: CanvasScene) {
   const json = serializeAsJSON(scene.elements, scene.appState ?? {}, scene.files ?? {}, 'local');
   const uri = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const link = document.createElement('a');
@@ -189,6 +181,7 @@ export function ExcalidrawPluginApp() {
   const [writable, setWritable] = useState(false);
   const [appTheme, setAppTheme] = useState<'light' | 'dark'>('light');
   const [themePref, setThemePref] = useState<ThemeMode>('app');
+  const [editor, setEditor] = useState<Editor>();
   const [editorApi, setEditorApi] = useState<ExcalidrawImperativeAPI>();
   const [readyApi, setReadyApi] = useState<ExcalidrawImperativeAPI>();
   const api = editorApi && readyApi === editorApi ? editorApi : undefined;
@@ -248,7 +241,9 @@ export function ExcalidrawPluginApp() {
         if (msg.invocable !== undefined) setWritable(Boolean(msg.invocable));
         if (msg.data && typeof msg.data === 'object') {
           // Background drawing must never take over a different open board.
-          if (msg.data.home) {
+          if (msg.data.galleryChanged) {
+            if (!lastBoard.current) refreshGallery(n => n + 1);
+          } else if (msg.data.home) {
             if (!lastBoard.current) setHome(true);
           } else if (msg.data.boardId === lastBoard.current?.boardId) {
             if (!failedDraft.current && !savingInFlight.current) setBoard(msg.data as CanvasBoard);
@@ -314,7 +309,7 @@ export function ExcalidrawPluginApp() {
   }, [panel]);
 
   useLayoutEffect(() => {
-    if (!api || !board || lastBoard.current === board) return;
+    if (!editor || !api || !board || lastBoard.current === board) return;
     const previous = lastBoard.current;
     const boardSwitched = !previous || previous.boardId !== board.boardId;
     if (!boardSwitched && !previous.drawing && !board.drawing) {
@@ -329,7 +324,7 @@ export function ExcalidrawPluginApp() {
       failedDraft.current = undefined;
       setError('');
     }
-    const elements = restoreElements(board.scene.elements, null, {
+    const elements = editor.restoreElements(board.scene.elements, null, {
       repairBindings: true,
       refreshDimensions: true,
     });
@@ -342,7 +337,7 @@ export function ExcalidrawPluginApp() {
       api.updateScene({
         elements: visible,
         appState: { viewBackgroundColor, selectedElementIds: {} },
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate: editor.CaptureUpdateAction.NEVER,
       });
     } finally {
       applyingBoard.current = false;
@@ -360,7 +355,7 @@ export function ExcalidrawPluginApp() {
     if (currentEls.length && !board.playback && (boardSwitched || (board.drawing && previous?.drawing))) {
       api.scrollToContent(currentEls, { fitToViewport: true, viewportZoomFactor: 0.8 });
     }
-  }, [api, board]);
+  }, [api, board, editor]);
 
   // Another edit may arrive while the previous save is awaiting the host.
   function pendingScene() {
@@ -437,7 +432,7 @@ export function ExcalidrawPluginApp() {
   }
 
   async function importScene(file: File) {
-    if (!api || !board || readOnly || saving) return;
+    if (!editor || !api || !board || readOnly || saving) return;
     const targetBoardId = board.boardId;
     const startingRevision = revision.current;
     setImporting(true);
@@ -466,7 +461,7 @@ export function ExcalidrawPluginApp() {
         setBoard(saved);
         revision.current = saved.revision;
         lastLocalRevision.current.set(saved.boardId, saved.revision);
-        const restored = restoreElements(saved.scene.elements, null, {
+        const restored = editor.restoreElements(saved.scene.elements, null, {
           repairBindings: true,
           refreshDimensions: true,
         });
@@ -476,7 +471,7 @@ export function ExcalidrawPluginApp() {
         api.updateScene({
           elements: restored,
           appState: { viewBackgroundColor },
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+          captureUpdate: editor.CaptureUpdateAction.IMMEDIATELY,
         });
         api.scrollToContent(restored, { fitToViewport: true, viewportZoomFactor: 0.8 });
         setHasElements(restored.some((element) => !element.isDeleted));
@@ -497,6 +492,8 @@ export function ExcalidrawPluginApp() {
     setPanel('');
     setError('');
     try {
+      // Load before creating a board so a missing chunk can't leave an empty board behind.
+      if (!editor) setEditor(await import('./editor'));
       const next = await invokeHost<CanvasBoard>(method, params);
       setHome(false);
       setBoard(next);
@@ -508,7 +505,7 @@ export function ExcalidrawPluginApp() {
   }
 
   async function exportImage(kind: string) {
-    if (!api || !board) return;
+    if (!editor || !api || !board) return;
     setPanel('');
     try {
       const opts = {
@@ -518,8 +515,8 @@ export function ExcalidrawPluginApp() {
       };
       const blob =
         kind === 'SVG'
-          ? new Blob([(await exportToSvg(opts)).outerHTML], { type: 'image/svg+xml' })
-          : await exportToBlob({ ...opts, mimeType: 'image/png' });
+          ? new Blob([(await editor.exportToSvg(opts)).outerHTML], { type: 'image/svg+xml' })
+          : await editor.exportToBlob({ ...opts, mimeType: 'image/png' });
       if (kind === '复制图片') {
         const png = await new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -557,9 +554,22 @@ export function ExcalidrawPluginApp() {
     }
   }
 
+  function backToGallery() {
+    setHome(true);
+    setBoard(null);
+    lastBoard.current = undefined;
+    activeBoardId.current = '';
+    failedDraft.current = undefined;
+    setEditorApi(undefined);
+    setReadyApi(undefined);
+    setPanel('');
+    setError('');
+  }
+
   function download() {
-    if (!api || !board) return;
+    if (!editor || !api || !board) return;
     downloadScene(
+      editor.serializeAsJSON,
       board.title,
       failedDraft.current ?? {
         elements: api.getSceneElements(),
@@ -571,7 +581,8 @@ export function ExcalidrawPluginApp() {
 
   if (home && writable)
     return (
-      <div className="ex-board">
+      <div className="ex-board" aria-busy={boardBusy}>
+        {boardBusy && <div className="ex-feedback" role="status">正在打开画板…</div>}
         {(error || hostError) && (
           <div role="alert" className="ex-feedback">
             {error || hostError}
@@ -591,7 +602,7 @@ export function ExcalidrawPluginApp() {
     return <div className="ex-loading">正在打开画布…</div>;
   }
 
-  if (!board) {
+  if (!editor || !board) {
     return (
       <div className="ex-loading">
         <span>{hostError || '画布暂时无法读取'}</span>
@@ -607,6 +618,7 @@ export function ExcalidrawPluginApp() {
     );
   }
 
+  const { CaptureUpdateAction, Excalidraw, MainMenu, TTDDialog, CanvasPlayback } = editor;
   const initialScene = board.playback
     ? { ...board.scene, elements: board.scene.elements.slice(0, board.playback.firstElement) }
     : board.scene;
@@ -641,15 +653,7 @@ export function ExcalidrawPluginApp() {
             title="返回画板列表"
             aria-label="返回画板列表"
             disabled={locked}
-            onClick={() => {
-              setHome(true);
-              setBoard(null);
-              lastBoard.current = undefined;
-              setEditorApi(undefined);
-              setReadyApi(undefined);
-              setPanel('');
-              setError('');
-            }}
+            onClick={backToGallery}
           >
             <ArrowLeft size={14} />
             <span>画板</span>
@@ -995,22 +999,15 @@ export function ExcalidrawPluginApp() {
             {failedDraft.current && '。可导出未保存的图形。'}
           </span>
           {failedDraft.current && (
-            <button
-              disabled={saving}
-              onClick={() => {
+            <>
+              <button disabled={saving || !writable} onClick={() => {
+                if (failedDraft.current) queueSave(board.boardId, failedDraft.current);
+              }}>重试保存</button>
+              <button disabled={saving} onClick={() => {
                 download();
-                failedDraft.current = undefined;
-                setError('');
-                setHome(true);
-                setBoard(null);
-                lastBoard.current = undefined;
-                setEditorApi(undefined);
-                setReadyApi(undefined);
-                setPanel('');
-              }}
-            >
-              导出草稿并返回列表
-            </button>
+                backToGallery();
+              }}>导出草稿并返回列表</button>
+            </>
           )}
         </div>
       )}

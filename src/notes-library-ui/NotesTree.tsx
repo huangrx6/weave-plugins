@@ -170,6 +170,8 @@ export function NotesTree(props: {
   query: string;
   search: Search | null;
   searching: boolean;
+  searchPage: number;
+  onSearchPage: (offset?: number) => void;
   onQuery: (query: string) => void;
   selection: string[];
   onSelection: (paths: string[]) => void;
@@ -203,7 +205,7 @@ export function NotesTree(props: {
 }) {
   const { tree, sections, selected, folder, searchRef, query, search, searching, selection, creating, renaming } = props;
   const [searchIndex, setSearchIndex] = useState(0);
-  useEffect(() => { setSearchIndex(0); }, [query]);
+  useEffect(() => { setSearchIndex(0); }, [query, props.searchPage]);
   useEffect(() => {
     if (search && searchIndex >= search.matches.length) setSearchIndex(0);
   }, [search, searchIndex]);
@@ -800,8 +802,13 @@ export function NotesTree(props: {
               </div>
             ))}
           </div>
-          {!searching && search?.matches.length === 0 && <p className="quiet-tree-note">没有匹配的笔记</p>}
-          {search?.partial && <p className="quiet-tree-note">已显示部分结果</p>}
+          {!searching && search?.matches.length === 0 && <p className="quiet-tree-note">{search.nextOffset != null || props.searchPage > 1 || search.partial ? '本页未找到匹配的笔记' : '没有匹配的笔记'}</p>}
+          {search?.incomplete && <p className="quiet-tree-note">部分文件未能读取</p>}
+          {(props.searchPage > 1 || search?.nextOffset != null) && <nav className="search-pages" aria-label="搜索结果翻页">
+            <button type="button" disabled={searching || props.searchPage === 1} onClick={() => props.onSearchPage()}>上一页</button>
+            <span>第 {props.searchPage} 页</span>
+            <button type="button" disabled={searching || search?.nextOffset == null} onClick={() => props.onSearchPage(search?.nextOffset ?? undefined)}>下一页</button>
+          </nav>}
         </> : <>
           <div className="tree-virtual" style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map(virtual => {

@@ -2,15 +2,17 @@
   "format": 1,
   "id": "studio.keep-awake",
   "name": "防止电脑休眠",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
   "engines": {
     "piStudio": ">=0.0.20"
   },
-  "description": "在控制中心或系统菜单栏开启防休眠，随时查看剩余时间、续时或结束。支持自定义结束时刻、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。",
+  "description": "在控制中心或系统菜单栏开启防休眠，随时查看剩余时间、续时或结束。支持自定义结束时刻、允许屏幕熄灭、低电量保护与 MacBook 合盖运行。可选在 AI 任务期间自动唤醒，支持查看休眠诊断。",
   "permissions": [
+    "agent.tools",
+    "agent.hooks",
     "ui.panels",
     "ui.data",
     "ui.commands"
@@ -19,6 +21,9 @@
     "durableEntry": "extension.mjs"
   },
   "contributes": {
+    "tools": [
+      { "name": "keep_awake_status", "description": "只读检查全局唤醒状态和系统休眠请求，不返回进程名称。" }
+    ],
     "panels": [
       {
         "id": "chip",

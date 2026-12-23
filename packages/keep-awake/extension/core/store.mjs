@@ -11,6 +11,7 @@ const VALID_MODES = new Set(['off', 'indefinite', 'duration', 'until']);
 export const DEFAULT_OPTIONS = Object.freeze({
   lastMinutes: 60,
   favoriteMinutes: 45,
+  wakeForAI: false,
   allowDisplaySleep: true,
   screenSaverEnabled: false,
   screenSaverIdleMinutes: 1,
@@ -45,6 +46,7 @@ export function normalizeOptions(raw, base = DEFAULT_OPTIONS) {
   return {
     lastMinutes: minutes('lastMinutes'),
     favoriteMinutes: minutes('favoriteMinutes'),
+    wakeForAI: bool('wakeForAI'),
     allowDisplaySleep: bool('allowDisplaySleep'),
     screenSaverEnabled: bool('screenSaverEnabled'),
     screenSaverIdleMinutes,
@@ -68,9 +70,11 @@ export function normalizePersistedState(raw, { now = Date.now(), bootId = '' } =
   const mode = session && VALID_MODES.has(session.mode) ? session.mode : 'off';
   const sameBoot = Boolean(bootId && raw?.bootId === bootId);
   if (!sameBoot) return { options, session: { ...IDLE_SESSION } };
+  const pausedByBattery = raw.pausedByBattery === true && options.onBatteryPolicy === 'pause';
   if (mode === 'indefinite') {
     return {
       options,
+      pausedByBattery,
       session: {
         mode: 'indefinite',
         startedAt: Number.isFinite(session.startedAt) ? session.startedAt : now,
@@ -82,6 +86,7 @@ export function normalizePersistedState(raw, { now = Date.now(), bootId = '' } =
   if ((mode === 'duration' || mode === 'until') && Number.isFinite(session.endsAt) && session.endsAt > now) {
     return {
       options,
+      pausedByBattery,
       session: {
         mode,
         startedAt: Number.isFinite(session.startedAt) ? session.startedAt : now,

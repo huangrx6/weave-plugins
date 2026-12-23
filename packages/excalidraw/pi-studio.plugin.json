@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.excalidraw",
   "name": "Excalidraw",
-  "version": "3.1.2",
+  "version": "3.1.3",
   "publisher": "Weave",
   "description": "独立白板工作台。按名称或 ID 搜索画板，一键复制画板 ID。AI 可查找、新建或修改指定画板。支持缩略图与列表、版本恢复、七类技术图绘制，以及 PNG、SVG 和可编辑文件导出。",
   "category": "productivity",

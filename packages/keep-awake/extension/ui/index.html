@@ -114,6 +114,13 @@
     </button>
 
     <div id="guard-body" class="guard-body" hidden>
+      <label class="setting-row">
+        <span class="setting-copy">
+          <span class="setting-title">AI 任务期间保持唤醒</span>
+          <span class="setting-sub">全局生效，每项最多 2 小时，不启用合盖</span>
+        </span>
+        <input id="opt-ai" class="switch" type="checkbox" role="switch">
+      </label>
       <div id="screensaver-row" class="setting-row is-composite">
         <div class="setting-copy">
           <span class="setting-title">闲置后运行屏保</span>
@@ -186,6 +193,22 @@
         </span>
         <input id="opt-screen-lock" class="switch" type="checkbox" role="switch">
       </label>
+    </div>
+    <button class="guard-head" type="button" id="diagnose" aria-expanded="false" aria-controls="diagnosis" disabled>
+      <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="guard-title">休眠诊断</span>
+      <span class="guard-summary">查看唤醒原因</span>
+    </button>
+    <div class="guard-body" id="diagnosis" hidden>
+      <div class="guard-label-row">
+        <strong id="diagnosis-title" role="status"></strong>
+        <button class="mini-pill" type="button" id="diagnosis-refresh">刷新</button>
+      </div>
+      <div class="setting-copy" id="diagnosis-info"></div>
+      <ul id="diagnosis-owners" aria-label="阻止休眠的进程"></ul>
+      <div class="setting-sub" id="diagnosis-scope"></div>
     </div>
   </section>
 </body>

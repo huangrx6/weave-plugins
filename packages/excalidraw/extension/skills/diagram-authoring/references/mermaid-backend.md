@@ -24,9 +24,14 @@ python3 dev-tools/sync_exports.py /project/diagrams/orders/orders.mmd
 | spec 类型 | Mermaid 语法 | 边界 |
 | --- | --- | --- |
 | architecture / dependency / flow | flowchart LR/TB | 保留节点、关系、循环、平行边、显式标签、说明卡和分组 |
-| state | stateDiagram-v2 | 普通状态、同步转移、循环、转移标签；不自动添加初始/终止状态 |
+| state | stateDiagram-v2 | 普通状态、同步转移、自环、转移标签，显式的 start 和 end 映射到 `[*]` |
 | sequence | sequenceDiagram | 参与者顺序、分组 `box`、同步（`->>`）/异步与可选（`-->>`）/数据（`->`）消息、自调用及 `Note over` 卡片；不区分参与者节点形状差异 |
-| mindmap / network | 暂未支持自动转换 | 不把径向/力导向图悄悄改成流程图 |
+| mindmap | mindmap | 首节点为根，按父子关系和原始分支顺序输出。不能带边标签、特殊线型、分组、指定形状、说明卡或自定义色板 |
+| network | flowchart | 显式传入 `--network-as-flowchart` 才会转换。保留有向拓扑、标签与说明卡，按层级重新布局，不保留力导向坐标 |
+
+需要对网络图执行转换时，运行 `python3 scripts/emit_mermaid.py network.diagram.json --network-as-flowchart -o network.mmd`。若需要保留原布局，继续使用原画板。
+
+状态图可用 `python3 scripts/validate_spec.py state.diagram.json --mermaid` 核对基础语法，再由生成器检查转换限制。初始标记仅连接到普通状态，终止标记仅接收普通状态的转移，各最多一个。标记显示为原生符号，名称不显示，业务说明放在转移标签中。
 
 - ID 映射为稳定的安全标识符；中文、保留词、标签中的引号与语法符号会转义。
 - flowchart 的椭圆映射为 stadium，便签映射为虚线矩形；这两项是外观近似，其他基础形状对应原生 Mermaid 形状。

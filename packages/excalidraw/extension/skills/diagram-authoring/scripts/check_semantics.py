@@ -108,11 +108,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--mermaid", action="store_true", help="允许 Mermaid 状态图的起止标记和自环")
     parser.add_argument("--strict", action="store_true", help="发现提示时返回 1；不改图")
     args = parser.parse_args(argv)
     try:
         spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
-        issues = sibling("validate_spec").validate(spec)
+        issues = sibling("validate_spec").validate(spec, mermaid=args.mermaid)
         if issues.errors:
             raise ValueError(json.dumps(issues.errors, ensure_ascii=False))
         findings = check(spec)

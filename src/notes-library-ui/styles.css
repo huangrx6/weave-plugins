@@ -514,6 +514,10 @@ kbd {
 .tree-setup:hover { background: var(--surface-hover); color: var(--text); }
 .quiet-tree-note { padding: 6px 10px; color: var(--faint); font-size: var(--text-description); }
 
+.search-pages { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px; color: var(--muted); font-size: var(--text-description); }
+.search-pages button { border-radius: 5px; padding: 5px 8px; color: var(--text); }
+.search-pages button:hover:enabled { background: var(--surface-hover); }
+.search-pages button:disabled { opacity: .45; }
 .search-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .search-hit {
   display: grid;
@@ -3756,3 +3760,15 @@ kbd {
 .notes-toast svg {
   color: var(--accent);
 }
+
+.note-write-history {
+  margin: 0; padding: 0; max-height: 56dvh;
+  overflow: auto; overscroll-behavior: contain;
+}
+.note-write-history li {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 12px 4px; border-top: 1px solid var(--divider, #8883);
+}
+.note-write-history li > div { min-width: 0; }
+.note-write-history small { display: block; color: var(--muted); font-size: 12px; }
+.note-write-history li > :last-child { flex: none; }

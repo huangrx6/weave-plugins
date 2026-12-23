@@ -1,5 +1,8 @@
+import { withLocalMetrics } from './local-metrics.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createGenerationHook } from './core/generation.mjs';
+import { createDiagnostics } from './core/diagnostics.mjs';
 import { createKeepAwakeEngine } from './core/engine.mjs';
 import { createMacLidControl } from './core/mac-lid.mjs';
 import { createPowerGuard } from './core/power-guard.mjs';
@@ -19,6 +22,9 @@ export function activate({ dataDirectory }) {
     lidControl: process.platform === 'darwin' ? createMacLidControl({ powerMonitor }) : undefined,
   });
 
+  const generation = createGenerationHook(engine);
+  const diagnostics = createDiagnostics(() => engine.snapshot);
+
   function provider(project) {
     return {
       read: () => project(engine.snapshot),
@@ -34,17 +40,19 @@ export function activate({ dataDirectory }) {
     };
   }
 
-  return {
+  return withLocalMetrics(dataDirectory, {
+    durableExtension: { name: 'studio.keep-awake', tools: [diagnostics.tool], hooks: [generation.hook] },
     dataSources: {
       summary: provider(snapshot => [{ kind: 'text', text: snapshot.chipLabel }]),
       state: {
         ...provider(snapshot => ({ viewData: snapshot })),
         invoke(context, method, params) {
           context?.signal?.throwIfAborted();
+          if (method === 'diagnose') return diagnostics.report();
           return engine.invoke(method, params);
         },
       },
     },
-    cleanup: () => engine.close(),
-  };
+    cleanup() { generation.close(); engine.close(); },
+  });
 }

@@ -116,7 +116,7 @@ export function createMemoryStore({ options, session } = {}) {
     saved: [],
     load: () => state,
     save(next) {
-      state = { options: next.options, session: next.session };
+      state = { ...next };
       store.saved.push(JSON.parse(JSON.stringify(state)));
     },
     get state() { return state; },

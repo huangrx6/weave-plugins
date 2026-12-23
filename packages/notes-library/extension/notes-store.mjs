@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
+import { openWriteHistory } from './write-history.mjs';
+import { openSearchIndex } from './search-index.mjs';
 import appearanceSpec from './appearance.json' with { type: 'json' };
 
 export const SECTIONS = [
@@ -31,7 +33,7 @@ const MAX_NOTE = 2 * 1024 * 1024;
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_ATTACHMENT = 11 * 1024 * 1024;
 const MAX_LOCAL_SCRIPT = 512 * 1024;
-const MAX_ENTRIES = 8_000;
+const MAX_ENTRIES = 32_000;
 const MAX_SEARCH_BYTES = 64 * 1024 * 1024;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const nameSort = (a, b) => a.localeCompare(b, 'zh-CN', { numeric: true, sensitivity: 'base' });
@@ -518,14 +520,84 @@ export async function openNotesStore(dataDirectory) {
     if (library && library !== hash(root)) throw new NotesError('笔记目录已切换，请刷新后再试。');
     return root;
   }
-  function invalidate() { cache = undefined; }
-  function watchLibrary(onChange) {
-    if (!root) return undefined;
-    const watcher = watch(root, { recursive: true, persistent: false }, (_event, filename) => {
-      if (filename && String(filename).split(/[\\/]/).some(part => part.startsWith('.'))) return;
-      onChange();
+  let generation = 0;
+  let journal;
+  const history = () => journal ??= openWriteHistory(dataDirectory);
+  let index;
+  let watcher;
+  let onLibraryChange;
+  let onWatchError;
+  function invalidate(relative) {
+    cache = undefined;
+    index?.invalidate(relative);
+  }
+  function monitor() {
+    if (watcher || !root) return;
+    const directory = root;
+    watcher = watch(directory, { recursive: true, persistent: false }, (_event, filename) => {
+      if (directory !== root) return;
+      const relative = filename && String(filename).split(path.sep).join('/');
+      if (relative?.split('/').some(part => part.startsWith('.'))) return;
+      invalidate(relative);
+      onLibraryChange?.();
     });
-    return watcher;
+    watcher.once('error', () => {
+      if (directory !== root) return;
+      watcher?.close();
+      watcher = undefined;
+      invalidate();
+      onWatchError?.();
+    });
+  }
+  function watchLibrary(onChange, onError) {
+    onLibraryChange = onChange;
+    onWatchError = onError;
+    monitor();
+    return { close() {
+      onLibraryChange = onWatchError = undefined;
+      if (!index) {
+        watcher?.close();
+        watcher = undefined;
+      }
+    } };
+  }
+  function close() {
+    generation++;
+    journal?.close();
+    journal = undefined;
+    index?.close();
+    watcher?.close();
+    index = watcher = undefined;
+    onLibraryChange = onWatchError = undefined;
+  }
+
+  async function indexedCandidates(directory, query, signal) {
+    try { monitor(); } catch { /* Reconcile metadata on every query without a watcher. */ }
+    const stamp = stat => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':');
+    // Keep large and unreadable files on the bounded scan path. An empty stamp
+    // means "always inspect this candidate", never "no matches".
+    async function inspect(relative, previous) {
+      try {
+        const { absolute, stat } = await resolveEntry(directory, relative);
+        if (stat.size > 256 * 1024) return { stamp: null };
+        if (previous === stamp(stat)) return null;
+        const loaded = await readBytes(absolute, stat.size);
+        const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(loaded.bytes);
+        return { stamp: stamp(loaded.stat), text };
+      } catch { return { stamp: null }; }
+    }
+    try {
+      index ??= openSearchIndex(path.join(dataDirectory, 'search-v1-' + hash(directory) + '.sqlite'), inspect);
+      return await index.find(query, () => tree(hash(directory)), Boolean(watcher), signal);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (directory !== root) throw new NotesError('笔记目录已切换，请刷新后再试。');
+      if (!error.code?.startsWith('ERR_SQLITE') && !['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'ELOOP', 'EISDIR'].includes(error.code)) throw error;
+      // A missing FTS5 module or an unusable cache cannot prevent reading notes.
+      index?.close();
+      index = undefined;
+      return { listing: await tree(hash(directory)) };
+    }
   }
   async function bind(directory) {
     return change(async () => {
@@ -535,6 +607,7 @@ export async function openNotesStore(dataDirectory) {
       await persistView(normalizeView({
         mode: view.mode, outline: view.outline, outlineTab: view.outlineTab, docPaper: view.docPaper, sidebarOpen: view.sidebarOpen, sidebarWidth: view.sidebarWidth,
       }));
+      close();
       root = next;
       invalidate();
       return state();
@@ -612,13 +685,14 @@ export async function openNotesStore(dataDirectory) {
   }
   // Resolve and read in small batches. Reserve the byte budget in directory
   // order so scheduling never changes the results or which notes are skipped.
-  async function* scanDocuments(directory, entries, signal) {
+  async function* scanDocuments(directory, entries, signal, paged = false) {
     let budget = MAX_SEARCH_BYTES;
     const batchSize = 8;
     const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
     for (let i = 0; i < entries.length; i += batchSize) {
       signal?.throwIfAborted();
       const batch = entries.slice(i, i + batchSize);
+      if (paged && !budget) { yield { exhausted: true }; return; }
       const files = await Promise.all(batch.map(entry =>
         budget && (entry.kind === 'markdown' || entry.kind === 'html')
           ? resolveEntry(directory, entry.path).catch(() => null)
@@ -627,7 +701,8 @@ export async function openNotesStore(dataDirectory) {
       const rows = await Promise.all(files.map(async (file, index) => {
         const entry = batch[index];
         if (file === undefined) return { entry };
-        if (!file || file.stat.size > budget || file.stat.size > MAX_NOTE) return { entry, skipped: true };
+        if (!file || file.stat.size > MAX_NOTE) return { entry, skipped: true };
+        if (file.stat.size > budget) return { entry, skipped: true, exhausted: paged };
         budget -= file.stat.size;
         try {
           const { bytes } = await readBytes(file.absolute, file.stat.size);
@@ -645,13 +720,16 @@ export async function openNotesStore(dataDirectory) {
     }
   }
 
-  async function search(query, { library, section, signal } = {}) {
+  async function search(query, { library, section, signal, offset = 0 } = {}) {
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new NotesError('搜索范围无效。');
     if (typeof query !== 'string' || !query.trim() || query.length > 160) throw new NotesError('请输入 1 到 160 字的搜索词。');
     const directory = selected(library);
-    const listing = await tree(library);
+    signal?.throwIfAborted();
+    const { listing, paths } = await indexedCandidates(directory, query.trim(), signal);
+    if (directory !== root) throw new NotesError('笔记目录已切换，请刷新后再试。');
     const needle = query.trim().toLocaleLowerCase();
     const parent = section ? listing.sections[section] : '';
-    if (section && !parent) return { matches: [], partial: false };
+    if (section && !parent) return { matches: [], partial: listing.partial, incomplete: listing.partial, nextOffset: null };
     const candidates = listing.entries.filter(entry => entry.kind !== 'folder' && (!parent || entry.path.startsWith(parent + '/')));
     const winners = [];
     let partial = listing.partial;
@@ -661,11 +739,23 @@ export async function openNotesStore(dataDirectory) {
     }
     // Match on the original string: lowercasing can change Unicode offsets.
     const pattern = new RegExp(query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-    const files = nameHits.concat(others);
-    let index = 0;
-    for await (const { entry, text, skipped } of scanDocuments(directory, files, signal)) {
+    // Keep the cursor relative to the complete title-first order, including
+    // non-matches. A page can resume with or without the optional index.
+    const files = [];
+    const positions = new Map();
+    for (const [position, entry] of nameHits.concat(others).entries()) {
+      if (position < offset || (paths && position >= nameHits.length && !paths.has(entry.path))) continue;
+      positions.set(entry, position);
+      files.push(entry);
+    }
+    // Resume by file position in the stable title-first scan, not by match count.
+    let position = offset;
+    let nextOffset = null;
+    for await (const { entry, text, skipped, exhausted } of scanDocuments(directory, files, signal, true)) {
+      if (exhausted) { nextOffset = position; break; }
+      position = positions.get(entry) + 1;
       if (skipped) partial = true;
-      const filenameHit = index++ < nameHits.length;
+      const filenameHit = position <= nameHits.length;
       let excerpt = '';
       let excerptStart = 0;
       const hits = [];
@@ -684,13 +774,11 @@ export async function openNotesStore(dataDirectory) {
           if (++matchCount === 1000) break;
         }
       }
-      if (filenameHit || excerpt) winners.push({ ...entry, excerpt, excerptStart, hits, matchCount });
-      if (winners.length >= 80) {
-        if (index < files.length) partial = true;
-        break;
-      }
+      if (!filenameHit && !excerpt) continue;
+      if (winners.length === 80) { nextOffset = position - 1; break; }
+      winners.push({ ...entry, excerpt, excerptStart, hits, matchCount });
     }
-    return { matches: winners, partial };
+    return { matches: winners, nextOffset, partial: partial || nextOffset !== null, incomplete: partial };
   }
   async function backlinks(relative, { library, signal } = {}) {
     relativeParts(relative);
@@ -716,35 +804,99 @@ export async function openNotesStore(dataDirectory) {
     }
     return links;
   }
-  async function save({ path: relative, text, revision, library }) {
-    return change(async () => {
-      const directory = selected(library);
-      documentFormat(relative);
-      const bytes = textBytes(text);
-      const { absolute, stat } = await resolveEntry(directory, relative, { missing: true });
-      if (revision === null) {
-        if (stat) return { status: 'conflict', current: await read(relative, library) };
-        await createFile(absolute, bytes, 0o644);
-      } else {
-        if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) throw new NotesError('请先读取当前笔记版本。');
-        if (!stat) return { status: 'conflict', current: null };
-        const current = await read(relative, library);
-        if (current.revision !== revision) return { status: 'conflict', current };
-        if (!await replaceFile(absolute, bytes, stat.mode & 0o777, async () => {
-          try { return (await read(relative, library)).revision === revision; }
-          catch (error) { if (error.code === 'ENOENT') return false; throw error; }
-        })) {
-          const latest = await read(relative, library).catch(error => {
-            if (error.code === 'ENOENT') return null;
-            throw error;
-          });
-          return { status: 'conflict', current: latest };
-        }
+  function save(input) {
+    return change(() => saveNow(input));
+  }
+  async function saveNow({ path: relative, text, revision, library }) {
+    const directory = selected(library);
+    documentFormat(relative);
+    const bytes = textBytes(text);
+    const { absolute, stat } = await resolveEntry(directory, relative, { missing: true });
+    if (revision === null) {
+      if (stat) return { status: 'conflict', current: await read(relative, library) };
+      await createFile(absolute, bytes, 0o644);
+    } else {
+      if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) throw new NotesError('请先读取当前笔记版本。');
+      if (!stat) return { status: 'conflict', current: null };
+      const current = await read(relative, library);
+      if (current.revision !== revision) return { status: 'conflict', current };
+      if (!await replaceFile(absolute, bytes, stat.mode & 0o777, async () => {
+        try { return (await read(relative, library)).revision === revision; }
+        catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+      })) {
+        const latest = await read(relative, library).catch(error => {
+          if (error.code === 'ENOENT') return null;
+          throw error;
+        });
+        return { status: 'conflict', current: latest };
       }
-      invalidate();
-      return { status: 'saved', note: await read(relative, library) };
+    }
+    invalidate(relative);
+    return { status: 'saved', note: await read(relative, library) };
+  }
+
+  function writeActivity(library) {
+    return history().list(hash(selected(library)));
+  }
+
+  async function writeWithReview({ path, text, revision }, review, signal) {
+    const session = generation;
+    const directory = selected();
+    const library = hash(directory);
+    documentFormat(path);
+    textBytes(text);
+    const { stat } = await resolveEntry(directory, path, { missing: true });
+    const before = stat ? await read(path, library) : null;
+    const conflict = () => new NotesError('文件已变化，请重新读取并合并后再保存。');
+    if ((before?.revision ?? null) !== revision) throw conflict();
+    if (before?.text === text) return { path, revision, modifiedAt: before.modifiedAt, unchanged: true };
+    signal?.throwIfAborted();
+    if (!await review({ path, before: before?.text ?? null, after: text })) throw new NotesError('已取消写入，笔记未修改。');
+
+    // Do not hold the writer queue while the user is reviewing. saveNow checks
+    // the revision again under the same queue as manual edits and renames.
+    return change(async () => {
+      signal?.throwIfAborted();
+      selected(library);
+      if (generation !== session) throw new NotesError('知识库已关闭，请重新打开后再试。');
+      if (await readDraft({ path, library })) throw new NotesError('当前笔记有未保存的草稿，请先处理草稿。');
+      const log = history();
+      const expected = hash(text);
+      const id = log.start(library, path, before?.text ?? null, expected);
+      const result = await saveNow({ path, text, revision, library });
+      if (result.status === 'conflict') {
+        log.cancel(id);
+        throw conflict();
+      }
+      if (result.note.revision !== expected) throw conflict();
+      log.finish(id, library);
+      return { path, revision: expected, modifiedAt: result.note.modifiedAt };
     });
   }
+
+  function undoWrite({ library, id }, trashItem) {
+    return change(async () => {
+      const directory = selected(library);
+      const log = history();
+      const record = log.get(id, hash(directory));
+      if (!record) throw new NotesError('此记录已撤销或不可用。');
+      const { path, previous, revision } = record;
+      if (await readDraft({ path, library })) throw new NotesError('当前笔记有未保存的草稿，请先处理草稿。');
+      const stale = () => new NotesError('笔记已被修改，无法直接撤销。');
+      if (previous === null) {
+        const { absolute } = await resolveEntry(directory, path);
+        if ((await read(path, library)).revision !== revision) throw stale();
+        await trashItem(absolute);
+        invalidate(path);
+      } else {
+        const result = await saveNow({ path, text: previous, revision, library });
+        if (result.status !== 'saved') throw stale();
+      }
+      log.markUndone(id);
+      return { path, trashed: previous === null };
+    });
+  }
+
   function create({ parent = '', name, kind, library }) {
     const filename = newName(name);
     const relative = parent ? parent + '/' + filename : filename;
@@ -1253,6 +1405,6 @@ export async function openNotesStore(dataDirectory) {
       throw new NotesError('该位置已有过多同名副本，请先整理后再试。');
     });
   }
-  return { state, viewAppearance, setAppearance, readView, setView, invalidate, watchLibrary, bind, tree, read, readAttachment, saveAttachment, search, backlinks, save, create, move, moveMany, duplicate, trash, initialize, uploadAsset,
+  return { state, close, writeActivity, writeWithReview, undoWrite, viewAppearance, setAppearance, readView, setView, invalidate, watchLibrary, bind, tree, read, readAttachment, saveAttachment, search, backlinks, save, create, move, moveMany, duplicate, trash, initialize, uploadAsset,
     asset, assetInfo, openFile, revealFile, copyFullPath, readDraft, writeDraft };
 }
