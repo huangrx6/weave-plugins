@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Highlighter, ListTree,
   Maximize2, Minimize2, MousePointer2, PanelLeft, Pencil, RotateCw, Search, Type, Undo2, X,
   ZoomIn, ZoomOut,
 } from 'lucide-react';
-import type { PDFPageProxy } from 'pdfjs-dist';
+import type { PDFPageProxy, TextLayer } from 'pdfjs-dist';
 import { anchoredPdfScroll, fitPdfWidth, layoutPdf, pdfPageRange, rotatedSize, type PageBox, type PageSize } from './pdfLayout';
 import { message } from '../bridge';
 import { dataUrlToUint8Array, saveAttachmentBytes, type EditorWorkspaceProps } from './doc-utils';
@@ -50,7 +50,7 @@ function PdfPageTile({
   onEditPage,
 }: {
   doc: PdfDocHandle;
-  pdfjs: any;
+  pdfjs: typeof import('pdfjs-dist');
   pageNumber: number;
   scale: number;
   extraRotation: number;
@@ -68,6 +68,8 @@ function PdfPageTile({
   const bitmap = useRef<{ page: PDFPageProxy; scale: number; rotation: number } | null>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<PDFPageProxy | null>(null);
+  const [pageError, setPageError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [textReady, setTextReady] = useState(false);
   const [draftBox, setDraftBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [draftInk, setDraftInk] = useState<Array<{ x: number; y: number }>>([]);
@@ -81,16 +83,19 @@ function PdfPageTile({
       const { width, height } = value.getViewport({ scale: 1 });
       onMeasure(pageNumber, { width, height });
       setPage(value);
-    }).catch(() => {});
+    }).catch(() => { if (!cancelled) setPageError(true); });
     return () => { cancelled = true; };
-  }, [doc, pageNumber, onMeasure]);
+  }, [doc, pageNumber, onMeasure, attempt]);
 
   const rotation = ((page?.rotate || 0) + extraRotation) % 360;
   useEffect(() => {
     const host = canvasHost.current;
     if (!page || !host) return;
     const last = bitmap.current;
-    if (last?.page === page && last.scale === scale && last.rotation === rotation) return;
+    if (last?.page === page && last.scale === scale && last.rotation === rotation) {
+      setPageError(false);
+      return;
+    }
     let cancelled = false;
     let task: ReturnType<PDFPageProxy['render']> | undefined;
 
@@ -107,21 +112,20 @@ function PdfPageTile({
       await task.promise;
       if (cancelled) return;
       host.replaceChildren(canvas);
+      setPageError(false);
       bitmap.current = { page, scale, rotation };
     };
 
     const delay = last?.page === page && last.rotation === rotation ? 120 : 0;
     const timer = window.setTimeout(() => {
-      void paint().catch(error => {
-        if (!cancelled) console.warn('PDF page render failed', pageNumber, error);
-      });
+      void paint().catch(() => { if (!cancelled) setPageError(true); });
     }, delay);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       task?.cancel();
     };
-  }, [page, pageNumber, scale, rotation]);
+  }, [page, pageNumber, scale, rotation, attempt]);
 
   // Text coordinates are in PDF units. Zoom their container without extracting
   // or laying out every span again on each click.
@@ -129,18 +133,24 @@ function PdfPageTile({
     const host = textLayerRef.current;
     if (!host || !page || !pdfjs.TextLayer) return;
     setTextReady(false);
-    const layer = new pdfjs.TextLayer({
-      textContentSource: page.streamTextContent(),
-      container: host,
-      viewport: page.getViewport({ scale: 1, rotation }),
-    });
+    // A broken text stream must not take down the independently drawn bitmap.
+    let layer: TextLayer | undefined;
     let cancelled = false;
-    void layer.render().then(() => {
+    async function renderText(container: HTMLDivElement, source: PDFPageProxy) {
+      layer = new pdfjs.TextLayer({
+        textContentSource: source.streamTextContent(),
+        container,
+        viewport: source.getViewport({ scale: 1, rotation }),
+      });
+      await layer.render();
       if (!cancelled) setTextReady(true);
-    }).catch(() => {});
+    }
+    void renderText(host, page).catch(() => {
+      if (!cancelled) host.replaceChildren();
+    });
     return () => {
       cancelled = true;
-      layer.cancel();
+      layer?.cancel();
       host.replaceChildren();
     };
   }, [page, pdfjs, rotation]);
@@ -246,6 +256,15 @@ function PdfPageTile({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
+      {pageError && (
+        <div className="notes-pdf-page-error" role="alert" onPointerDown={event => event.stopPropagation()}>
+          第 {pageNumber} 页加载失败
+          <button className="secondary" type="button" onClick={() => {
+            setPageError(false);
+            setAttempt(n => n + 1);
+          }}>重试</button>
+        </div>
+      )}
       <div ref={canvasHost} className="notes-pdf-canvas" />
       <div ref={textLayerRef} className={`notes-pdf-text-layer${tool !== 'select' ? ' is-inert' : ''}`}
         style={{ scale: String(scale * (page?.userUnit || 1)) }} />
@@ -516,11 +535,11 @@ export default function PdfWorkspace({
   onSaved,
   onDirtyChange,
   onNotice,
-  saveSignal,
+  saveRef,
 }: EditorWorkspaceProps) {
   const [pdfBytes, setPdfBytes] = useState<Uint8Array>(() => dataUrlToUint8Array(attachment.dataUrl || ''));
   const [doc, setDoc] = useState<PdfDocHandle | null>(null);
-  const [pdfjs, setPdfjs] = useState<any>(null);
+  const [pdfjs, setPdfjs] = useState<typeof import('pdfjs-dist') | null>(null);
   const numPages = doc?.numPages ?? 0;
   const [pageSizes, setPageSizes] = useState<PageSize[]>([]);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -538,36 +557,32 @@ export default function PdfWorkspace({
   const [rotations, setRotations] = useState<Record<number, number>>({});
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchStatus, setSearchStatus] = useState('');
   const [matchPages, setMatchPages] = useState<number[]>([]);
   const [matchIdx, setMatchIdx] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [err, setErr] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageTextsRef = useRef<Map<number, string>>(new Map());
   const revisionRef = useRef(attachment.revision || '');
-  revisionRef.current = attachment.revision || revisionRef.current;
 
   const dirty = annotations.length > 0 || Object.values(rotations).some(r => r % 360 !== 0);
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
+  const presented = useRef(0);
   useEffect(() => {
-    setPdfBytes(dataUrlToUint8Array(attachment.dataUrl || ''));
-    setAnnotations([]);
-    setRotations({});
-    setManualScale(null);
-    setPresentingPage(null);
-    revisionRef.current = attachment.revision || '';
-  }, [attachment.path, attachment.dataUrl, attachment.revision]);
-
-  useEffect(() => {
-    if (!presentRequest?.seq || !doc || numPages < 1) return;
+    if (!presentRequest?.seq || presented.current === presentRequest.seq || !doc || numPages < 1) return;
+    presented.current = presentRequest.seq;
     setPresentingPage(presentRequest.from === 'current' ? currentPage : 1);
-  }, [presentRequest, doc, numPages]);
+  }, [presentRequest, doc, numPages, currentPage]);
 
   useEffect(() => {
     let cancelled = false;
     let task: { destroy: () => Promise<void> } | null = null;
     setLoading(true);
+    setLoadError('');
+    setOutline([]);
     setErr('');
     pageTextsRef.current.clear();
 
@@ -576,6 +591,7 @@ export default function PdfWorkspace({
         import('pdfjs-dist'),
         import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
       ]);
+      if (cancelled) return;
       mod.GlobalWorkerOptions.workerSrc = workerMod.default;
       const base = (sub: string) => {
         try { return new URL(`./pdfjs/${sub}/`, window.location.href).href; }
@@ -589,15 +605,14 @@ export default function PdfWorkspace({
       });
       task = loadingTask;
       const loaded = await loadingTask.promise;
-      if (cancelled) { await loadingTask.destroy(); return; }
+      if (cancelled) return;
       // Estimate unseen pages from page one. Only request actual sizes as pages approach.
       const first = await loaded.getPage(1);
       if (cancelled) return;
       const { width, height } = first.getViewport({ scale: 1 });
-      setPageSizes(Array(loaded.numPages).fill({ width, height }));
+      setPageSizes(prev => prev.length === loaded.numPages ? prev : Array(loaded.numPages).fill({ width, height }));
       setPdfjs(mod);
       setDoc(loaded);
-      setRange({ start: 0, end: 1, current: 1 });
       setEditingPage(null);
       setLoading(false);
 
@@ -608,6 +623,7 @@ export default function PdfWorkspace({
           const items: OutlineItem[] = [];
           const walk = async (list: any[], depth: number) => {
             for (const node of list) {
+              if (cancelled) return;
               let pageNum = 1;
               try {
                 const dest = typeof node.dest === 'string' ? await loaded.getDestination(node.dest) : node.dest;
@@ -624,7 +640,12 @@ export default function PdfWorkspace({
     }
 
     void init().catch(cause => {
-      if (!cancelled) { setErr(message(cause)); setLoading(false); }
+      if (cancelled) return;
+      const reason = cause instanceof Error ? cause.name : '';
+      setLoadError(reason === 'PasswordException' ? '此 PDF 需要密码，请用外部应用打开。'
+        : reason === 'InvalidPDFException' ? 'PDF 内容无效，文件可能已损坏。'
+        : '无法加载 PDF。请重新加载知识库，或用外部应用打开。');
+      setLoading(false);
     });
     return () => {
       cancelled = true;
@@ -635,30 +656,41 @@ export default function PdfWorkspace({
   // Search across all PDF pages lazily
   useEffect(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q || !doc) { setMatchPages([]); setMatchIdx(0); return; }
+    setMatchPages([]);
+    setMatchIdx(0);
+    setSearchStatus('');
+    if (!q || !doc) return;
     let active = true;
-    void (async () => {
+    setSearchStatus('搜索中…');
+    const scan = async () => {
       const hits: number[] = [];
+      let skipped = false;
       for (let p = 1; p <= doc.numPages; p += 1) {
         if (!active) return;
         let text = pageTextsRef.current.get(p);
         if (text === undefined) {
-          const page = await doc.getPage(p);
-          const tc = await page.getTextContent();
-          if (!active) return;
-          const words: string[] = tc.items.map((item: { str?: string }) => item.str ?? '');
-          text = words.join(' ').toLowerCase();
-          pageTextsRef.current.set(p, text);
+          try {
+            const page = await doc.getPage(p);
+            if (!active) return;
+            const tc = await page.getTextContent();
+            if (!active) return;
+            const words: string[] = tc.items.map((item: { str?: string }) => item.str ?? '');
+            text = words.join(' ').toLowerCase();
+            pageTextsRef.current.set(p, text);
+          } catch {
+            skipped = true;
+            continue;
+          }
         }
         if (text.includes(q)) hits.push(p);
       }
-      if (active) {
-        setMatchPages(hits);
-        setMatchIdx(0);
-        if (hits.length) scrollToPage(hits[0]);
-      }
-    })();
-    return () => { active = false; };
+      if (!active) return;
+      setSearchStatus(skipped ? '部分页面无法搜索' : '');
+      setMatchPages(hits);
+      if (hits.length) scrollToPage(hits[0]);
+    };
+    const timer = window.setTimeout(() => { void scan(); }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
   }, [searchQuery, doc]);
 
   const measurePage = useCallback((num: number, size: PageSize) => {
@@ -672,7 +704,8 @@ export default function PdfWorkspace({
   }, []);
 
   useLayoutEffect(() => {
-    const el = scrollRef.current!;
+    const el = scrollRef.current;
+    if (!el) return;
     const measure = () => {
       const width = el.clientWidth, height = el.clientHeight;
       if (!width || !height) return;
@@ -688,33 +721,34 @@ export default function PdfWorkspace({
   const fit = sizes[currentPage - 1] ? fitPdfWidth(viewport.width, sizes[currentPage - 1].width) : 1;
   const scale = manualScale ?? fit;
   const layout = useMemo(() => layoutPdf(sizes, scale, viewport), [sizes, scale, viewport]);
-  const activeView = useRef<{ doc: PdfDocHandle; layout: typeof layout } | null>(null);
+  // A save replaces the PDF.js handle but keeps the same file and reading position.
+  const activeLayout = useRef<typeof layout | null>(null);
   const scroll = useRef({ top: 0, left: 0 });
 
   const updateRange = useCallback(() => {
     const el = scrollRef.current;
-    const view = activeView.current;
+    const view = activeLayout.current;
     if (!el || !view) return;
     scroll.current = { top: el.scrollTop, left: el.scrollLeft };
-    const next = pdfPageRange(view.layout, el.scrollTop);
+    const next = pdfPageRange(view, el.scrollTop);
     setRange(prev => prev.start === next.start && prev.end === next.end && prev.current === next.current ? prev : next);
   }, []);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!doc || !el) return;
-    const prev = activeView.current;
-    const target = prev?.doc === doc
-      ? anchoredPdfScroll(prev.layout, layout, scroll.current)
+    const prev = activeLayout.current;
+    const target = prev
+      ? anchoredPdfScroll(prev, layout, scroll.current)
       : { top: 0, left: 0 };
-    activeView.current = { doc, layout };
+    activeLayout.current = layout;
     el.scrollTo({ ...target, behavior: 'instant' });
     updateRange();
   }, [layout, doc, updateRange]);
 
   function scrollToPage(pageNum: number) {
     // Search may finish after the user has zoomed. Navigate using the latest layout.
-    const target = activeView.current?.layout.pages[pageNum - 1];
+    const target = activeLayout.current?.pages[pageNum - 1];
     const el = scrollRef.current;
     if (!el || !target) return;
     const top = target.top - Math.max(0, (el.clientHeight - target.height) / 2);
@@ -728,7 +762,7 @@ export default function PdfWorkspace({
 
   // Persist edits (highlights, text notes, ink strokes, page rotations) into real PDF bytes via pdf-lib
   const performSave = useCallback(async () => {
-    if (!dirty) return;
+    if (!dirty || !doc) return;
     try {
       const { PDFDocument, rgb, degrees, StandardFonts } = await import('pdf-lib');
       const pdfDoc = await PDFDocument.load(pdfBytes);
@@ -823,25 +857,39 @@ export default function PdfWorkspace({
         return;
       }
       revisionRef.current = res.attachment.revision || '';
+      setDoc(null);
+      setPageSizes(sizes);
       setPdfBytes(outBytes);
       setAnnotations([]);
       setRotations({});
-      onSaved(revisionRef.current, res.attachment.size, outBytes);
+      onSaved(res.attachment.size);
       onNotice?.('PDF 批注与修改已保存');
     } catch (cause) {
       setErr(message(cause));
     }
-  }, [annotations, attachment.path, dirty, library, onNotice, onSaved, pdfBytes, rotations]);
+  }, [annotations, attachment.path, dirty, doc, library, onNotice, onSaved, pdfBytes, rotations, sizes]);
 
-  useEffect(() => {
-    if (saveSignal > 0) void performSave();
-  }, [saveSignal, performSave]);
+  useImperativeHandle(saveRef, () => performSave, [performSave]);
 
   const pageNumbers = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages]);
+
+  if (loadError) {
+    return (
+      <div className="note-attachment" role="alert">
+        <span>{loadError}</span>
+        <button className="secondary" type="button" onClick={() => window.location.reload()}>重新加载知识库</button>
+      </div>
+    );
+  }
 
   const mountedPages = pageNumbers.slice(range.start, range.end);
   // Keep a focused text annotation alive if the user scrolls away while typing.
   if (editingPage && !mountedPages.includes(editingPage)) mountedPages.push(editingPage);
+
+  function closeSearch() {
+    setSearchQuery('');
+    setSearchOpen(false);
+  }
 
   return (
     <div className="doc-viewer-body is-pdf" data-paper={paper} data-scheme={scheme}>
@@ -872,7 +920,7 @@ export default function PdfWorkspace({
               ))}
             </span>
           )}
-          <button type="button" title="顺时针旋转当前页 90°" onClick={() => setRotations(r => ({ ...r, [currentPage]: ((r[currentPage] || 0) + 90) % 360 }))}>
+          <button type="button" disabled={!doc} title="顺时针旋转当前页 90°" onClick={() => setRotations(r => ({ ...r, [currentPage]: ((r[currentPage] || 0) + 90) % 360 }))}>
             <RotateCw size={14} />
           </button>
           {annotations.length > 0 && (
@@ -882,7 +930,7 @@ export default function PdfWorkspace({
           )}
         </div>
         <div className="doc-subbar-group">
-          <button type="button" className={searchOpen ? 'is-active' : ''} title="页内搜索" onClick={() => setSearchOpen(v => !v)}>
+          <button type="button" className={searchOpen ? 'is-active' : ''} title="页内搜索" onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>
             <Search size={14} />
           </button>
           <div className="doc-zoom">
@@ -907,10 +955,11 @@ export default function PdfWorkspace({
                 const next = (matchIdx + 1) % matchPages.length;
                 setMatchIdx(next);
                 scrollToPage(matchPages[next]);
-              } else if (e.key === 'Escape') setSearchOpen(false);
+              } else if (e.key === 'Escape') closeSearch();
             }}
           />
-          {searchQuery && (
+          {searchStatus && <span className="doc-search-count" role="status">{searchStatus}</span>}
+          {searchQuery.trim() && (!searchStatus || matchPages.length > 0) && (
             <span className="doc-search-count">
               {matchPages.length ? `${matchIdx + 1} / ${matchPages.length} 页` : '无匹配'}
             </span>
@@ -925,7 +974,7 @@ export default function PdfWorkspace({
             setMatchIdx(next);
             scrollToPage(matchPages[next]);
           }}><ChevronDown size={14} /></button>
-          <button type="button" aria-label="关闭 PDF 搜索" onClick={() => { setSearchQuery(''); setSearchOpen(false); }}><X size={14} /></button>
+          <button type="button" aria-label="关闭 PDF 搜索" onClick={closeSearch}><X size={14} /></button>
         </div>
       )}
 
@@ -968,7 +1017,7 @@ export default function PdfWorkspace({
           </aside>
         )}
 
-        <div className="notes-pdf-scroll" ref={scrollRef} onScroll={updateRange}>
+        <div className="notes-pdf-scroll" ref={scrollRef} onScroll={doc ? updateRange : undefined}>
           <div className="notes-pdf-stack" style={{ width: layout.width, height: layout.height }}>
             {doc && pdfjs && mountedPages.map(num => (
               <PdfPageTile

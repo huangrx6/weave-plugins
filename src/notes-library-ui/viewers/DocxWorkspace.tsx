@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DocxEditor } from '@docx-editor.dev/react';
 import '@docx-editor.dev/react/styles.css';
 import { AlertTriangle } from 'lucide-react';
@@ -15,23 +15,14 @@ export default function DocxWorkspace({
   onSaved,
   onDirtyChange,
   onNotice,
-  saveSignal,
+  saveRef,
 }: EditorWorkspaceProps) {
   const bytes = useMemo(() => dataUrlToUint8Array(attachment.dataUrl || ''), [attachment.dataUrl]);
   const editorRef = useRef<{ save: () => Promise<ArrayBuffer> } | null>(null);
   const dirtyRef = useRef(false);
   const readyRef = useRef(false);
   const revisionRef = useRef(attachment.revision || '');
-  revisionRef.current = attachment.revision || revisionRef.current;
   const [err, setErr] = useState('');
-
-  useEffect(() => {
-    dirtyRef.current = false;
-    readyRef.current = false;
-    onDirtyChange(false);
-    setErr('');
-    revisionRef.current = attachment.revision || '';
-  }, [attachment.path, attachment.revision, onDirtyChange]);
 
   const performSave = useCallback(async () => {
     const ed = editorRef.current;
@@ -52,16 +43,14 @@ export default function DocxWorkspace({
       revisionRef.current = res.attachment.revision || '';
       dirtyRef.current = false;
       onDirtyChange(false);
-      onSaved(revisionRef.current, res.attachment.size, outBytes);
+      onSaved(res.attachment.size);
       onNotice?.('Word 文档已保存');
     } catch (cause) {
       setErr(message(cause));
     }
   }, [attachment.path, library, onDirtyChange, onNotice, onSaved]);
 
-  useEffect(() => {
-    if (saveSignal > 0 && dirtyRef.current) void performSave();
-  }, [saveSignal, performSave]);
+  useImperativeHandle(saveRef, () => performSave, [performSave]);
 
   return (
     <div className="doc-viewer-body is-docx notes-office-surface">

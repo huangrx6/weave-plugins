@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, type ReactNode, useEffect, useRef, useState } from 'react';
 import { parse as parseYaml } from 'yaml';
 import { htmlPreview } from './html-preview';
 import { previewColor, type Scheme } from './appearance';
@@ -125,6 +125,38 @@ export function HtmlReader({ text, from, library, scheme, themeKey, interactive 
   );
 }
 
+// Scope render and lazy-import failures to one file. React.lazy caches a rejected
+// import, so a missing bundle after a plugin update needs a fresh entry point.
+class AttachmentBoundary extends Component<{
+  children: ReactNode;
+  open: () => void;
+  reveal?: () => void;
+}> {
+  state = { failed: false, reload: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, reload: /dynamic.*import|module script|preload CSS|loading chunk/i.test(message(error)) };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const { reload } = this.state;
+    return (
+      <div className="note-attachment" role="alert">
+        <strong>{reload ? '文档预览组件加载失败' : '暂时无法预览此文件'}</strong>
+        {reload && <span>如果刚更新过插件，请重新加载知识库。</span>}
+        <div className="library-start-actions">
+          {reload
+            ? <button className="secondary" type="button" onClick={() => window.location.reload()}>重新加载知识库</button>
+            : <button className="secondary" type="button" onClick={() => this.setState({ failed: false })}>重试预览</button>}
+          {this.props.reveal && <button className="secondary" type="button" onClick={this.props.reveal}>定位</button>}
+          <button className="secondary" type="button" onClick={this.props.open}>外部打开</button>
+        </div>
+      </div>
+    );
+  }
+}
+
 export function AttachmentReader({
   entry,
   library,
@@ -145,8 +177,10 @@ export function AttachmentReader({
   onNotice?: (message: string) => void;
 }) {
   return (
-    <Suspense fallback={<div className="note-rendering">正在加载文档编辑器…</div>}>
-      <DocumentViewer entry={entry} library={library} scheme={scheme} paper={paper} onPaperChange={onPaperChange} open={open} reveal={reveal} onNotice={onNotice} />
-    </Suspense>
+    <AttachmentBoundary key={entry.path} open={open} reveal={reveal}>
+      <Suspense fallback={<div className="note-rendering">正在加载文档编辑器…</div>}>
+        <DocumentViewer entry={entry} library={library} scheme={scheme} paper={paper} onPaperChange={onPaperChange} open={open} reveal={reveal} onNotice={onNotice} />
+      </Suspense>
+    </AttachmentBoundary>
   );
 }

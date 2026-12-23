@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle, ExternalLink, FileSpreadsheet, FileText, FileType2, FolderSearch,
   Image as ImageIcon, Play, Presentation, Save,
@@ -8,11 +8,13 @@ import { message, request, type AttachmentData, type Entry } from './bridge';
 import { primaryModifier, type PaperTone } from './viewState';
 import { formatBytes } from './viewers/doc-utils';
 
-const PdfWorkspace = lazy(() => import('./viewers/PdfWorkspace'));
-const SpreadsheetWorkspace = lazy(() => import('./viewers/SpreadsheetWorkspace'));
-const DocxWorkspace = lazy(() => import('./viewers/DocxWorkspace'));
-const PptxWorkspace = lazy(() => import('./viewers/PptxWorkspace'));
-const ImageWorkspace = lazy(() => import('./viewers/ImageWorkspace'));
+const WORKSPACES = {
+  pdf: lazy(() => import('./viewers/PdfWorkspace')),
+  spreadsheet: lazy(() => import('./viewers/SpreadsheetWorkspace')),
+  docx: lazy(() => import('./viewers/DocxWorkspace')),
+  pptx: lazy(() => import('./viewers/PptxWorkspace')),
+  image: lazy(() => import('./viewers/ImageWorkspace')),
+};
 
 const KIND_META: Record<AttachmentData['kind'], { label: string; icon: typeof FileText }> = {
   pdf: { label: 'PDF', icon: FileText },
@@ -53,7 +55,8 @@ export default function DocumentViewer({
   const [err, setErr] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveSignal, setSaveSignal] = useState(0);
+  const saveRef = useRef<(() => Promise<void>) | null>(null);
+  const [retry, setRetry] = useState(0);
   const [presentRequest, setPresentRequest] = useState<{ from: 'start' | 'current'; seq: number } | null>(null);
 
   useEffect(() => {
@@ -61,19 +64,23 @@ export default function DocumentViewer({
     setLoading(true);
     setErr('');
     setAttachment(null);
-    setDirty(false);
-    setSaving(false);
     void request<AttachmentData>('readAttachment', { path: entry.path, library })
-      .then((res) => { if (active) { setAttachment(res); setLoading(false); } })
+      .then(res => {
+        if (!active) return;
+        if (!res.tooLarge && !res.dataUrl && !(res.ext === '.csv' && typeof res.text === 'string')) {
+          throw new Error('未读取到文件内容。');
+        }
+        setAttachment(res);
+        setLoading(false);
+      })
       .catch((cause) => { if (active) { setErr(message(cause)); setLoading(false); } });
     return () => { active = false; };
-  }, [entry.path, library]);
+  }, [entry.path, library, retry]);
 
   const triggerSave = useCallback(() => {
-    if (!dirty || saving) return;
+    if (!dirty || saving || !saveRef.current) return;
     setSaving(true);
-    setSaveSignal(s => s + 1);
-    window.setTimeout(() => setSaving(false), 600);
+    void saveRef.current().finally(() => setSaving(false));
   }, [dirty, saving]);
 
   // Capture Cmd/Ctrl+S for editable binary/document workspaces, and F5/Shift+F5 for PPTX/PDF presentation
@@ -96,22 +103,25 @@ export default function DocumentViewer({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [attachment, dirty, triggerSave]);
 
-  const handleSaved = useCallback((nextRevision: string, nextSize: number) => {
-    setSaving(false);
+  // The source attachment is the snapshot opened from disk. Each editor owns
+  // its live content and revision until the keyed reader unmounts.
+  const [savedSize, setSavedSize] = useState<number | null>(null);
+  const handleSaved = useCallback((size: number) => {
     setDirty(false);
-    setAttachment(cur => cur ? { ...cur, revision: nextRevision, size: nextSize } : cur);
+    setSavedSize(size);
   }, []);
 
   const meta = KIND_META[(attachment?.kind ?? (entry.kind as AttachmentData['kind']))] ?? KIND_META.pdf;
   const Icon = meta.icon;
   const canEdit = Boolean(attachment && !attachment.tooLarge && attachment.ext !== '.xls' && attachment.ext !== '.svg');
+  const Workspace = attachment && WORKSPACES[attachment.kind];
   const mod = primaryModifier();
 
   return (
     <div className="doc-viewer">
       <div className="doc-viewer-bar">
         <span className="doc-viewer-kind"><Icon size={13} aria-hidden="true" />{meta.label}</span>
-        {attachment && <span className="doc-viewer-size">{formatBytes(attachment.size)}</span>}
+        {attachment && <span className="doc-viewer-size">{formatBytes(savedSize ?? attachment.size)}</span>}
         {dirty && <span className="doc-viewer-dirty" role="status">未保存</span>}
         <span className="doc-viewer-spacer" />
         <div className="doc-viewer-actions">
@@ -178,7 +188,9 @@ export default function DocumentViewer({
       </div>
 
       {loading && <div className="note-rendering">正在读取文件…</div>}
-      {err && <div className="error-strip" role="alert"><AlertTriangle size={14} /><span>{err}</span></div>}
+      {err && <div className="error-strip" role="alert"><AlertTriangle size={14} /><span>{err}</span>
+        <button type="button" onClick={() => setRetry(n => n + 1)}>重试读取</button>
+      </div>}
       {attachment?.tooLarge && (
         <div className="note-attachment">
           <span>文件体积 {formatBytes(attachment.size)}，超出知识库内置编辑上限（{formatBytes(attachment.limitBytes || 11 * 1024 * 1024)}）。</span>
@@ -186,68 +198,19 @@ export default function DocumentViewer({
         </div>
       )}
 
-      {attachment && !attachment.tooLarge && !loading && !err && (
+      {attachment && !attachment.tooLarge && Workspace && (
         <Suspense fallback={<div className="note-rendering">正在启动文档引擎…</div>}>
-          {attachment.kind === 'pdf' && attachment.dataUrl && (
-            <PdfWorkspace
-              attachment={attachment}
-              library={library}
-              scheme={scheme}
-              paper={paper}
-              presentRequest={presentRequest}
-              onSaved={handleSaved}
-              onDirtyChange={setDirty}
-              onNotice={onNotice}
-              saveSignal={saveSignal}
-            />
-          )}
-          {attachment.kind === 'spreadsheet' && (
-            <SpreadsheetWorkspace
-              attachment={attachment}
-              library={library}
-              scheme={scheme}
-              paper={paper}
-              onSaved={handleSaved}
-              onDirtyChange={setDirty}
-              onNotice={onNotice}
-              saveSignal={saveSignal}
-            />
-          )}
-          {attachment.kind === 'docx' && attachment.dataUrl && (
-            <DocxWorkspace
-              attachment={attachment}
-              library={library}
-              scheme={scheme}
-              paper={paper}
-              onSaved={handleSaved}
-              onDirtyChange={setDirty}
-              onNotice={onNotice}
-              saveSignal={saveSignal}
-            />
-          )}
-          {attachment.kind === 'pptx' && attachment.dataUrl && (
-            <PptxWorkspace
-              attachment={attachment}
-              library={library}
-              scheme={scheme}
-              onSaved={handleSaved}
-              onDirtyChange={setDirty}
-              onNotice={onNotice}
-              saveSignal={saveSignal}
-              presentRequest={presentRequest}
-            />
-          )}
-          {attachment.kind === 'image' && attachment.dataUrl && (
-            <ImageWorkspace
-              attachment={attachment}
-              library={library}
-              scheme={scheme}
-              onSaved={handleSaved}
-              onDirtyChange={setDirty}
-              onNotice={onNotice}
-              saveSignal={saveSignal}
-            />
-          )}
+          <Workspace
+            attachment={attachment}
+            library={library}
+            scheme={scheme}
+            paper={paper}
+            presentRequest={presentRequest}
+            onSaved={handleSaved}
+            onDirtyChange={setDirty}
+            onNotice={onNotice}
+            saveRef={saveRef}
+          />
         </Suspense>
       )}
     </div>

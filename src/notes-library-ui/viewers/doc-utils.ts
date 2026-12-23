@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { request, type AttachmentData, type SaveAttachmentResult } from '../bridge';
 import type { PaperTone } from '../viewState';
 
@@ -68,8 +69,8 @@ export type EditorWorkspaceProps = {
   scheme: 'light' | 'dark';
   paper?: PaperTone;
   presentRequest?: { from: 'start' | 'current'; seq: number } | null;
-  onSaved: (nextRevision: string, nextSize: number, nextBytes?: Uint8Array, nextText?: string) => void;
+  onSaved: (size: number) => void;
   onDirtyChange: (dirty: boolean) => void;
   onNotice?: (message: string) => void;
-  saveSignal: number;
+  saveRef: Ref<() => Promise<void>>;
 };

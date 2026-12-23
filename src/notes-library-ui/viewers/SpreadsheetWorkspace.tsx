@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { createUniver, defaultTheme, greenTheme, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import UniverPresetSheetsCoreZhCN from '@univerjs/preset-sheets-core/locales/zh-CN';
@@ -405,13 +405,12 @@ export default function SpreadsheetWorkspace({
   onSaved,
   onDirtyChange,
   onNotice,
-  saveSignal,
+  saveRef,
 }: EditorWorkspaceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const univerApiRef = useRef<any>(null);
   const dirtyRef = useRef(false);
   const revisionRef = useRef(attachment.revision || '');
-  revisionRef.current = attachment.revision || revisionRef.current;
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
 
@@ -531,7 +530,7 @@ export default function SpreadsheetWorkspace({
         revisionRef.current = res.attachment.revision || '';
         dirtyRef.current = false;
         onDirtyChange(false);
-        onSaved(revisionRef.current, res.attachment.size, undefined, csvText);
+        onSaved(res.attachment.size);
         onNotice?.('CSV 表格已保存');
       } else {
         const bytes = await snapshotToXlsxBytes(snapshot);
@@ -548,7 +547,7 @@ export default function SpreadsheetWorkspace({
         revisionRef.current = res.attachment.revision || '';
         dirtyRef.current = false;
         onDirtyChange(false);
-        onSaved(revisionRef.current, res.attachment.size, bytes);
+        onSaved(res.attachment.size);
         onNotice?.('Excel 工作簿已保存');
       }
     } catch (cause) {
@@ -556,9 +555,7 @@ export default function SpreadsheetWorkspace({
     }
   }, [attachment.ext, attachment.path, isLegacyXls, library, onDirtyChange, onNotice, onSaved]);
 
-  useEffect(() => {
-    if (saveSignal > 0) void performSave();
-  }, [saveSignal, performSave]);
+  useImperativeHandle(saveRef, () => performSave, [performSave]);
 
   return (
     <div className="doc-viewer-body is-spreadsheet">

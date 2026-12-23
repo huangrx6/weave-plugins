@@ -1,5 +1,5 @@
 import { Choice } from '../../shared/Choice';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import {
   AlertTriangle, ArrowUpRight, Eye, FlipHorizontal2, FlipVertical2, Grid2x2, Pencil,
@@ -17,7 +17,7 @@ export default function ImageWorkspace({
   onSaved,
   onDirtyChange,
   onNotice,
-  saveSignal,
+  saveRef,
 }: EditorWorkspaceProps) {
   const [src, setSrc] = useState(attachment.dataUrl || '');
   const [mode, setMode] = useState<'view' | 'edit'>('view');
@@ -32,18 +32,8 @@ export default function ImageWorkspace({
   const snapshotRef = useRef<ImageData | null>(null);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const revisionRef = useRef(attachment.revision || '');
-  revisionRef.current = attachment.revision || revisionRef.current;
 
   const isSvg = attachment.ext === '.svg';
-
-  useEffect(() => {
-    setSrc(attachment.dataUrl || '');
-    setMode('view');
-    setHistory([]);
-    setDirty(false);
-    setErr('');
-    revisionRef.current = attachment.revision || '';
-  }, [attachment.path, attachment.dataUrl, attachment.revision]);
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
@@ -216,16 +206,14 @@ export default function ImageWorkspace({
       setSrc(dataUrl);
       setDirty(false);
       setHistory([]);
-      onSaved(revisionRef.current, res.attachment.size, bytes);
+      onSaved(res.attachment.size);
       onNotice?.('图片修改已保存');
     } catch (cause) {
       setErr(message(cause));
     }
   }, [attachment.mimeType, attachment.path, dirty, library, onNotice, onSaved]);
 
-  useEffect(() => {
-    if (saveSignal > 0) void performSave();
-  }, [saveSignal, performSave]);
+  useImperativeHandle(saveRef, () => performSave, [performSave]);
 
   return (
     <div className="doc-viewer-body is-image">

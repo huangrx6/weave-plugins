@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PptxEditor, useEditorEvent, useSlideshow, useZoom } from '@pptx-editor.dev/react';
 import '@pptx-editor.dev/react/styles.css';
 import { AlertTriangle } from 'lucide-react';
@@ -49,7 +49,7 @@ export default function PptxWorkspace({
   onSaved,
   onDirtyChange,
   onNotice,
-  saveSignal,
+  saveRef,
   presentRequest,
 }: EditorWorkspaceProps & {
   presentRequest?: { from: 'start' | 'current'; seq: number } | null;
@@ -59,15 +59,7 @@ export default function PptxWorkspace({
   const slideshowRef = useRef<SlideshowApi | null>(null);
   const dirtyRef = useRef(false);
   const revisionRef = useRef(attachment.revision || '');
-  revisionRef.current = attachment.revision || revisionRef.current;
   const [err, setErr] = useState('');
-
-  useEffect(() => {
-    dirtyRef.current = false;
-    onDirtyChange(false);
-    setErr('');
-    revisionRef.current = attachment.revision || '';
-  }, [attachment.path, attachment.revision, onDirtyChange]);
 
   const markDirty = useCallback(() => {
     if (!dirtyRef.current) {
@@ -103,16 +95,14 @@ export default function PptxWorkspace({
       revisionRef.current = res.attachment.revision || '';
       dirtyRef.current = false;
       onDirtyChange(false);
-      onSaved(revisionRef.current, res.attachment.size, outBytes);
+      onSaved(res.attachment.size);
       onNotice?.('演示文稿已保存');
     } catch (cause) {
       setErr(message(cause));
     }
   }, [attachment.path, library, onDirtyChange, onNotice, onSaved]);
 
-  useEffect(() => {
-    if (saveSignal > 0 && dirtyRef.current) void performSave();
-  }, [saveSignal, performSave]);
+  useImperativeHandle(saveRef, () => performSave, [performSave]);
 
   return (
     <div className="doc-viewer-body is-pptx notes-office-surface">
