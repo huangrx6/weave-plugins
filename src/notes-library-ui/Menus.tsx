@@ -54,6 +54,9 @@ function renderGroups(ns: MenuNamespace, groups: MenuGroups, onSelect: (id: stri
             aria-checked={checkable ? node.checked : undefined}
             className={`context-menu-item${node.danger ? ' is-danger' : ''}`}
             disabled={node.disabled}
+            // Radix turns a pointer release over a newly opened item into a click.
+            // A right click should only open the menu, even if it overlaps the pointer.
+            onPointerUp={event => { if (event.button !== 0) event.preventDefault(); }}
             onSelect={() => onSelect(node.id)}
           >
             {Icon && <Icon size="var(--icon-sm)" aria-hidden="true" />}

@@ -20,7 +20,7 @@ import { MoveEntry, WriteActivity } from './NotesDialogs';
 import { FindInNote } from './FindInNote';
 import { revealCallout } from './NoteBlockquote';
 import { QuickSwitcher } from './QuickSwitcher';
-import { Projects, LibrarySwitch } from './Projects';
+import { Projects, LibraryFooter } from './Projects';
 import { TabBar } from './TabBar';
 import { Breadcrumb, IconButton, ThemeMenu } from './Toolbar';
 import { ResizableOutline, SIDEBAR_BOUNDS } from './ResizableOutline';
@@ -1217,9 +1217,12 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     return () => window.removeEventListener('keydown', keydown);
   }, [projectsOpen]);
 
+  const libraryFooter = <LibraryFooter library={library.name} projects={projectsOpen}
+    change={() => { setLinkFolder(undefined); setProjectsOpen(!projectsOpen); }}
+    settings={() => show({ kind: 'settings' })} />;
   return <>
     {projectsOpen && <Projects library={library} tree={tree} folder={linkFolder ?? folder} fromTree={linkFolder !== undefined} projectId={projectId}
-      select={setProjectId} close={() => { setLinkFolder(undefined); setProjectsOpen(false); }}
+      footer={libraryFooter} select={setProjectId} close={() => { setLinkFolder(undefined); setProjectsOpen(false); }}
       refresh={() => setRefresh(value => value + 1)}
       open={path => { setLinkFolder(undefined); setProjectsOpen(false); openEntryByPath(path); }}
       width={sidebarWidth} />}
@@ -1247,8 +1250,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         onPaste={target => { void pasteInto(target); }}
         onCollapseAll={() => patchView({ expanded: [] })}
         menuGroups={treeMenuGroups} onMenuAction={onTreeMenu}
-        onNew={newEntry} onSettings={() => show({ kind: 'settings' })}
-        header={<LibrarySwitch projects={false} change={() => setProjectsOpen(true)} />} libraryName={library.name}
+        onNew={newEntry} footer={projectsOpen ? null : libraryFooter}
         width={sidebarWidth} onResize={width => patchView({ sidebarWidth: width })} />
     </>}
     <section className="notes-content" aria-label="笔记阅读与编辑">
@@ -1457,27 +1459,6 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           setToast(result.trashed ? '已将新建笔记移到废纸篓' : '已恢复写入前的内容');
         });
       }} />}
-    {popup?.kind === 'settings' && <Dialog icon={Settings2} title="知识库设置" busy={busy || choosing} onClose={close}>
-      <div className="dialog-content settings-actions">
-        <div className="library-location">
-          <FolderOpen size={18} aria-hidden />
-          <div><small>当前目录</small><strong>{library.name}</strong></div>
-          <button type="button" disabled={busy || choosing} onClick={async () => {
-            setDialogError('');
-            if (!conflict && await save()) await choose();
-            else setDialogError('当前笔记未能保存，请先处理后再切换目录。');
-          }}>{choosing ? '正在选择…' : '切换目录'}</button>
-        </div>
-        <button type="button" disabled={busy || choosing} onClick={() => { show(null); openFile(''); }}>
-          <ExternalLink size={16} aria-hidden />在 {fileManagerName()} 中打开目录
-        </button>
-        <button type="button" disabled={busy || choosing} onClick={() => void mutation('initialize', {})}>
-          <FolderPlus size={16} aria-hidden />
-          <span>补齐 PARA 目录和规范<small>沿用已有分类名，保留现有笔记和规范。</small></span>
-        </button>
-        {(dialogError || rootError) && <p className="dialog-error" role="alert">{dialogError || rootError}</p>}
-      </div>
-    </Dialog>}
     {popup?.kind === 'move' && <MoveEntry entries={popup.entries} folders={tree.entries.filter(item => item.kind === 'folder')}
       busy={busy} error={dialogError} onClose={close} onMove={parent => moveEntries(popup.entries.map(target => ({ path: target.path, parent })))} />}
     {popup?.kind === 'trash' && <Dialog icon={Trash2} title="移到废纸篓？" danger busy={busy} onClose={close}>
@@ -1500,5 +1481,27 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         <span>{toast}</span>
       </div>
     )}
-  </main></>;
+  </main>
+    {popup?.kind === 'settings' && <Dialog icon={Settings2} title="知识库设置" busy={busy || choosing} onClose={close}>
+      <div className="dialog-content settings-actions">
+        <div className="library-location">
+          <FolderOpen size={18} aria-hidden />
+          <div><small>当前目录</small><strong>{library.name}</strong></div>
+          <button type="button" disabled={busy || choosing} onClick={async () => {
+            setDialogError('');
+            if (!conflict && await save()) await choose();
+            else setDialogError('当前笔记未能保存，请先处理后再切换目录。');
+          }}>{choosing ? '正在选择…' : '切换目录'}</button>
+        </div>
+        <button type="button" disabled={busy || choosing} onClick={() => { show(null); openFile(''); }}>
+          <ExternalLink size={16} aria-hidden />在 {fileManagerName()} 中打开目录
+        </button>
+        <button type="button" disabled={busy || choosing} onClick={() => void mutation('initialize', {})}>
+          <FolderPlus size={16} aria-hidden />
+          <span>补齐 PARA 目录和规范<small>沿用已有分类名，保留现有笔记和规范。</small></span>
+        </button>
+        {(dialogError || rootError) && <p className="dialog-error" role="alert">{dialogError || rootError}</p>}
+      </div>
+    </Dialog>}
+  </>;
 }

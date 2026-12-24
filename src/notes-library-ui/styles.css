@@ -228,7 +228,7 @@ svg { flex: none; }
 }
 .notes-sidebar {
   border-inline-end: 1px solid var(--divider);
-  padding-block: 0 8px;
+  padding-block: 0;
   gap: 0;
 }
 .sidebar-search-bar {
@@ -524,20 +524,6 @@ kbd {
 .tree-row:hover .tree-row-actions,
 .tree-row:focus-within .tree-row-actions { display: inline-flex; }
 .tree-action { width: 22px; height: 22px; transition: background-color 100ms ease, color 100ms ease; }
-.tree-settings {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  margin: 6px var(--pane-inset) 0;
-  padding: 8px;
-  color: var(--muted);
-  border-radius: var(--radius-control);
-  font: var(--font-label);
-  text-align: start;
-}
-.tree-settings span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-settings:hover { background: var(--surface-hover); color: var(--text); }
 .quiet-tree-note { padding: 6px 10px; color: var(--faint); font-size: var(--text-description); }
 
 .search-pages { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px; color: var(--muted); font-size: var(--text-description); }

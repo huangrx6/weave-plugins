@@ -198,9 +198,7 @@ export function NotesTree(props: {
   menuGroups: (targets: Entry[], blank: boolean) => MenuGroups;
   onMenuAction: (id: string, targets: Entry[]) => void;
   onNew: (parent?: string, kind?: CreateKind) => void;
-  onSettings: () => void;
-  header?: React.ReactNode;
-  libraryName?: string;
+  footer: React.ReactNode;
   width: number;
   onResize: (width: number) => void;
 }) {
@@ -710,7 +708,6 @@ export function NotesTree(props: {
   const paged = props.searchPage > 1 || search?.nextOffset != null || search?.partial;
 
   return <ResizableSidebar width={props.width} onResize={props.onResize}>
-    {props.header}
     <div className="sidebar-search-bar">
       <label className="notes-search">
         <SearchIcon size="var(--icon-sm)" />
@@ -887,11 +884,7 @@ export function NotesTree(props: {
         </>}
       </nav>
     </TreeContextMenu>
-    <button type="button" className="tree-settings" aria-label="知识库设置" title={props.libraryName ? `知识库设置 · ${props.libraryName}` : '知识库设置'} onClick={props.onSettings}>
-      <LibraryBig size="var(--icon-md)" aria-hidden="true" />
-      <span>{props.libraryName || '知识库设置'}</span>
-      <Settings2 size="var(--icon-md)" aria-hidden="true" />
-    </button>
+    {props.footer}
     {(dropTarget !== null || externalOver) && (
       <div className="tree-drop-banner" role="status" aria-live="polite">
         <Folder size={13} aria-hidden="true" />

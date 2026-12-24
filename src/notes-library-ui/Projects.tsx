@@ -1,24 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  BookOpen, ChevronRight, FileText, Folder, FolderGit2, FolderOpen, Link2, Plus, RefreshCw, Search,
-  Settings2, Sparkles, Unlink,
+  BookOpen, ChevronRight, FileText, Folder, FolderGit2, LibraryBig, Link2, Plus, RefreshCw, Search,
+  Settings, Settings2, Sparkles, Unlink,
 } from 'lucide-react';
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { label, message, type Library, type Search as Result, type Tree } from './bridge';
 import { api, changes, inside, markdown, modes, relative, type Catalog, type Project } from './projectTypes';
-import { ProjectSetup } from './ProjectSetup';
+import { ProjectSetup, type RepoStart } from './ProjectSetup';
+import { ProjectStart, ProjectOutline, ProjectFolders } from './ProjectStart';
 import { ProjectQuestion } from './ProjectQuestion';
 import { ProjectChanges } from './ProjectChanges';
 import './projects.css';
 
-export function LibrarySwitch({ projects, change }: { projects: boolean; change: () => void }) {
-  return <nav className="ps-switch" aria-label="知识库视图">
-    <button aria-pressed={!projects} onClick={() => { if (projects) change(); }}><BookOpen />笔记</button>
-    <button aria-pressed={projects} onClick={() => { if (!projects) change(); }}><FolderGit2 />项目</button>
-  </nav>;
+export function LibraryFooter({ library, projects, change, settings }: {
+  library: string; projects: boolean; change: () => void; settings: () => void;
+}) {
+  const settingsId = useId();
+  const title = '知识库设置 · ' + library;
+  return <footer className="library-footer">
+    <label htmlFor={settingsId} title={title}><LibraryBig /><span>{library}</span></label>
+    <nav className="library-actions" aria-label="知识库导航">
+      <button type="button" aria-pressed={!projects} onClick={() => { if (projects) change(); }}><BookOpen />笔记</button>
+      <button type="button" aria-pressed={projects} onClick={() => { if (!projects) change(); }}><FolderGit2 />项目</button>
+      <button type="button" id={settingsId} aria-label="知识库设置" aria-haspopup="dialog" title={title} onClick={settings}>
+        <Settings />设置
+      </button>
+    </nav>
+  </footer>;
 }
 
 type Props = {
+  footer: React.ReactNode;
   library: Library; fromTree: boolean; tree: Tree; folder: string; projectId: string; width: number;
   select: (id: string) => void; close: () => void; open: (path: string) => void; refresh: () => void;
 };
@@ -46,7 +58,7 @@ function SourceTree({ files, reveal, prefix = '' }: { files: string[]; reveal: (
 
 const tabs = ['概览', '资料', '维护'] as const;
 
-export function Projects({ library, tree, folder, fromTree, projectId, select, width, close, open, refresh }: Props) {
+export function Projects({ library, footer, tree, folder, fromTree, projectId, select, width, close, open, refresh }: Props) {
   const call = useMemo(() => api(library.id), [library.id]);
   const [catalog, setCatalog] = useState<Catalog>(empty);
   const [loaded, setLoaded] = useState(false);
@@ -68,7 +80,8 @@ export function Projects({ library, tree, folder, fromTree, projectId, select, w
   const pages = useMemo(() => project ? tree.entries.filter(item => item.kind !== 'folder' && inside(item.path, project.folder)) : [], [tree, project]);
   const first = useRef(true);
   const initialTree = useRef(tree);
-  const [useFolder, setUseFolder] = useState(false);
+  const [target, setTarget] = useState<string>();
+  const [seed, setSeed] = useState<RepoStart>();
   const [contents, setContents] = useState<string[]>([]);
 
   function update(changed: Project) {
@@ -99,7 +112,7 @@ export function Projects({ library, tree, folder, fromTree, projectId, select, w
           const linked = next.projects.find(item => item.folder === folder);
           if (linked) select(linked.id);
           else {
-            setUseFolder(true);
+            setTarget(folder);
             setEditor(markdown(initialTree.current.entries, folder).length ? 'bind' : 'new');
           }
         } else if (first.current && !projectId) {
@@ -129,10 +142,15 @@ export function Projects({ library, tree, folder, fromTree, projectId, select, w
   function askQuestion(paths: string[] = [], question = '') {
     setAsk({ id: project.id, paths, question });
   }
-  const creation = <div className="ps-actions">
-    <button className="primary" onClick={() => setEditor('new')}><Plus />新建项目</button>
-    <button className="secondary" onClick={() => setEditor('bind')}><Link2 />关联已有目录</button>
-  </div>;
+  function fromRepo() {
+    void run(async () => {
+      const repo = await call<RepoStart['repo'] | null>('projectChoose');
+      if (!repo) return;
+      const paths = await call<string[]>('projectSuggest', { repos: [repo.id] });
+      setSeed({ repo, paths });
+      setEditor('new');
+    });
+  }
   const docs = term.trim() && tab === '资料' ? results?.matches ?? [] : pages;
   const visible = tab === '概览' ? docs.filter(item => item.path !== project?.home).slice(0, 6) : docs.slice(0, more);
   const active = projects.filter(item => (item.name + ' ' + item.folder).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
@@ -160,7 +178,6 @@ export function Projects({ library, tree, folder, fromTree, projectId, select, w
 
   return <main className="ps-shell" style={{ '--tree-width': width + 'px' } as React.CSSProperties}>
     <aside className="ps-nav">
-      <LibrarySwitch projects change={close} />
       {!editor && loaded && projects.length > 0 && <>
         <div className="ps-find">
           <label><Search /><input aria-label="筛选项目" placeholder="查找项目" value={filter} onChange={e => setFilter(e.target.value)} /></label>
@@ -172,24 +189,20 @@ export function Projects({ library, tree, folder, fromTree, projectId, select, w
         </div>
         <button className="ps-link" onClick={() => setEditor('bind')}><Link2 />关联已有目录</button>
       </>}
-      {editor && <div className="ps-context">
-        <p>{library.name}</p>
-        <div><strong><Folder />{contents[0] || '知识库根目录'}</strong>
-          {contents.slice(1).map((file, i) => <span key={i}><FileText />{file}</span>)}
-        </div>
-      </div>}
-      {!editor && loaded && !projects.length && <p>{library.name}</p>}
+      {editor && <ProjectOutline contents={contents} library={library.name} />}
+      {!editor && loaded && !projects.length && <ProjectFolders tree={tree} busy={busy}
+        bind={path => { setTarget(path); setEditor('bind'); }} />}
     </aside>
-    {editor ? <ProjectSetup key={editor} call={call} tree={tree} start={folder} useFolder={useFolder} onContents={setContents} bind={editor === 'bind'} existing={editor === 'edit' ? project : undefined}
-      catalog={catalog} cancel={() => { setUseFolder(false); setEditor(undefined); }} templates={templates => setCatalog(previous => ({ ...previous, templates }))}
+    {footer}
+    {editor ? <ProjectSetup key={editor} call={call} tree={tree} start={target ?? folder} useFolder={target !== undefined} seed={seed} onContents={setContents} bind={editor === 'bind'} existing={editor === 'edit' ? project : undefined}
+      catalog={catalog} cancel={() => { setTarget(undefined); setSeed(undefined); setEditor(undefined); }} templates={templates => setCatalog(previous => ({ ...previous, templates }))}
       done={next => {
         setCatalog(previous => ({ ...previous, projects: [next, ...previous.projects.filter(item => item.id !== next.id)] }));
-        setUseFolder(false); activate(next.id); refresh();
+        setTarget(undefined); setSeed(undefined); activate(next.id); refresh();
       }} /> : <div className="ps-body">
       {error && <div role="alert" className="error-strip">{error}<button onClick={() => setError('')}>关闭</button></div>}
       {!loaded ? <div className="ps-empty">{!error ? '正在打开项目…' : <button className="secondary" onClick={close}>返回笔记</button>}</div> : !project ?
-        <div className="ps-empty"><FolderOpen /><h1>把项目和资料放在一起</h1>
-          <p>关联已有目录，或从本地仓库开始。<br />一个项目可以连接多个仓库，笔记仍放在你选的位置。</p>{creation}</div> :
+        <ProjectStart create={() => setEditor('new')} bind={() => setEditor('bind')} repository={fromRepo} busy={busy} /> :
         <div className="ps-scroller" key={project.id}>
           <div className="ps-wrap">
             <div className="ps-line"><small>{library.name}{project.folder && ' / ' + project.folder}</small>
