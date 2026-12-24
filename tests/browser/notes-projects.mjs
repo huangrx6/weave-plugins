@@ -317,7 +317,10 @@ await withPanel('notes-library', 'library-data', async context => {
   assert.equal(await panel.getByLabel('AGENTS.md').isChecked(), false);
   await page.locator('iframe').evaluate(el => { el.width = '360'; el.height = '500'; });
   await click('取消');
-  assert.equal(await panel.locator('.ps-start img').evaluate(el => el.complete && el.naturalWidth > 0), true);
+  assert.ok(await panel.locator('.ps-start img').evaluate(async image => {
+    await image.decode();
+    return image.naturalWidth > 0;
+  }));
   assert.ok(await panel.locator('.ps-start').evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.deepEqual(await readdir(repository), ['main.ts']);
   assert.deepEqual(await readdir(library), ['研发']);
