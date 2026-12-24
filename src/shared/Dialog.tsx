@@ -4,7 +4,7 @@ import './dialog.css';
 
 type DialogProps = {
   title: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   onClose: () => void;
   children: ReactNode;
   busy?: boolean;
@@ -42,7 +42,7 @@ export function Dialog({ title, icon: Icon, children, onClose, busy, danger, wid
       onKeyDown={(event) => event.stopPropagation()}
     >
       <header>
-        <Icon aria-hidden="true" />
+        {Icon && <Icon aria-hidden="true" />}
         <h2 id={heading}>{title}</h2>
         <button type="button" className="dialog-close" disabled={busy} aria-label="关闭" onClick={onClose}>
           <X />

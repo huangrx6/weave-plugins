@@ -1479,24 +1479,74 @@ kbd {
 .folder-choices { padding: 4px; border: 1px solid var(--divider); border-radius: 9px; }
 .folder-choices button[aria-pressed=true]::after { content: '✓'; margin-left: auto; color: var(--accent); }
 .folder-choices p { padding: 8px; text-align:center; }
-.plugin-dialog > .settings-actions { gap: 3px; }
-.settings-actions small { display: block; color: var(--muted); font-size: var(--text-description); }
-.library-location, .settings-actions > button {
-  display: flex;
+.plugin-dialog:has(> .settings-actions) {
+  --settings-inset: clamp(16px, 4.8vw, 25px);
+  width: min(512px, calc(100vw - 28px));
+  background: color-mix(in srgb, var(--surface-floating, var(--surface)) 55%, var(--bg));
+  box-shadow: 0 4px 12px #0001, 0 18px 54px light-dark(#0002, #0006);
+}
+.plugin-dialog:has(> .settings-actions) > header {
+  padding: 18px calc(var(--settings-inset) - 7px) 0 var(--settings-inset);
+}
+.plugin-dialog:has(> .settings-actions) h2 { font: var(--font-heading); }
+.plugin-dialog > .settings-actions {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 8px var(--settings-inset) 13px;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 80px;
+  gap: 17px;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 8px;
+  padding-block: 18px;
+}
+.settings-row + .settings-row { border-top: 1px solid var(--border, #8884); }
+.settings-row > svg {
+  width: 29px;
+  height: 29px;
+  stroke-width: 1.8;
+  justify-self: center;
+  color: color-mix(in srgb, var(--reading-link) 70%, var(--dialog-accent));
+}
+.settings-row > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.settings-row strong { font: var(--font-subtitle); }
+.settings-row small { font-size: var(--text-label); line-height: 1.5; color: var(--muted); text-wrap: balance; }
+.settings-location { display: flex; gap: 12px; align-items: baseline; }
+.settings-location strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.settings-location small { flex: none; }
+.settings-open {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  padding: 0;
+  color: var(--reading-link);
+  border-radius: 3px;
   text-align: start;
 }
-.library-location { margin-bottom: 6px; background: var(--surface-canvas); border: 1px solid var(--divider); }
-.library-location > div { flex: 1; min-width: 0; }
-.library-location > svg { color: var(--accent); flex: none; }
-.library-location button { flex: none; padding: 5px 9px; border-radius: 6px; color: var(--text); background: var(--accent-tint); }
-.settings-actions > button { line-height: 1.6; }
-.settings-actions > button svg { color: var(--muted); flex: none; }
-.settings-actions > button small { margin-top: 2px; }
-.settings-actions button:enabled:hover { background: var(--surface-hover); color: var(--text); }
+.settings-open:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
+.settings-row .secondary {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 19%, transparent);
+  border-radius: 8px;
+}
+.settings-row .secondary:enabled:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  border-color: color-mix(in srgb, var(--text) 28%, transparent);
+}
+@media (max-width: 490px) {
+  .settings-row { grid-template-columns: 24px minmax(0, 1fr) 72px; gap: 8px; }
+  .settings-row > svg { width: 24px; height: 24px; }
+  .settings-location { gap: 7px; }
+}
+@media (max-width: 310px) {
+  .settings-row { grid-template-columns: 26px minmax(0, 1fr); align-items: start; }
+  .settings-row .secondary { grid-column: 2; justify-self: start; }
+}
 .folder-choices button {
   display: flex;
   align-items: center;
@@ -1515,7 +1565,6 @@ kbd {
 .folder-choices button:hover { background: var(--surface-hover); }
 .folder-choices { display: grid; gap: 2px; max-height: 196px; overflow: auto; }
 .folder-choices button { overflow-wrap: anywhere; }
-.settings-actions { align-items: start; }
 .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .compare h3 { margin: 0 0 6px; font-size: var(--text-subtitle); color: var(--muted); }
 .compare pre {

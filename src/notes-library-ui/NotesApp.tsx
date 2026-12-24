@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
-  ArrowRight, Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
-  FileText, FolderInput, FolderOpen, FolderPlus, FolderSearch, History, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
+  ArrowRight, ArrowUpRight, Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
+  FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderSearch, History, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
   Search, Settings2, Sparkles, SquarePlus, Trash2, X,
 } from 'lucide-react';
 import libraryArt from '../../packages/notes-library/assets/artwork.webp';
@@ -1482,24 +1482,32 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       </div>
     )}
   </main>
-    {popup?.kind === 'settings' && <Dialog icon={Settings2} title="知识库设置" busy={busy || choosing} onClose={close}>
+    {popup?.kind === 'settings' && <Dialog title="知识库设置" busy={busy || choosing} onClose={close}>
       <div className="dialog-content settings-actions">
-        <div className="library-location">
-          <FolderOpen size={18} aria-hidden />
-          <div><small>当前目录</small><strong>{library.name}</strong></div>
-          <button type="button" disabled={busy || choosing} onClick={async () => {
+        <div className="settings-row" role="group" aria-label="当前目录">
+          <Folder aria-hidden />
+          <div>
+            <div className="settings-location"><strong title={library.name}>{library.name}</strong><small>当前目录</small></div>
+            <button type="button" className="settings-open" disabled={busy || choosing} onClick={() => { show(null); openFile(''); }}>
+              在 {fileManagerName()} 中打开 <ArrowUpRight size={15} aria-hidden />
+            </button>
+          </div>
+          <button type="button" className="secondary" disabled={busy || choosing} onClick={async () => {
             setDialogError('');
             if (!conflict && await save()) await choose();
             else setDialogError('当前笔记未能保存，请先处理后再切换目录。');
           }}>{choosing ? '正在选择…' : '切换目录'}</button>
         </div>
-        <button type="button" disabled={busy || choosing} onClick={() => { show(null); openFile(''); }}>
-          <ExternalLink size={16} aria-hidden />在 {fileManagerName()} 中打开目录
-        </button>
-        <button type="button" disabled={busy || choosing} onClick={() => void mutation('initialize', {})}>
-          <FolderPlus size={16} aria-hidden />
-          <span>补齐 PARA 目录和规范<small>沿用已有分类名，保留现有笔记和规范。</small></span>
-        </button>
+        <div className="settings-row" role="group" aria-label="PARA 目录与规范">
+          <FolderPlus aria-hidden />
+          <div>
+            <strong>PARA 目录与规范</strong>
+            <small>保留已有笔记和分类，只补齐缺失项</small>
+          </div>
+          <button type="button" className="secondary" disabled={busy || choosing} onClick={() => void mutation('initialize', {})}>
+            一键补齐
+          </button>
+        </div>
         {(dialogError || rootError) && <p className="dialog-error" role="alert">{dialogError || rootError}</p>}
       </div>
     </Dialog>}

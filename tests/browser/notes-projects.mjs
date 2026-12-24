@@ -4,6 +4,58 @@ import { join } from 'node:path';
 import { activate } from '../../packages/notes-library/extension/extension.mjs';
 import { withPanel } from './plugin-host.mjs';
 
+// Exercise the settings shared by the notes and project views without opening a real file manager.
+let settingsRoot;
+const openedFolder = Promise.withResolvers();
+await withPanel('notes-library', 'library-data', async context => {
+  settingsRoot = join(await realpath(context.dataDirectory), '知识库项目资料与产品设计评审记录-2026');
+  await mkdir(join(settingsRoot, '项目'), { recursive: true });
+  await writeFile(join(settingsRoot, '项目', '现有笔记.md'), '保留原文');
+  const choices = [settingsRoot, null];
+  return activate(context, () => ({
+    chooseDirectory: () => choices.shift(),
+    openPath: path => { openedFolder.resolve(path); return ''; },
+  }));
+}, async ({ panel, page, invoke, start, calls }) => {
+  await invoke('chooseDirectory');
+  await invoke('setAppearance', { theme: 'minimal-white' });
+  await start();
+  const open = panel.getByRole('button', { name: '知识库设置', exact: true });
+  const dialog = panel.getByRole('dialog', { name: '知识库设置' });
+  await open.click();
+  await dialog.getByRole('button', { name: '切换目录' }).click();
+  await dialog.getByRole('button', { name: '切换目录' }).waitFor();
+  await dialog.locator('[title="知识库项目资料与产品设计评审记录-2026"]').waitFor();
+  assert.equal(calls.filter(call => call.method === 'chooseDirectory').length, 1);
+  for (const width of [920, 375, 320]) {
+    await page.locator('iframe').evaluate((frame, size) => { frame.width = String(size); }, width);
+    assert.ok(await dialog.evaluate(el => {
+      const columns = selector => [...el.querySelectorAll(selector)].map(item => {
+        const { x, width, height } = item.getBoundingClientRect();
+        const { color, strokeWidth } = getComputedStyle(item);
+        return [x, width, height, color, strokeWidth].join();
+      });
+      const icons = columns('.settings-row > svg');
+      const actions = columns('.settings-row > button');
+      return icons.length === 2 && icons[0] === icons[1] && actions.length === 2 && actions[0] === actions[1]
+        && !el.querySelector('header > svg') && el.scrollWidth === el.clientWidth;
+    }), 'Keep the two icon and button columns aligned at ' + width);
+  }
+  await dialog.getByRole('button', { name: /^在 .+ 中打开$/ }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await openedFolder.promise, settingsRoot);
+  await page.locator('iframe').evaluate(frame => { frame.width = '920'; });
+  await open.click();
+  await dialog.getByRole('button', { name: '一键补齐' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await readFile(join(settingsRoot, '项目', '现有笔记.md'), 'utf8'), '保留原文');
+  assert.ok(!(await readdir(settingsRoot)).includes('01 Projects'));
+  assert.ok((await readFile(join(settingsRoot, '99 System', 'notes-spec.md'), 'utf8')).length);
+  await open.click();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+});
+
 // Only the native picker and approval dialog are supplied by this test.
 // withPanel removes the entire temporary directory, including the two selected roots.
 let library, repository;
