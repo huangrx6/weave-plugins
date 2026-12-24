@@ -241,25 +241,62 @@ function reference(relative) {
   return '\x60' + relative + '\x60';
 }
 
-function managedText({ name, home, goal }, inspection) {
+function managedText({ name, home, goal, report }, inspection) {
   const entry = reference(home);
   if (!entry) throw new NotesError('请为项目选择有效的库内相对主页路径。');
   const title = inline(name);
   const purpose = inline(goal);
-  const paths = inspection.entries.slice(0, 8).map(reference).filter(Boolean);
+  // Keep the rules useful in large workspaces where the first few dozen
+  // results can all be manifests. The detailed inventory belongs in notes.
+  const paths = [];
+  const seen = new Set();
+  for (const file of inspection.entries) {
+    const name = path.posix.basename(file);
+    const ref = reference(file);
+    if (!ref || seen.has(name) || file.length > 120) continue;
+    seen.add(name);
+    paths.push(ref);
+    if (paths.length === 3) break;
+  }
+  const index = reference(report);
   const commands = inspection.commands.map(inline).filter(Boolean).map(command => '\x60' + command + '\x60');
   return [
     '## 项目知识库',
     '',
-    '- ' + (title ? '「' + title + '」的' : '') + '知识库入口为 ' + entry + '，路径相对于已绑定的知识库。无法访问时请说明，勿自行创建另一份。',
-    purpose ? '- 项目目标为 ' + purpose : null,
-    inspection.stack.length && '- 已识别的技术栈包括 ' + inspection.stack.join('、') + '。',
-    paths.length && '- 从仓库根目录按需查阅 ' + paths.join('、') + '。',
-    commands.length ? '- 可参考 ' + commands.join('、') + '。这些命令来自项目配置或目录特征，未经执行，运行前请核对用途和依赖。'
+    (title ? '「' + title + '」的' : '') + '项目主页为 ' + entry + '，路径相对于已绑定的知识库。',
+    purpose ? '' : null,
+    purpose ? '**项目目标**　' + purpose : null,
+    '',
+    '### 每次变更都要核对文档',
+    '',
+    '新增功能、需求调整、缺陷修复、性能优化、重构、迁移或下线时，**必须在同一次任务中同步相关文档**。',
+    '',
+    '1. **查找资料**　先读仓库约定和项目主页。可用时通过 `notes_library_projects` 匹配主页，在项目目录内按模块名、旧名称与源码路径检索专题，同时核对 README 和使用示例。',
+    '2. **更新已有文档**　验证改动后修订受影响的段落、示例和验收步骤。保留人工备注和有效历史，标明已废弃的做法。',
+    '3. **新增专题文档**　已有文档无法覆盖独立的新模块、流程或决策时，按原目录规范新建一篇。在主页或上级索引补上相对链接，新文档链接回主页。',
+    '4. **修正引用**　重命名、迁移或删除功能时，同步修正目录、引用和旧入口，说明替代方案。回读改动并检查双向链接。',
+    '',
+    '### 按影响范围同步',
+    '',
+    '- **功能与交互**　更新使用流程、边界状态和验收条件。修复缺陷时补充复现条件与回归用例。',
+    '- **性能优化**　记录瓶颈、测试环境、同口径的前后指标和取舍。没有实测数据时标注待验证。',
+    '- **架构与依赖**　更新代码导航、模块职责和决策依据。接口或数据变化要核对调用方、示例、兼容性和迁移步骤。',
+    '- **配置与发布**　更新环境要求、验证命令、部署与回滚步骤。跨仓库变更还要核对联调和发布顺序。',
+    '',
+    '### 交付前检查',
+    '',
+    '- 文档写明变化原因、当前行为、适用范围、源码相对路径和可复验步骤。区分已验证结果和未执行的检查，勿写入凭据、本机绝对路径或临时输出。',
+    index ? '- ' + index + ' 是自动生成的仓库索引，请在独立专题中维护说明，勿手工改写索引。' : null,
+    '- 按现有权限和确认流程保存，交付时列出更新和新增的文档路径。若无需改文档，说明核对范围和理由。',
+    '- 无法访问或写入知识库时，列出待同步的目标路径、具体改动和阻塞原因，勿另建一份知识库或声称已同步。',
+    '',
+    '### 仓库线索',
+    '',
+    inspection.stack.length && '- 扫描识别到 ' + inspection.stack.join('、') + '。',
+    paths.length && '- 从仓库根目录查阅 ' + paths.join('、') + '。',
+    commands.length ? '- 候选命令（未执行）为 ' + commands.join('、') + '。先核对用途与依赖。'
       : '- 请先核对项目文档和配置，确认可用的构建、检查和测试方法。',
-    inspection.partial && '- 本次仅检查了部分文件，遗漏的模块请以仓库现状为准。',
-    '- 修改前先核对已有约定和涉及模块的说明。完成后验证受影响的行为，明确未执行的检查。',
-    '- 架构、接口、数据或运维流程发生变化时，请在验证后更新对应知识条目，保留源码依据和复验方法。不要写入凭据、本机绝对路径和临时输出。',
+    inspection.partial && '- 本次仅检查了部分文件，遗漏的模块以仓库现状为准。',
   ].filter(line => typeof line === 'string').join('\n');
 }
 

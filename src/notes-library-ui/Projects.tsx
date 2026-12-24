@@ -7,7 +7,7 @@ import { Dialog, DialogActions } from '../shared/Dialog';
 import { label, message, type Library, type Search as Result, type Tree } from './bridge';
 import { api, changes, inside, markdown, modes, relative, type Catalog, type Project } from './projectTypes';
 import { ProjectSetup, type RepoStart } from './ProjectSetup';
-import { ProjectStart, ProjectOutline, ProjectFolders } from './ProjectStart';
+import { ProjectStart, ProjectFolders } from './ProjectStart';
 import { ProjectQuestion } from './ProjectQuestion';
 import { ProjectChanges } from './ProjectChanges';
 import './projects.css';
@@ -82,7 +82,6 @@ export function Projects({ library, footer, tree, folder, fromTree, projectId, s
   const initialTree = useRef(tree);
   const [target, setTarget] = useState<string>();
   const [seed, setSeed] = useState<RepoStart>();
-  const [contents, setContents] = useState<string[]>([]);
 
   function update(changed: Project) {
     setCatalog(previous => ({ ...previous, projects: previous.projects.map(item => item.id === changed.id ? changed : item) }));
@@ -177,8 +176,8 @@ export function Projects({ library, footer, tree, folder, fromTree, projectId, s
   </div>;
 
   return <main className="ps-shell" style={{ '--tree-width': width + 'px' } as React.CSSProperties}>
-    <aside className="ps-nav">
-      {!editor && loaded && projects.length > 0 && <>
+    {!editor && <aside className="ps-nav">
+      {loaded && projects.length > 0 && <>
         <div className="ps-find">
           <label><Search /><input aria-label="筛选项目" placeholder="查找项目" value={filter} onChange={e => setFilter(e.target.value)} /></label>
           <button className="icon-button" title="新建项目" aria-label="新建项目" onClick={() => setEditor('new')}><Plus /></button>
@@ -189,12 +188,10 @@ export function Projects({ library, footer, tree, folder, fromTree, projectId, s
         </div>
         <button className="ps-link" onClick={() => setEditor('bind')}><Link2 />关联已有目录</button>
       </>}
-      {editor && <ProjectOutline contents={contents} library={library.name} />}
-      {!editor && loaded && !projects.length && <ProjectFolders tree={tree} busy={busy}
+      {loaded && !projects.length && <ProjectFolders tree={tree} busy={busy}
         bind={path => { setTarget(path); setEditor('bind'); }} />}
-    </aside>
-    {footer}
-    {editor ? <ProjectSetup key={editor} call={call} tree={tree} start={target ?? folder} useFolder={target !== undefined} seed={seed} onContents={setContents} bind={editor === 'bind'} existing={editor === 'edit' ? project : undefined}
+    </aside>}
+    {editor ? <ProjectSetup key={editor} call={call} tree={tree} start={target ?? folder} useFolder={target !== undefined} seed={seed} library={library.name} bind={editor === 'bind'} existing={editor === 'edit' ? project : undefined}
       catalog={catalog} cancel={() => { setTarget(undefined); setSeed(undefined); setEditor(undefined); }} templates={templates => setCatalog(previous => ({ ...previous, templates }))}
       done={next => {
         setCatalog(previous => ({ ...previous, projects: [next, ...previous.projects.filter(item => item.id !== next.id)] }));
@@ -260,7 +257,7 @@ export function Projects({ library, footer, tree, folder, fromTree, projectId, s
                     </button>)}
                   </div>}
                   <button className="ps-action" onClick={() => askQuestion(status.impacts?.slice(0, 8).map(item => item.path),
-                    '请结合最近一次检查的变化，定位可能过时的笔记，列出依据和需核实之处，先给出修改建议。')}>
+                    '请结合最近一次检查的变化，按功能、修复、优化和重构等实际影响核对文档。列出应更新的段落、缺少的专题与建议新增路径、需要同步的主页链接，以及依据和待验证项。仅提供建议。')}>
                     <Sparkles />分析影响
                   </button>
                   <ProjectChanges key={token || status.checked} project={project} token={token} call={call} busy={busy}
@@ -272,6 +269,7 @@ export function Projects({ library, footer, tree, folder, fromTree, projectId, s
           </div>
         </div>}
     </div>}
+    {footer}
     {confirm && <Dialog title={confirm === 'unlink' ? '解除项目关联' : '确认已核对'} icon={confirm === 'unlink' ? Unlink : RefreshCw}
       busy={busy} onClose={() => setConfirm(undefined)}>
       <div className="dialog-content">{confirm === 'unlink' ? '清除该项目在本库的关联和检查记录，保留所有笔记、仓库和 AGENTS.md。' :

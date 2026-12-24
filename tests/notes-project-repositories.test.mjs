@@ -46,6 +46,23 @@ test('An empty project has no invented stack or commands and its new AGENTS.md d
   assert.deepEqual(await fs.readdir(root), ['AGENTS.md']);
 });
 
+test('AGENTS makes document maintenance part of delivery and keeps repeated build files out of the rules', async t => {
+  const { root, put } = await repository(t);
+  for (let i = 0; i < 10; i++) await put('module-' + i + '/pom.xml');
+  const scan = await inspectRepository(root);
+  const report = project.folder + '/自动/索引.md';
+  const { preview, after } = await planAgents(root, { ...project, report }, scan);
+  assert.ok(after.includes(preview));
+  assert.ok(preview.indexOf('每次变更') < preview.indexOf('pom.xml'));
+  assert.equal(preview.match(/pom\.xml/g).length, 1);
+  assert.match(preview, /需求调整、缺陷修复、性能优化、重构/);
+  assert.match(preview, /更新已有文档[\s\S]*新增专题文档[\s\S]*相对链接[\s\S]*链接回主页/);
+  for (const word of ['回归用例', '前后指标', '兼容性', '回滚', '未执行', '无需改文档', '阻塞原因', report]) {
+    assert.ok(preview.includes(word), word);
+  }
+  assert.ok(!preview.includes(root));
+});
+
 test('A mixed repository exposes relative paths and declared script names, without evaluating project code', async t => {
   const { root, put } = await repository(t);
   await put('package.json', JSON.stringify({

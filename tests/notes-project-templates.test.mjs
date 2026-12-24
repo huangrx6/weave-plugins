@@ -25,6 +25,21 @@ test('template choices stay editable and recommendations use only detected signa
   assert.deepEqual(normalizePaths(both), both);
 });
 
+test('recommendations use the scanned inventory even when the first 24 shortcuts are build files', () => {
+  const entries = Array.from({ length: 24 }, (_, i) => 'module-' + i + '/pom.xml');
+  const other = ['orders/src/OrderController.java', 'db/migrations/v3.sql', 'ui/views/New.tsx', 'orders/tests/OrderTest.java'];
+  const repo = { name: 'shop', stack: ['Maven'], entries, files: Object.fromEntries([...entries, ...other].map(file => [file, 'private-stamp'])) };
+  const paths = suggestPaths([repo]);
+  const pages = generatePages({ name: '商店', home: '文档/入口.md', paths }, [repo]);
+  const find = word => pages.find(page => page.path.includes(word)).text;
+  assert.match(find('入口'), /架构与边界[\s\S]*决策记录[\s\S]*维护约定/);
+  assert.match(find('接口'), /OrderController\.java/);
+  assert.match(find('数据'), /db\/migrations\/v3\.sql/);
+  assert.match(find('界面'), /ui\/views\/New.tsx/);
+  assert.match(find('验证'), /OrderTest\.java[\s\S]*性能优化/);
+  assert.doesNotMatch(JSON.stringify(pages), /private-stamp/);
+});
+
 test('extraction selects only relative Markdown names, excluding the custom home and sibling folders', () => {
   const entry = path => ({ path, kind: 'markdown', get text() { throw new Error('template read the body'); } });
   const entries = [

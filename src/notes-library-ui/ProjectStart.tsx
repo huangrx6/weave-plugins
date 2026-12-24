@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, FileText, Folder, FolderGit2, FolderOpen, Link2, Plus, Search } from 'lucide-react';
+import { BookOpen, ChevronRight, FileCode2, FileText, Folder, FolderGit2, FolderOpen, Link2, Plus, Search } from 'lucide-react';
 import type { Tree } from './bridge';
 import projectArt from './project-start.svg';
 
@@ -77,8 +77,9 @@ export function ProjectFolders({ tree, bind, busy }: {
   </div>;
 }
 
-export function ProjectOutline({ contents, library }: { contents: string[]; library: string }) {
+export function ProjectOutline({ contents, library, rules }: { contents: string[]; library: string; rules: string[] }) {
   const [location = '', ...files] = contents;
+  const [collapsed, setCollapsed] = useState(new Set<string>());
   // Keep siblings together even when the template interleaves several folders.
   type Node = { name: string; path: string; children?: Map<string, Node> };
   const root = new Map<string, Node>();
@@ -99,20 +100,38 @@ export function ProjectOutline({ contents, library }: { contents: string[]; libr
   }
   function render(nodes: Map<string, Node>, depth = 0): React.ReactNode {
     return [...nodes.values()].map(({ name, path, children }) => {
-      const Icon = children ? FolderOpen : path === files[0] ? BookOpen : FileText;
+      const expanded = !collapsed.has(path);
+      const Icon = path === files[0] ? BookOpen : FileText;
+      const style = { '--tree-depth': depth + 1 } as React.CSSProperties;
+      if (!children) return <div key={path} className="ps-path pane-row tree-row" style={style} title={path}>
+        <Icon className="tree-icon" aria-hidden /><span>{name.replace(/\.(md|markdown)$/i, '')}</span>
+      </div>;
       return <div key={path}>
-        <div className="ps-path" style={{ paddingInlineStart: 18 + Math.min(depth, 5) * 14 }} title={path}>
-          <Icon /><span>{children ? name : name.replace(/\.(md|markdown)$/i, '')}</span>
-        </div>
-        {children && render(children, depth + 1)}
+        <button type="button" className="ps-path pane-row tree-row" style={style} title={path} data-folder
+          aria-expanded={expanded} onClick={() => {
+            const next = new Set(collapsed);
+            if (expanded) next.add(path); else next.delete(path);
+            setCollapsed(next);
+          }}>
+          <i className="tree-caret" aria-hidden><ChevronRight /></i>
+          {expanded ? <FolderOpen className="tree-icon" aria-hidden /> : <Folder className="tree-icon" aria-hidden />}
+          <span>{name}</span>
+        </button>
+        {expanded && render(children, depth + 1)}
       </div>;
     });
   }
   return <section className="ps-outline" aria-label="目录预览">
-    <div className="ps-folders-heading">目录预览</div>
+    <div className="tree-tools"><span className="tree-heading">目录预览</span><span className="tree-summary">{new Set(files.filter(Boolean)).size} 篇</span></div>
     <div className="ps-outline-list">
-      <div className="ps-path" title={location || library}><FolderOpen /><strong>{location.split('/').at(-1) || library}</strong></div>
+      <div className="ps-path pane-row" title={location || library}><FolderOpen aria-hidden /><strong>{location.split('/').at(-1) || library}</strong></div>
       {render(root)}
+      {!!rules.length && <>
+        <div className="ps-folders-heading">仓库规则</div>
+        {rules.map((name, i) => <div className="ps-path pane-row" key={i} title={name + '/AGENTS.md'}>
+          <FileCode2 aria-hidden /><span>{name}/AGENTS.md</span>
+        </div>)}
+      </>}
     </div>
   </section>;
 }

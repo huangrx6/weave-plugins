@@ -21,7 +21,11 @@ export type Project = {
   };
 };
 export type Catalog = { projects: Project[]; presets: Template[]; templates: Template[] };
-export type Preview = { token: string; rows: Array<{ path: string; action: string; text: string }> };
+export type PreviewRow = {
+  kind: 'home' | 'topic' | 'index' | 'agents';
+  path: string; action: '新建' | '保留原文' | '自动维护' | '仅更新托管段'; text: string; warning?: string;
+};
+export type Preview = { token: string; rows: PreviewRow[] };
 export type Call = <T>(method: string, params?: Record<string, unknown>) => Promise<T>;
 export const api = (library: string): Call => (method, params) => request(method, { ...params, library });
 export const inside = (file: string, folder: string) => !folder || file.startsWith(folder + '/');

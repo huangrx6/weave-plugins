@@ -50,7 +50,7 @@ await withPanel('notes-library', 'library-data', async context => {
   }, value);
   async function checkLayout() {
     const overflow = await panel.locator('.ps-shell').evaluate(shell => {
-      const panels = [document.documentElement, shell, ...shell.querySelectorAll('.ps-body, .ps-scroller, .ps-wrap, .ps-submit, .ps-line, .ps-row, .ps-outline-list, .ps-file, .ps-preview')];
+      const panels = [document.documentElement, shell, ...shell.querySelectorAll('.ps-body, .ps-scroller, .ps-wrap, .ps-submit, .ps-line, .ps-repo, .ps-pair, .ps-template, .ps-maintain, .ps-outline-list, .ps-file, .ps-preview, .ps-paper, .ps-review-bar')];
       return panels.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
         .map(el => [el.className || el.tagName, el.clientWidth, el.scrollWidth]);
     });
@@ -69,12 +69,8 @@ await withPanel('notes-library', 'library-data', async context => {
   await checkFooter(panel, '笔记');
   await button('项目').click();
   await button('新建项目').click();
-  const alignment = await panel.locator('.ps-submit').evaluate(footer => {
-    const form = footer.previousElementSibling.getBoundingClientRect();
-    const actions = footer.getBoundingClientRect();
-    return { gap: actions.top - form.bottom, offset: actions.right - form.right };
-  });
-  assert.ok(alignment.gap >= 0 && alignment.gap < 36 && Math.abs(alignment.offset) <= 1);
+  assert.equal(await panel.locator('.ps-setup select, .ps-setup datalist').count(), 0);
+  assert.ok(await panel.locator('.ps-submit').evaluate(el => el.getBoundingClientRect().top === 0));
   const title = '协作手册';
   const folder = '共创空间/' + title;
   const home = folder + '/导览.md';
@@ -85,9 +81,27 @@ await withPanel('notes-library', 'library-data', async context => {
   const agents = panel.getByRole('checkbox', { name: 'AGENTS.md' });
   assert.equal(await agents.isChecked(), false);
   await agents.check();
+  await panel.locator('.ps-outline').getByText('project/AGENTS.md').waitFor();
+  await button('专题模板').click();
+  await panel.getByRole('menuitemradio', { name: /软件研发/ }).click();
+  await panel.locator('.ps-outline').getByText('架构与边界').waitFor();
+  await button('工程').click();
+  assert.equal(await panel.locator('.ps-outline').getByText('架构与边界').count(), 0);
+  await button('工程').click();
+  await button('专题模板').press('Enter');
+  await panel.getByRole('menuitemradio', { name: /按仓库推荐/ }).press('Enter');
+  await panel.locator('.ps-outline').getByText('界面与交互').waitFor();
+  await button('维护方式').click();
+  await panel.getByRole('menuitemradio', { name: /自动维护索引/ }).click();
+  assert.equal(await panel.getByLabel('索引路径').inputValue(), '仓库索引.md');
+  await button('维护方式').click();
+  await panel.getByRole('menuitemradio', { name: /提醒我/ }).click();
+  assert.equal(await panel.getByLabel('索引路径').count(), 0);
+  await checkLayout();
   await panel.getByLabel('库内目录', { exact: true }).fill(folder);
   await panel.getByLabel('主页（相对目录）').fill('导览.md');
-  await panel.getByText('提取、保存与分享模板', { exact: true }).click();
+  await button('更多模板操作').click();
+  await panel.getByRole('menuitem', { name: '导入 JSON' }).click();
   const json = panel.getByLabel('模板 JSON');
   const topics = panel.getByLabel(/^专题清单/);
   assert.equal(await topics.count(), 0);
@@ -95,7 +109,7 @@ await withPanel('notes-library', 'library-data', async context => {
   const prior = await topics.inputValue();
   await topics.fill('设计/需求.md\n研发/接口.md\n设计/交互.md');
   await panel.locator('.ps-path[title="设计/交互.md"]').waitFor();
-  assert.deepEqual(await panel.locator('.ps-path span').allTextContents(), ['导览', '设计', '需求', '交互', '研发', '接口']);
+  assert.deepEqual(await panel.locator('.ps-path span').allTextContents(), ['导览', '设计', '需求', '交互', '研发', '接口', 'project/AGENTS.md']);
   await topics.fill(prior);
   await json.fill(JSON.stringify({ name: '错误', paths: ['../越界.md'] }));
   await button('导入清单').click();
@@ -105,22 +119,41 @@ await withPanel('notes-library', 'library-data', async context => {
   await button('导入清单').click();
   await panel.getByText(/已填入专题清单/).waitFor();
   assert.equal(await topics.inputValue(), '会议纪要/设计评审.md\n会议纪要/庆功会.md');
-  await panel.getByText('提取、保存与分享模板', { exact: true }).click();
+  assert.equal(await json.count(), 0);
 
   await resize(375);
   await checkLayout();
   await checkFooter(panel, '项目');
   await button('预览改动').click();
-  await panel.locator('.ps-preview summary').filter({ hasText: home }).waitFor();
-  await panel.locator('.ps-preview summary').filter({ hasText: topic }).waitFor();
-  await panel.locator('.ps-preview summary').filter({ hasText: 'AGENTS.md' }).waitFor();
-  await checkLayout();
-  const homePreview = panel.locator('.ps-preview').first().locator('pre');
+  const file = path => button('预览 ' + path);
+  const list = panel.getByRole('button', { name: /^改动清单/ });
+  const homePreview = panel.locator('.ps-paper');
+  await homePreview.getByRole('heading', { name: title }).waitFor();
   assert.match(await homePreview.innerText(), /庆功会/);
+  await homePreview.getByRole('button', { name: /设计评审/ }).click();
+  await homePreview.getByRole('heading', { name: '设计评审' }).waitFor();
+  await homePreview.getByRole('button', { name: title }).click();
+  await list.click();
+  await file(home).waitFor();
+  await file(topic).waitFor();
+  await file('project/AGENTS.md').click();
+  await homePreview.getByRole('heading', { name: '每次变更都要核对文档' }).waitFor();
+  assert.match(await homePreview.innerText(), /更新已有文档[\s\S]*新增专题文档/);
+  await button('源码').click();
+  assert.match(await panel.locator('.ps-preview pre').innerText(), /### 每次变更都要核对文档/);
+  await button('阅读').click();
+  await checkLayout();
+  await resize(1200);
+  await file(home).click();
+  await checkLayout();
+  await resize(375);
+  await list.click();
   await panel.getByRole('checkbox', { name: '纳入 ' + omitted, exact: true }).uncheck();
+  assert.equal(await button('确认应用').count(), 0);
   await button('重新预览').click();
   await button('确认应用').waitFor();
-  assert.equal(await panel.locator('.ps-preview summary').filter({ hasText: omitted }).count(), 0);
+  await list.click();
+  assert.equal(await file(omitted).count(), 0);
   assert.doesNotMatch(await homePreview.innerText(), /庆功会/);
   assert.match(await homePreview.innerText(), /设计评审/);
   assert.deepEqual(await readdir(library), []);
@@ -139,6 +172,17 @@ await withPanel('notes-library', 'library-data', async context => {
   assert.doesNotMatch(written, /庆功会/);
   await assert.rejects(readFile(join(library, omitted)), { code: 'ENOENT' });
   assert.ok((await readFile(join(library, topic), 'utf8')).includes('设计评审'));
+
+  await button('项目设置').click();
+  await panel.getByLabel('项目目标').fill('优化团队协作流程');
+  await agents.check();
+  await button('预览改动').click();
+  await homePreview.getByRole('heading', { name: '每次变更都要核对文档' }).waitFor();
+  assert.match(await homePreview.innerText(), /优化团队协作流程/);
+  await button('返回调整').click();
+  await button('取消').click();
+  assert.equal(reviews.length, 1);
+  assert.doesNotMatch(await readFile(join(repository, 'AGENTS.md'), 'utf8'), /优化团队协作流程/);
 
   await page.evaluate(() => {
     window.addEventListener('message', ({ data }) => {
@@ -215,6 +259,15 @@ await withPanel('notes-library', 'library-data', async context => {
   await panel.getByText('在项目中打开或关联', { exact: true }).click();
   await panel.getByRole('heading', { name: '关联已有目录' }).waitFor();
   assert.equal(await panel.getByLabel('主页（相对目录）').inputValue(), '入口.md');
+  await click('选择库内目录');
+  await panel.getByRole('option', { name: '知识库根目录' }).click();
+  assert.equal(await panel.getByLabel('库内目录', { exact: true }).inputValue(), '');
+  await panel.getByLabel('库内目录', { exact: true }).press('ArrowDown');
+  await panel.getByLabel('库内目录', { exact: true }).press('ArrowDown');
+  await panel.getByLabel('库内目录', { exact: true }).press('Enter');
+  assert.equal(await panel.getByLabel('库内目录', { exact: true }).inputValue(), '手记');
+  await click('选择项目主页');
+  await panel.getByRole('option', { name: '入口.md' }).click();
   await click('预览改动');
   await panel.getByText('保留原文', { exact: true }).waitFor();
   await click('确认应用');
@@ -308,6 +361,15 @@ await withPanel('notes-library', 'library-data', async context => {
   assert.equal(await panel.getByLabel('库内目录', { exact: true }).inputValue(), '研发/前端/接口');
   await panel.locator('.ps-path[title="研发/前端/接口"]').waitFor();
   assert.equal(await panel.locator('.ps-path strong').innerText(), '接口');
+  const location = panel.getByLabel('库内目录', { exact: true });
+  await location.fill('模块21');
+  await panel.getByRole('option', { name: '研发/模块21' }).click();
+  assert.equal(await location.inputValue(), '研发/模块21');
+  await location.press('ArrowUp');
+  await panel.locator('[role="option"][data-highlighted]').waitFor();
+  await location.press('Escape');
+  await panel.getByRole('listbox').waitFor({ state: 'hidden' });
+  assert.equal(await location.inputValue(), '研发/模块21');
   await click('取消');
   await click('从本地仓库创建');
   await panel.getByRole('heading', { name: '项目空间' }).waitFor();

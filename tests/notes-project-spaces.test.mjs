@@ -95,6 +95,27 @@ test('Preview and apply a custom project, retain existing notes, and search the 
   assert.deepEqual(revealed, [join(repo, 'package.json')]);
 });
 
+test('Revisiting project settings offers updated documentation rules while preserving manual edits', async t => {
+  const { repo, approvals, preview, apply, form } = await setup(t);
+  const agents = form.repos;
+  const rules = join(repo, 'AGENTS.md');
+  const project = await apply(await preview({ agents }));
+  const options = { agents, id: project.id, version: project.version, goal: '优化响应时间' };
+  const update = await preview(options);
+  assert.equal(update.rows.find(row => row.kind === 'agents').action, '仅更新托管段');
+  const edited = (await fs.readFile(rules, 'utf8')).replace('## 项目知识库', '## 团队自定规则');
+  await fs.writeFile(rules, edited);
+  const conflict = await preview(options);
+  const suggestion = conflict.rows.find(row => row.kind === 'agents');
+  assert.equal(suggestion.action, '保留原文');
+  assert.match(suggestion.warning, /手动合并/);
+  assert.match(suggestion.text, /优化响应时间[\s\S]*更新已有文档[\s\S]*新增专题文档/);
+  assert.doesNotMatch(suggestion.text, /团队自定规则/);
+  await apply(conflict);
+  assert.deepEqual(approvals, [[repo]]);
+  assert.equal(await fs.readFile(rules, 'utf8'), edited);
+});
+
 test('Cancel, stale rules, untrusted paths and files created after preview never overwrite existing content', async t => {
   const { native, repo, invoke, preview, apply, form, libraryRoot } = await setup(t);
   const agents = join(repo, 'AGENTS.md');

@@ -201,11 +201,13 @@ svg { flex: none; }
   --shadow-float: 0 12px 32px light-dark(rgb(20 24 31 / 11%), rgb(0 0 0 / 46%)), 0 1px 2px light-dark(rgb(20 24 31 / 5%), rgb(0 0 0 / 26%));
 }
 
-.notes-shell {
+.notes-shell, .ps-shell {
   --pane-inset: 10px;
   --pane-row-height: 31px;
   --pane-active: color-mix(in srgb, var(--reading-link) 11%, transparent);
   --pane-active-text: color-mix(in srgb, var(--reading-link) 74%, var(--text));
+}
+.notes-shell {
   position: relative;
   display: grid;
   height: 100%;
@@ -3025,6 +3027,10 @@ kbd {
   box-shadow: var(--shadow-float, 0 6px 22px rgb(0 0 0 / 18%));
   background: var(--surface-floating, var(--surface));
 }
+
+.knowledge-app .plugin-options[data-detailed] { width: 340px; }
+/* An opening animation must never keep the closed Radix layer mounted. */
+.knowledge-app :is(.plugin-options,.notes-context-menu)[data-state=closed] { animation: none; }
 
 .knowledge-app .plugin-options > [role="group"] {
   max-height: min(280px, var(--radix-dropdown-menu-content-available-height) - 12px);

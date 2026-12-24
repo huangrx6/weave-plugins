@@ -168,19 +168,19 @@ export function projectSpaces(store, directory, native, announce) {
       if (!kind && await store.readDraft({ path: file, library })) fail('存在同名草稿，请先处理。');
       if (!kind) writes.push({ path: file, text });
       else kept.push(file);
-      rows.push({ path: file, action: kind ? '保留原文' : '新建', text: kind ? '' : text });
+      rows.push({ kind: file === project.home ? 'home' : 'topic', path: file, action: kind ? '保留原文' : '新建', text: kind ? '' : text });
     }
     if (mode === 'auto') {
       if (!repos.length) fail('自动维护仓库索引需要先关联仓库。');
       await checkIndex(store, library, project);
-      rows.push({ path: project.report, action: '自动维护', text: repositoryIndex(project) });
+      rows.push({ kind: 'index', path: project.report, action: '自动维护', text: repositoryIndex(project) });
     }
     for (const repo of project.repos) {
       if (!agents.includes(repo.id)) continue;
       const plan = await planAgents(repo.root, project, repo.scan);
       const changed = plan.after !== plan.before;
-      rows.push({ path: repo.scan.name + '/AGENTS.md', action: changed ? (plan.before === null ? '新建' : '仅更新托管段') : '保留原文',
-        text: plan.warning || plan.preview });
+      rows.push({ kind: 'agents', path: repo.scan.name + '/AGENTS.md', action: changed ? (plan.before === null ? '新建' : '仅更新托管段') : '保留原文',
+        text: plan.preview, warning: plan.warning });
       if (changed) plans.push({ root: repo.root, plan });
     }
     return { token: remember(previews, { library, project, previous: old?.version, plans, writes, kept }, 4), rows };
