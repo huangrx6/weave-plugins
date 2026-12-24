@@ -65,7 +65,7 @@ export function request<T>(method: string, params: Record<string, unknown> = {})
     const timeout = window.setTimeout(() => {
       pending.delete(requestId);
       reject(new Error('笔记操作超时，请重试。'));
-    }, method === 'chooseDirectory' ? 180_000 : 45_000);
+    }, ['chooseDirectory', 'projectChoose', 'projectApply'].includes(method) ? 180_000 : 45_000);
     pending.set(requestId, (ok, value) => {
       window.clearTimeout(timeout);
       if (ok) resolve(value as T);
@@ -103,6 +103,10 @@ export function useBridge() {
 }
 
 export function retry() { post('view:retry'); }
+
+export function askAboutProject(prompt: string, title: string) {
+  post('view:openTemporaryChat', { prompt: '$[plugin:studio.notes-library|知识库] ' + prompt, title });
+}
 
 export function askAboutNote(path: string) {
   post('view:openTemporaryChat', {

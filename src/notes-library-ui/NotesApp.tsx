@@ -20,6 +20,7 @@ import { MoveEntry, WriteActivity } from './NotesDialogs';
 import { FindInNote } from './FindInNote';
 import { revealCallout } from './NoteBlockquote';
 import { QuickSwitcher } from './QuickSwitcher';
+import { Projects, LibrarySwitch } from './Projects';
 import { TabBar } from './TabBar';
 import { Breadcrumb, IconButton, ThemeMenu } from './Toolbar';
 import { ResizableOutline, SIDEBAR_BOUNDS } from './ResizableOutline';
@@ -186,7 +187,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   const editable = format === 'markdown' || format === 'html';
   const canFind = format === 'markdown' || (format === 'html' && mode === 'source');
   const opened = draft?.note.path === activePath ? draft : null;
-  const missingSections = sections.some(section => !tree.sections[section.id]);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [linkFolder, setLinkFolder] = useState<string>();
+  const [projectId, setProjectId] = useState('');
   const entryByPath = useMemo(() => indexEntries(tree.entries), [tree.entries]);
   const mod = primaryModifier();
   const pinnedSet = useMemo(() => new Set(view.pinnedTabs), [view.pinnedTabs]);
@@ -528,6 +531,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     setSelection([next.path]);
     setOutlineTip(null);
     if (!options?.keepTabs) {
+      if (window.matchMedia('(max-width: 460px)').matches) setNav(false);
       const curTabs = view.tabs.length ? [...view.tabs] : (activePath ? [activePath] : []);
       if (!curTabs.includes(next.path)) {
         let nextTabs: string[];
@@ -927,7 +931,10 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     if (single && !isFolder) {
       groups.push([{ id: 'open-new-tab', label: '在新标签页打开', icon: SquarePlus }]);
     }
-    if (isFolder) groups.push([{ id: 'new', label: '新建', icon: Plus, sub: newSub }]);
+    if (isFolder) groups.push([
+      { id: 'new', label: '新建', icon: Plus, sub: newSub },
+      { id: 'project', label: '在项目中打开或关联', icon: Link2 },
+    ]);
     groups.push([
       { id: 'cut', label: '剪切', icon: Scissors, shortcut: `${mod}X`, disabled: locked },
       { id: 'copy', label: '复制', icon: Copy, shortcut: `${mod}C`, disabled: locked },
@@ -962,6 +969,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     const paths = targets.map(target => target.path);
     switch (id) {
       case 'new-note': newEntry(first?.path ?? undefined, 'markdown'); return;
+      case 'project': setLinkFolder(first.path); setProjectsOpen(true); return;
       case 'new-folder': newEntry(first?.path ?? undefined, 'folder'); return;
       case 'new-html': newEntry(first?.path ?? undefined, 'html'); return;
       case 'paste': void pasteInto(first?.kind === 'folder' ? first.path : first?.parent ?? defaultParent()); return;
@@ -1039,6 +1047,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
 
   function documentGroups(): MenuGroups {
     const libraryActions = [
+      { id: 'projects', label: '项目空间', icon: FolderOpen },
       { id: 'activity', label: 'AI 写入记录', icon: History },
       { id: 'settings', label: '知识库设置', icon: Settings2 },
     ];
@@ -1079,6 +1088,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   }
   function onDocumentMenu(id: string) {
     switch (id) {
+      case 'projects': setProjectsOpen(true); return;
       case 'activity': show({ kind: 'activity' }); return;
       case 'mode-live': switchMode('live'); return;
       case 'mode-source': switchMode('source'); return;
@@ -1160,6 +1170,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     toggleNav: () => setNav(v => !v),
   };
   useEffect(() => {
+    if (projectsOpen) return;
     function keydown(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.isComposing) return;
       const key = event.key.toLowerCase();
@@ -1204,10 +1215,16 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     }
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, []);
+  }, [projectsOpen]);
 
-  return <main className="notes-shell" data-nav={nav} data-outline={outline && editable}
-    style={{ '--tree-width': sidebarWidth + 'px' } as React.CSSProperties}>
+  return <>
+    {projectsOpen && <Projects library={library} tree={tree} folder={linkFolder ?? folder} fromTree={linkFolder !== undefined} projectId={projectId}
+      select={setProjectId} close={() => { setLinkFolder(undefined); setProjectsOpen(false); }}
+      refresh={() => setRefresh(value => value + 1)}
+      open={path => { setLinkFolder(undefined); setProjectsOpen(false); openEntryByPath(path); }}
+      width={sidebarWidth} />}
+    <main style={{ '--tree-width': sidebarWidth + 'px', display: projectsOpen ? 'none' : undefined } as React.CSSProperties}
+      className="notes-shell" data-nav={nav} data-outline={outline && editable}>
     {nav && <>
       <button className="notes-nav-scrim" aria-label="关闭目录" type="button" onClick={() => setNav(false)} />
       <NotesTree tree={tree} sections={sections} selected={activePath} folder={folder}
@@ -1231,7 +1248,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         onCollapseAll={() => patchView({ expanded: [] })}
         menuGroups={treeMenuGroups} onMenuAction={onTreeMenu}
         onNew={newEntry} onSettings={() => show({ kind: 'settings' })}
-        welcome={missingSections && !treeError} width={sidebarWidth} onResize={width => patchView({ sidebarWidth: width })} />
+        header={<LibrarySwitch projects={false} change={() => setProjectsOpen(true)} />} libraryName={library.name}
+        width={sidebarWidth} onResize={width => patchView({ sidebarWidth: width })} />
     </>}
     <section className="notes-content" aria-label="笔记阅读与编辑">
       <header className="notes-toolbar">
@@ -1363,6 +1381,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
                   <button type="button" className="secondary" onClick={() => onDocumentMenu('new-note')}>
                     新建笔记 <kbd>{mod} N</kbd>
                   </button>
+                  <button type="button" className="secondary" onClick={() => setProjectsOpen(true)}>
+                    项目空间 <ArrowRight size="var(--icon-sm)" />
+                  </button>
                 </div>
               </div>}
         </div>
@@ -1479,5 +1500,5 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         <span>{toast}</span>
       </div>
     )}
-  </main>;
+  </main></>;
 }

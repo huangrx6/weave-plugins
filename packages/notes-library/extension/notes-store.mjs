@@ -720,7 +720,7 @@ export async function openNotesStore(dataDirectory) {
     }
   }
 
-  async function search(query, { library, section, signal, offset = 0 } = {}) {
+  async function search(query, { library, section, folder, signal, offset = 0 } = {}) {
     if (!Number.isSafeInteger(offset) || offset < 0) throw new NotesError('搜索范围无效。');
     if (typeof query !== 'string' || !query.trim() || query.length > 160) throw new NotesError('请输入 1 到 160 字的搜索词。');
     const directory = selected(library);
@@ -728,9 +728,10 @@ export async function openNotesStore(dataDirectory) {
     const { listing, paths } = await indexedCandidates(directory, query.trim(), signal);
     if (directory !== root) throw new NotesError('笔记目录已切换，请刷新后再试。');
     const needle = query.trim().toLocaleLowerCase();
+    if (folder !== undefined) relativeParts(folder, true);
     const parent = section ? listing.sections[section] : '';
     if (section && !parent) return { matches: [], partial: listing.partial, incomplete: listing.partial, nextOffset: null };
-    const candidates = listing.entries.filter(entry => entry.kind !== 'folder' && (!parent || entry.path.startsWith(parent + '/')));
+    const candidates = listing.entries.filter(entry => entry.kind !== 'folder' && (!folder || entry.path.startsWith(folder + '/')) && (!parent || entry.path.startsWith(parent + '/')));
     const winners = [];
     let partial = listing.partial;
     const nameHits = [], others = [];
@@ -1405,6 +1406,19 @@ export async function openNotesStore(dataDirectory) {
       throw new NotesError('该位置已有过多同名副本，请先整理后再试。');
     });
   }
-  return { state, close, writeActivity, writeWithReview, undoWrite, viewAppearance, setAppearance, readView, setView, invalidate, watchLibrary, bind, tree, read, readAttachment, saveAttachment, search, backlinks, save, create, move, moveMany, duplicate, trash, initialize, uploadAsset,
+  // Resolve even paths that fall outside the capped navigation tree. Never
+  // infer that a missing entry in a partial tree is safe to create.
+  async function projectEntry(relative, library) {
+    const directory = selected(library);
+    try {
+      const { stat } = await resolveEntry(directory, relative, { allowRoot: true });
+      return stat.isDirectory() ? 'folder' : 'file';
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
+  return { state, close, projectEntry, writeActivity, writeWithReview, undoWrite, viewAppearance, setAppearance, readView, setView, invalidate, watchLibrary, bind, tree, read, readAttachment, saveAttachment, search, backlinks, save, create, move, moveMany, duplicate, trash, initialize, uploadAsset,
     asset, assetInfo, openFile, revealFile, copyFullPath, readDraft, writeDraft };
 }

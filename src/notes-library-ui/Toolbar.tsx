@@ -52,15 +52,15 @@ export function Breadcrumb({ path, onRevealFolder }: { path: string; onRevealFol
           {part}
         </button>
       ) : (
-        <span title={isLast ? pieces[pieces.length - 1] : part}>{part}</span>
+        <span className={!isLast && onRevealFolder ? 'breadcrumb-seg-measure' : undefined}
+          aria-current={isLast && interactive ? 'page' : undefined} title={isLast ? pieces[pieces.length - 1] : part}>{part}</span>
       )}
     </span>;
   };
 
+  if (!pieces.length) return null;
   const measureParts = text.map((part, index) => renderPart(part, index, false));
   const ordinary = text.map((part, index) => renderPart(part, index, true));
-
-  if (!pieces.length) return null;
   return <div className="breadcrumb-track" ref={trackRef} title={pieces.join(' / ')} data-compact={compact}>
     <div className="breadcrumb-measure" ref={measureRef} aria-hidden="true">{measureParts}</div>
     <nav className="breadcrumb-visible" aria-label="当前文件路径">

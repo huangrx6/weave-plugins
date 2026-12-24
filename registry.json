@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-23T10:14:49.671Z",
+  "updatedAt": "2026-12-24T02:59:12.403Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -241,13 +241,15 @@
       "id": "studio.notes-library",
       "name": "知识库",
       "publisher": "Weave",
-      "summary": "边写边渲染的本地 PARA 知识库，同一处阅读、实时编辑与 AI 检索。",
-      "description": "连接已有笔记目录，内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
+      "summary": "直接使用本地笔记目录，关联项目与仓库，按需生成主页和 AGENTS.md。",
+      "description": "保留已有目录结构。项目支持多仓库、可复用模板、链接检查、项目问答和自动索引。内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
         "知识库",
         "笔记库",
+        "项目",
+        "AGENTS.md",
         "PARA",
         "Markdown",
         "HTML",
@@ -272,13 +274,25 @@
       },
       "provides": {
         "skills": [
-          "para-notes"
+          "para-notes",
+          "project-onboarding",
+          "project-maintenance"
         ],
         "skillDetails": [
           {
             "path": "skills/para-notes",
             "name": "para-notes",
             "description": "使用 Weave 全局知识库搜索、阅读、整理学习笔记，或将项目结论沉淀到既有 PARA 目录。"
+          },
+          {
+            "path": "skills/project-onboarding",
+            "name": "project-onboarding",
+            "description": "在 Weave 知识库接手已有项目、启动新项目、为多个仓库共用项目主页、按需求设计可导入的目录模板，或将知识库入口关联到 AGENTS.md。"
+          },
+          {
+            "path": "skills/project-maintenance",
+            "name": "project-maintenance",
+            "description": "在 Weave 知识库按项目查证问题、解读最近的仓库变化和断链检查、维护多仓库项目文档，或把开发与验证结果回流到已有笔记。"
           }
         ],
         "extension": true,
@@ -286,8 +300,9 @@
           "path": "extension",
           "id": "studio.notes-library",
           "name": "知识库",
-          "description": "跨工作区阅读、编辑和搜索同一个本地 PARA 知识库。",
+          "description": "阅读、编辑和搜索本地笔记，按项目关联仓库、知识目录与开发约定。",
           "tools": [
+            "notes_library_projects",
             "notes_library_list",
             "notes_library_search",
             "notes_library_read",
@@ -295,12 +310,16 @@
           ],
           "toolDetails": [
             {
+              "name": "notes_library_projects",
+              "description": "列出当前库的项目，或查询一个项目的主页、源码入口与最近检查结果。"
+            },
+            {
               "name": "notes_library_list",
               "description": "读取知识库的目录入口及实际的 PARA 分类名称。"
             },
             {
               "name": "notes_library_search",
-              "description": "按关键词和可选的 PARA 分类搜索标题及正文。"
+              "description": "按关键词和可选的项目目录或 PARA 分类搜索标题及正文。"
             },
             {
               "name": "notes_library_read",
@@ -315,7 +334,7 @@
             {
               "id": "library",
               "title": "知识库",
-              "description": "打开本地 PARA 目录，阅读和编辑 Markdown 或 HTML。",
+              "description": "管理本地笔记与项目，阅读和编辑 Markdown 或 HTML。",
               "slot": "tool.view",
               "scope": "global"
             }
@@ -331,7 +350,7 @@
         }
       },
       "access": {
-        "files": "读写所选目录的笔记和附件。在插件数据目录保存草稿、搜索索引和最近 50 条 AI 写入记录，包含修改前的原文。",
+        "files": "读写所选目录的笔记和附件。按需扫描选定项目目录，保存本机关联、文件变更标记与模板。经确认可写入 AGENTS.md，开启自动维护后可更新指定仓库索引。在插件数据目录保存草稿、搜索索引和最近 50 条 AI 写入记录，包含修改前的原文。",
         "network": "本地检索无需联网。可按操作打开外部链接，使用 AI 时笔记内容可能进入对话。",
         "system": "可写入剪贴板、在系统中定位或打开文件，将删除的条目移到废纸篓。",
         "host": [
@@ -345,10 +364,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.7.38",
+          "version": "1.8.0",
           "packagePath": "packages/notes-library",
-          "sha256": "4fc10478fa6d98bf270b2b5131aa34279c52e494f4414152470fbc22d3457445",
-          "publishedAt": "2026-12-23T08:25:28.000Z"
+          "sha256": "e2156007e604459086589ad179e9558481e038656df31d3b9caa06d2ba289d88",
+          "publishedAt": "2026-12-24T02:59:11.769Z"
         }
       ]
     },

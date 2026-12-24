@@ -1,3 +1,4 @@
+import { projectSpaces } from './project-spaces.mjs';
 import { withLocalMetrics } from './local-metrics.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -32,9 +33,19 @@ function desktop() {
       return reviewWrite(options => parent && !parent.isDestroyed()
         ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options), change);
     },
-    async chooseDirectory() {
+    async reviewProjects(roots) {
       const parent = BrowserWindow.getFocusedWindow();
-      const options = { title: '选择笔记目录', properties: ['openDirectory', 'createDirectory'] };
+      const options = {
+        type: 'question', message: '确认修改以下项目中的 AGENTS.md？',
+        detail: roots.map(root => path.join(root, 'AGENTS.md')).join('\n'),
+        buttons: ['确认写入', '取消'], defaultId: 1, cancelId: 1,
+      };
+      const result = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
+      return result.response === 0;
+    },
+    async chooseDirectory(title = '选择笔记目录', defaultPath) {
+      const parent = BrowserWindow.getFocusedWindow();
+      const options = { title, defaultPath, properties: ['openDirectory', 'createDirectory'] };
       const result = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options));
       return result.canceled ? null : result.filePaths[0];
     },
@@ -84,7 +95,7 @@ function result(value) {
   return { output: [{ type: 'text', text: JSON.stringify(value) }] };
 }
 
-function notesTools(store, announce, native) {
+function notesTools(store, announce, native, projects) {
   function tool(name, description, properties, required, run, replay) {
     return {
       name, description, ...(replay && { replay }),
@@ -97,6 +108,9 @@ function notesTools(store, announce, native) {
   }
   const cursor = { type: 'integer', minimum: 0, description: 'Use the previous nextOffset for the same request.' };
   return [
+    tool('notes_library_projects', 'List linked projects in the selected Notes Library. Pass one project id for its homepage, source entries and last local maintenance check. For paged changes, pass id, repo (change id), checked (status.checked) and offset (nextOffset). No source contents are read.',
+      { id: { type: 'string', minLength: 1, maxLength: 64 }, repo: { type: 'string', maxLength: 64 },
+        checked: { type: 'integer', minimum: 0 }, offset: cursor }, [], (args = {}) => projects.catalog(args.id, args), 'safe'),
     tool('notes_library_list', 'List the configured Notes Library and the actual names of its PARA sections. Follow nextOffset until null. A partial final page means some entries could not be scanned.',
       { offset: cursor }, [], async ({ offset = 0 } = {}) => {
         if (!Number.isSafeInteger(offset) || offset < 0) throw new NotesError('目录读取范围无效。');
@@ -106,9 +120,9 @@ function notesTools(store, announce, native) {
         return { ...store.state(), sections, rootEntries: root.slice(offset, offset + 100), nextOffset,
           partial: partial || nextOffset !== null, incomplete: partial };
       }, 'safe'),
-    tool('notes_library_search', 'Search titles and full text in the single configured Notes Library. Optionally limit matching to a PARA section. Follow nextOffset until null, keeping query and section unchanged. Check incomplete on every page.',
-      { query: { type: 'string', minLength: 1, maxLength: 160 }, section: sectionFilter, offset: cursor }, ['query'],
-      ({ query, section, offset }, signal) => store.search(query, { section, offset, signal }), 'safe'),
+    tool('notes_library_search', 'Search titles and full text in the single configured Notes Library. Optionally scope to a library-relative folder or PARA section. Follow nextOffset until null, keeping query and section unchanged. Check incomplete on every page.',
+      { query: { type: 'string', minLength: 1, maxLength: 160 }, section: sectionFilter, folder: relativePath, offset: cursor }, ['query'],
+      ({ query, section, folder, offset }, signal) => store.search(query, { section, folder, offset, signal }), 'safe'),
     tool('notes_library_read', 'Read a Markdown or HTML file and the revision required to update it. Only paths relative to the selected Notes Library are accepted.',
       { path: relativePath, offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 80_000 } },
       ['path'], async ({ path, offset = 0, limit = 80_000 }) => {
@@ -131,6 +145,7 @@ function notesTools(store, announce, native) {
 
 export async function activate({ dataDirectory }, native = desktop) {
   const store = await openNotesStore(dataDirectory);
+  const projects = projectSpaces(store, dataDirectory, native, announce);
   const spec = await readFile(new URL('./notes-spec.md', import.meta.url), 'utf8');
   const subscribers = new Set();
   let revision = 0;
@@ -138,6 +153,8 @@ export async function activate({ dataDirectory }, native = desktop) {
   let debounce;
   let poll;
   let choosing = false;
+  let maintenance;
+  const checkProjects = () => projects.tick().catch(() => { /* Retry on demand in the project panel. */ });
   function read(context) {
     const { library } = store.state();
     const view = store.readView();
@@ -188,6 +205,7 @@ export async function activate({ dataDirectory }, native = desktop) {
     try {
       context.signal?.throwIfAborted();
       const { library, path, query, section } = params || {};
+      if (method.startsWith('project')) return await projects.invoke(context, method, params);
       let changed;
       switch (method) {
         case 'chooseDirectory': {
@@ -198,6 +216,7 @@ export async function activate({ dataDirectory }, native = desktop) {
             if (!directory) return null;
             context.signal?.throwIfAborted();
             changed = await store.bind(directory);
+            projects.clear();
             startWatch();
           } finally { choosing = false; }
           break;
@@ -220,7 +239,7 @@ export async function activate({ dataDirectory }, native = desktop) {
         case 'saveAttachment': changed = await store.saveAttachment(params); break;
         case 'readDraft': return await store.readDraft(params);
         case 'writeDraft': return await store.writeDraft(params);
-        case 'search': return await store.search(query, { library, section, offset: params.offset, signal: context.signal });
+        case 'search': return await store.search(query, { library, section, folder: params.folder, offset: params.offset, signal: context.signal });
         case 'backlinks': return await store.backlinks(path, { library, signal: context.signal });
         case 'asset': return await store.asset(params);
         case 'assetInfo': return await store.assetInfo(params);
@@ -283,6 +302,9 @@ export async function activate({ dataDirectory }, native = desktop) {
         case 'initialize': changed = await store.initialize(params, spec); break;
         default: throw new NotesError('知识库操作无效。');
       }
+      if (method === 'move' || method === 'moveMany') {
+        await projects.moved(library || store.state().library.id, changed.moved ?? [{ source: path, destination: changed.path }]);
+      }
       if (changed?.status !== 'conflict') announce();
       return changed;
     } catch (error) {
@@ -291,18 +313,24 @@ export async function activate({ dataDirectory }, native = desktop) {
   }
 
   return withLocalMetrics(dataDirectory, {
-    durableExtension: { name: 'studio.notes-library', tools: notesTools(store, announce, native) },
+    durableExtension: { name: 'studio.notes-library', tools: notesTools(store, announce, native, projects) },
     dataSources: {
       'library-data': {
         read,
+        invokeTimeoutMs: method => ['projectChoose', 'projectApply', 'chooseDirectory'].includes(method) ? 180_000 : undefined,
         subscribe(context, publish) {
           const refresh = () => { if (!context.signal?.aborted) publish(read(context)); };
           subscribers.add(refresh);
-          if (subscribers.size === 1) startWatch();
+          if (subscribers.size === 1) {
+            startWatch();
+            void checkProjects();
+            maintenance = setInterval(checkProjects, 300_000);
+            maintenance.unref?.();
+          }
           refresh();
           return () => {
             subscribers.delete(refresh);
-            if (!subscribers.size) stopWatch();
+            if (!subscribers.size) { stopWatch(); clearInterval(maintenance); }
           };
         },
         invoke,
@@ -310,6 +338,8 @@ export async function activate({ dataDirectory }, native = desktop) {
     },
     cleanup() {
       subscribers.clear();
+      clearInterval(maintenance);
+      projects.clear();
       stopWatch();
       store.close();
     },

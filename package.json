@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "metrics": "node scripts/plugin-metrics.mjs",
     "benchmark:notes": "node scripts/benchmark-notes.mjs",
-    "test:browser": "node --test --test-concurrency=1 --test-timeout=60000 tests/browser/market.mjs tests/browser/diagram-mermaid.mjs tests/browser/excalidraw.mjs tests/browser/keep-awake.mjs tests/browser/task-board.mjs tests/browser/notes-editor.mjs tests/browser/notes-attachments.mjs",
+    "test:browser": "node --test --test-concurrency=1 --test-timeout=60000 tests/browser/market.mjs tests/browser/diagram-mermaid.mjs tests/browser/excalidraw.mjs tests/browser/keep-awake.mjs tests/browser/task-board.mjs tests/browser/notes-editor.mjs tests/browser/notes-attachments.mjs tests/browser/notes-projects.mjs",
     "sync:diagram": "node scripts/sync-diagram-skill.mjs",
     "test": "node scripts/sync-diagram-skill.mjs --check && node scripts/test-plugins.mjs && node --test tests/*.test.mjs",
     "build:excalidraw-ui": "node scripts/build-excalidraw-ui.mjs"

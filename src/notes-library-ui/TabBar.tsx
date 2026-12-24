@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview';
 import { pointerOutsideOfPreview } from '@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview';
@@ -20,8 +20,39 @@ const TAB_ICONS = {
   pptx: Presentation,
 };
 
+// Keep common names such as README short unless two open documents share one.
+function tabContexts(tabs: Entry[]) {
+  const groups = new Map<string, Entry[]>();
+  for (const tab of tabs) {
+    const title = label(tab.name);
+    const siblings = groups.get(title) ?? [];
+    siblings.push(tab);
+    groups.set(title, siblings);
+  }
+  const contexts = new Map<string, string>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const tab of group) {
+      const others = group.filter(other => other !== tab);
+      const parts = tab.parent.split('/');
+      let context = parts.pop() || '根目录';
+      while (parts.length && others.some(other => other.parent === context || other.parent.endsWith('/' + context))) {
+        context = parts.pop() + '/' + context;
+      }
+      // foo.md and foo.markdown can coexist in the same folder.
+      if (others.some(other => other.parent === tab.parent)) {
+        const extension = tab.name.slice(label(tab.name).length);
+        context = `${context} · ${extension}`;
+      }
+      contexts.set(tab.path, context);
+    }
+  }
+  return contexts;
+}
+
 function DraggableTab({
   item,
+  context,
   active,
   pinned,
   dirty,
@@ -34,6 +65,7 @@ function DraggableTab({
   onDropTreeEntry,
 }: {
   item: Entry;
+  context?: string;
   active: boolean;
   pinned: boolean;
   dirty: boolean;
@@ -125,6 +157,7 @@ function DraggableTab({
         }
       }}
       onKeyDown={(event) => {
+        if (event.currentTarget !== event.target) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onSelect();
@@ -133,6 +166,7 @@ function DraggableTab({
     >
       <Icon size={13} className="tree-icon notes-tab-icon" data-file-kind={item.kind} aria-hidden="true" />
       <span className="notes-tab-label">{label(item.name)}</span>
+      {context && <span className="notes-tab-context">{context}</span>}
       {pinned ? (
         <button
           type="button"
@@ -148,7 +182,7 @@ function DraggableTab({
           type="button"
           className={`notes-tab-close${dirty ? ' is-dirty' : ''}`}
           aria-label={`关闭 ${label(item.name)}`}
-          title="关闭标签页 (中键或 ⌘W)"
+          title={`关闭标签页 (中键或 ${primaryModifier()}W)`}
           onClick={(event) => { event.stopPropagation(); onClose(); }}
         >
           {dirty ? <span className="notes-tab-dirty-dot" /> : null}
@@ -203,6 +237,7 @@ export function TabBar({
   dropEntriesRef.current = onDropEntries;
   const mod = primaryModifier();
   const hasTabs = tabs.length > 0;
+  const contexts = useMemo(() => tabContexts(tabs), [tabs]);
 
   function syncScrollHints() {
     const el = stripRef.current;
@@ -225,7 +260,8 @@ export function TabBar({
     if (!activePath || !stripRef.current) return;
     const activeEl = stripRef.current.querySelector(`[data-tab-path="${CSS.escape(activePath)}"]`) as HTMLElement | null;
     if (activeEl) {
-      activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+      const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior });
       requestAnimationFrame(syncScrollHints);
     }
   }, [activePath, tabs.length]);
@@ -317,6 +353,19 @@ export function TabBar({
           role="tablist"
           aria-label="已打开的文档标签页"
           onScroll={syncScrollHints}
+          onKeyDown={event => {
+            const current = event.target as HTMLElement;
+            if (!current.matches('[role="tab"]') || event.metaKey || event.ctrlKey || event.altKey) return;
+            const strip = event.currentTarget;
+            const next = event.key === 'ArrowRight' ? current.nextElementSibling ?? strip.firstElementChild
+              : event.key === 'ArrowLeft' ? current.previousElementSibling ?? strip.lastElementChild
+              : event.key === 'Home' ? strip.firstElementChild
+              : event.key === 'End' ? strip.lastElementChild : null;
+            if (next instanceof HTMLElement) {
+              event.preventDefault();
+              next.focus();
+            }
+          }}
           onContextMenu={(event) => {
             const tabEl = (event.target as HTMLElement).closest('[data-tab-path]');
             const path = tabEl?.getAttribute('data-tab-path') || '';
@@ -327,6 +376,7 @@ export function TabBar({
             <DraggableTab
               key={item.path}
               item={item}
+              context={contexts.get(item.path)}
               active={item.path === activePath}
               pinned={pinnedTabs.has(item.path)}
               dirty={item.path === dirtyPath}

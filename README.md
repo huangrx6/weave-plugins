@@ -18,7 +18,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 | 插件 | 用途 | 稳定标识 |
 | --- | --- | --- |
 | <img src="packages/task-board/assets/artwork.webp" width="54" alt=""> [任务看板](packages/task-board/) | 快速添加与批量更新任务，查看今日进度、归档与工作报告 | `studio.task-board` |
-| <img src="packages/notes-library/assets/artwork.webp" width="54" alt=""> [知识库](packages/notes-library/) | 在本地目录中检索、编辑和关联笔记，预览附件 | `studio.notes-library` |
+| <img src="packages/notes-library/assets/artwork.webp" width="54" alt=""> [知识库](packages/notes-library/) | 管理本地笔记与项目资料，关联多个仓库，预览项目主页和 AGENTS.md | `studio.notes-library` |
 | <img src="packages/excalidraw/assets/artwork.webp" width="54" alt=""> [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
 | <img src="packages/ppt-studio/assets/artwork.webp" width="54" alt=""> [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
 | <img src="packages/keep-awake/assets/artwork.webp" width="54" alt=""> [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |

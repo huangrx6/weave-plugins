@@ -3,13 +3,17 @@
   "kind": "plugin",
   "id": "studio.notes-library",
   "name": "知识库",
-  "version": "1.7.38",
+  "version": "1.8.0",
   "publisher": "Weave",
-  "description": "将已有的 notes 目录接入知识库工具面板。支持 Typora 风格实时编辑、Obsidian 90 Assets 图片与附件 ![[...]] 嵌入、Markdown 导出 PDF/HTML、事务型链接改写与虚拟目录树、PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存，以及 AI 读写。",
+  "description": "直接使用已有笔记目录，支持多仓库项目、可复用模板、AGENTS.md 预览和资料维护。支持 Typora 风格实时编辑、Obsidian 90 Assets 图片与附件 ![[...]] 嵌入、Markdown 导出 PDF/HTML、事务型链接改写与虚拟目录树、PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存，以及 AI 读写。",
   "category": "productivity",
   "icon": "assets/icon.png",
   "provides": {
     "extension": { "path": "extension" },
-    "skills": [{ "path": "skills/para-notes" }]
+    "skills": [
+      { "path": "skills/para-notes" },
+      { "path": "skills/project-onboarding" },
+      { "path": "skills/project-maintenance" }
+    ]
   }
 }
