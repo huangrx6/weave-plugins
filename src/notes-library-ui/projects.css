@@ -3,7 +3,7 @@
 .library-footer {
   container-type: inline-size;
   display: flex; align-items: center; flex: none; min-width: 0; gap: 6px;
-  padding: 7px 10px; background: var(--chrome-surface); color: var(--muted); font: var(--font-label);
+  padding: 7px 10px; background: var(--pane-surface); color: var(--muted); font: var(--font-label);
 }
 .library-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; flex: none; }
 .library-footer > label, .library-actions button {
@@ -56,7 +56,7 @@
 .ps-shell :is(input, textarea):focus-visible, .ps-question textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .ps-shell input[type=checkbox], .ps-question input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 15px; height: 15px; }
 .ps-shell > .library-footer { grid-area: footer; border-inline-end: 1px solid var(--divider); }
-.ps-nav { grid-area: nav; display: flex; flex-direction: column; min-height: 0; background: var(--chrome-surface); border-inline-end: 1px solid var(--divider); }
+.ps-nav { grid-area: nav; display: flex; flex-direction: column; min-height: 0; background: var(--pane-surface); border-inline-end: 1px solid var(--divider); }
 .ps-nav p { padding: 12px 20px; font: var(--font-label); }
 .ps-find, .ps-line, .ps-actions { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .ps-find { margin: 8px 10px; gap: 4px; }
@@ -324,4 +324,18 @@
   .ps-mobile-list { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 18px; font: var(--font-label); }
   .ps-mobile-list svg:last-child { margin-left: auto; }
   .ps-mobile-list[aria-expanded=false] svg:last-child { transform: rotate(-90deg); }
+}
+
+@media (min-width: 721px) {
+  .ps-shell:not(:has(.ps-folders[data-empty=true])) > .ps-nav {
+    border: 1px solid var(--pane-edge);
+    border-bottom: 0;
+    border-radius: var(--pane-radius) var(--pane-radius) 0 0;
+    overflow: hidden;
+  }
+  .ps-shell:not(:has(.ps-folders[data-empty=true])) > .library-footer {
+    border: 1px solid var(--pane-edge);
+    border-top: 0;
+    border-radius: 0 0 var(--pane-radius) var(--pane-radius);
+  }
 }

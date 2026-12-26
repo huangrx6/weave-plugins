@@ -1,0 +1,57 @@
+/* Resolve on each app so a library-specific theme can override host tokens. */
+.library, .knowledge-app {
+  --pane-surface: light-dark(#f7f8f9, #252628);
+  --pane-frame: var(--application-frame, light-dark(#e9ebee, #141517));
+  --pane-gap: 8px;
+  --pane-radius: var(--radius-panel, 12px);
+  --pane-edge: light-dark(#23304818, #ffffff12);
+  --pane-shadow: 0 1px 3px light-dark(#2330480b, #0002);
+  --pane-inset: 10px;
+  --pane-header-height: 48px;
+  --pane-row-height: 31px;
+  --pane-link: light-dark(
+    color-mix(in srgb, var(--accent) 82%, var(--text)),
+    color-mix(in srgb, var(--accent) 55%, var(--text))
+  );
+  --pane-active: color-mix(in srgb, var(--text) 9%, transparent);
+  --pane-active-text: var(--text);
+  --pane-hover: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.knowledge-app[data-theme-custom] { --pane-surface: var(--surface); }
+.library, .knowledge-app .notes-shell, .knowledge-app .ps-shell {
+  background: var(--pane-frame);
+  column-gap: var(--pane-gap);
+  padding: 0 var(--pane-gap) var(--pane-gap);
+}
+.library > :is(.sidebar, main), .notes-shell > :is(.notes-sidebar, .notes-content),
+.ps-shell > .ps-body {
+  border: 1px solid var(--pane-edge);
+  border-radius: var(--pane-radius);
+  box-shadow: var(--pane-shadow);
+  background-clip: padding-box;
+}
+.library > main, .notes-shell > .notes-content, .ps-shell > .ps-body {
+  background-color: var(--surface-canvas, var(--bg));
+  overflow: hidden;
+}
+.notes-sidebar > .library-footer { border-radius: 0 0 var(--pane-radius) var(--pane-radius); }
+@media (max-width: 759px) {
+  .library, .knowledge-app { --pane-gap: 5px; }
+}
+
+button.pane-toggle {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control, 7px);
+}
+button.pane-toggle svg {
+  width: calc(var(--icon-md) + 1px);
+  height: calc(var(--icon-md) + 1px);
+  stroke-width: 2;
+}
+button.pane-toggle[aria-pressed="true"] {
+  color: var(--pane-active-text);
+  background: transparent;
+}
+button.pane-toggle[aria-pressed="true"]:hover { background: var(--pane-active); }

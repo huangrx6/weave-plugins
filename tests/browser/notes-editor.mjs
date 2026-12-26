@@ -75,6 +75,20 @@ try {
   const tab = name => frame.locator('.notes-tab-label', { hasText: name });
   const query = frame.getByLabel('搜索标题和正文');
   await tab('A').waitFor();
+  const toolbar = (attached, action) => page.evaluate(({attached,action}) =>
+    document.querySelector('iframe').contentWindow.postMessage({
+      protocol:'pi-studio:ext-view:v1', type:'host:toolbar', attached, action,
+    }, '*'), {attached,action});
+  await frame.locator('.typora-prosemirror').waitFor();
+  await toolbar(true, 'focus');
+  await frame.locator('.notes-shell[data-focus=true]').waitFor();
+  assert.equal(await frame.locator('.notes-sidebar').count(),0);
+  await frame.locator('.typora-prosemirror').press('Escape');
+  await frame.locator('.notes-sidebar').waitFor();
+  assert.equal(await frame.locator('.notes-toolbar .pane-toggle').count(),0);
+  await toolbar(false);
+  await frame.locator('.notes-toolbar .pane-toggle').waitFor();
+  assert.equal(await frame.locator('.typora-prosemirror').innerText(), 'A.md');
   await frame.getByRole('button', { name: '更多', exact: true }).click();
   await frame.getByText('AI 写入记录', { exact: true }).click();
   const undo = frame.getByRole('button', { name: '撤销修改 A.md' });

@@ -23,11 +23,20 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     assert.equal(await panel.locator('main .category,main h1 button,.toolbar .title button').count(),0);
     await page.evaluate(() => window.send({type:'host:context',theme:'light',tokens:{
       '--surface-canvas':'rgb(248, 244, 241)','--radius-card':'18px','--accent':'rgb(122, 67, 164)',
-      '--button-bg':'rgb(122, 67, 164)','--text-heading':'20px',
+      '--button-bg':'rgb(122, 67, 164)','--text-heading':'20px','--radius-panel':'16px',
     }}));
     await panel.locator('html[data-theme=light]').waitFor();
     assert.equal(await panel.locator('body').evaluate(e => getComputedStyle(e).backgroundColor),'rgb(248, 244, 241)');
     assert.equal(await panel.locator('.art').first().evaluate(e => getComputedStyle(e).borderRadius),'18px');
+    assert.deepEqual(await panel.locator('.library > .sidebar, .library > main').evaluateAll(nodes =>
+      nodes.map(el => [el.offsetHeight, getComputedStyle(el).borderRadius])), [[672,'16px'],[672,'16px']]);
+    await page.evaluate(() => window.send({type:'host:toolbar',attached:true,action:'filters'}));
+    await panel.locator('.popover.filters').waitFor();
+    assert.equal(await button('导入图片').count(),0);
+    await page.keyboard.press('Escape');
+    await panel.locator('.popover.filters').waitFor({ state:'hidden' });
+    await page.evaluate(() => window.send({type:'host:toolbar',attached:false}));
+    await button('导入图片').waitFor();
     await click('下一页');
     await tile.first().locator('.pick').click();
     await dialog.waitFor();
@@ -87,8 +96,13 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     await tile.nth(5).waitFor();
     assert.equal(await tile.count(),6);
     await click('网格');
+    const toggle = panel.locator('.toolbar .pane-toggle');
+    assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+    const toggleShape = await toggle.locator('svg').innerHTML();
     await click('收起侧栏');
     await panel.locator('.toolbar input').waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+    assert.equal(await toggle.locator('svg').innerHTML(),toggleShape);
     await click('展开侧栏');
     await button('收起彩绘手记').waitFor();
     await choose('数据与存储');

@@ -70,7 +70,8 @@ async function checkFooter(panel, active) {
     const buttons = [...el.querySelectorAll('nav button')];
     const first = buttons[0].getBoundingClientRect();
     const icons = buttons.map(button => button.querySelector('svg').getBoundingClientRect().width);
-    return Math.abs(bounds.bottom - innerHeight) < 2 && el.scrollWidth <= el.clientWidth + 1 &&
+    const inset = parseFloat(getComputedStyle(el).getPropertyValue('--pane-gap'));
+    return Math.abs(bounds.bottom + inset - innerHeight) < 2 && el.scrollWidth <= el.clientWidth + 1 &&
       icons.every(width => width === icons[0]) && buttons.every(button => {
         const item = button.getBoundingClientRect();
         return Math.abs(item.width - first.width) < 1 && item.height === first.height &&
@@ -122,7 +123,10 @@ await withPanel('notes-library', 'library-data', async context => {
   await button('项目').click();
   await button('新建项目').click();
   assert.equal(await panel.locator('.ps-setup select, .ps-setup datalist').count(), 0);
-  assert.ok(await panel.locator('.ps-submit').evaluate(el => el.getBoundingClientRect().top === 0));
+  assert.ok(await panel.locator('.ps-submit').evaluate(el => {
+    const pane = el.closest('.ps-body');
+    return pane.getBoundingClientRect().top === 0 && el.getBoundingClientRect().top === pane.clientTop;
+  }));
   const title = '协作手册';
   const folder = '共创空间/' + title;
   const home = folder + '/导览.md';

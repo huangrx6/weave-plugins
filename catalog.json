@@ -46,7 +46,7 @@
       "summary": "直接使用本地笔记目录，关联项目与仓库，按需生成主页和 AGENTS.md。",
       "description": "保留已有目录结构。项目支持多仓库、可复用模板、链接检查、项目问答和自动索引。内置 Typora 风格无缝所见即所得 Markdown 编辑器（兼容 Obsidian 90 Assets 与 ![[...]] 图片/附件嵌入、附件补全与灯箱、矢量 PDF/HTML 导出、Mermaid 与 KaTeX 公式）、虚拟化目录树（多选拖拽、行内新建重命名、⌘O 快速切换、事务型移动与链接自动改写、Radix 右键菜单）、以及统一风格的 PDF/Excel/CSV/Word/PPT/图片全格式内联编辑与保存。",
       "keywords": ["知识库", "笔记库", "项目", "AGENTS.md", "PARA", "Markdown", "HTML", "PDF", "Excel", "Word", "PPT", "学习", "notes"],
-      "publishedAt": "2026-12-24T06:57:26.278Z",
+      "publishedAt": "2026-12-26T09:22:23.236Z",
       "media": {
         "cover": {
           "dark": "previews/notes-library-cover-dark.webp",
@@ -65,7 +65,7 @@
       "summary": "按用途、风格或关键词查找图片，跨项目复用。",
       "description": "内置 363 份插画、图标、背景图、头像、封面与界面截图。按风格或用途展开分类，可用中英文关键词检索，组合筛选并比较不同画法。可直接保存 AI 在当前对话生成的图片。本地文件可手动导入或授权 AI 整理，新增分类由你确认。支持收藏、复制图片、导出原图与对话检索。",
       "keywords": ["素材", "图标", "插画", "背景图", "图片", "图库", "assets"],
-      "publishedAt": "2026-12-26T08:08:17.968Z",
+      "publishedAt": "2026-12-26T09:22:23.236Z",
       "media": {
         "cover": {
           "dark": "previews/asset-library-cover-dark.webp",

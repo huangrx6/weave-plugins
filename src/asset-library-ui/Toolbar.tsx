@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowDownWideNarrow, Check, Grid2X2, LayoutDashboard, List, PanelLeftClose, PanelLeftOpen, Plus, SlidersHorizontal, X,
+  ArrowDownWideNarrow, Check, Grid2X2, LayoutDashboard, List, PanelLeft, Plus, SlidersHorizontal, X,
 } from 'lucide-react';
 import { IconButton } from './Picture';
+import { useLibraryToolbar } from '../shared/use-library-toolbar';
 import { choices, keys, labels, sorts, views, type Asset, type Filters, type Preferences } from './model';
 
 const glyphs = { gallery: LayoutDashboard, grid: Grid2X2, list: List };
@@ -16,6 +17,21 @@ export function Toolbar({ items, title, total, pending, toggleSidebar, prefs, up
   const [more,setMore] = useState<string>();
   const anchor = useRef<HTMLDivElement>(null);
   const count = keys(filters).length;
+  const hosted = useLibraryToolbar({
+    kind: 'assets', sidebar: !searchbox, mode: prefs.view, title, count: total, filters: count, pending,
+  }, action => {
+    if (action === 'filters' || action === 'sort') {
+      setPopup(open => open === action ? undefined : action);
+      return;
+    }
+    setPopup(undefined);
+    if (action === 'sidebar') toggleSidebar();
+    if (action === 'import') add();
+    if (action === 'gallery' || action === 'grid' || action === 'list') update({ view: action });
+  });
+  useEffect(() => {
+    if (hosted && popup) anchor.current?.querySelector<HTMLButtonElement>('.popover button:enabled')?.focus();
+  }, [hosted,popup]);
   const facets = useMemo(() => popup === 'filters' ? keys(labels).map(key => ({key,values:choices(items,key)})) : [],
     [items,popup]);
   useEffect(() => {
@@ -44,9 +60,9 @@ export function Toolbar({ items, title, total, pending, toggleSidebar, prefs, up
     };
   },[popup]);
   return <>
-    <header className="toolbar">
-      <IconButton label={searchbox ? '展开侧栏' : '收起侧栏'} onClick={toggleSidebar}>
-        {searchbox ? <PanelLeftOpen /> : <PanelLeftClose />}
+    <header className="toolbar" data-hosted={hosted}>
+      <IconButton className="pane-toggle" label={searchbox ? '展开侧栏' : '收起侧栏'} active={!searchbox} onClick={toggleSidebar}>
+        <PanelLeft aria-hidden />
       </IconButton>
       <div className="title"><h1 title={title}>{title}</h1><small aria-live="polite">{total}</small></div>
       {searchbox}

@@ -16,6 +16,7 @@ import { buildExportHtml } from './export-markdown';
 import { MoreMenu, TreeContextMenu, type MenuGroups, type MenuLeaf } from './Menus';
 import { NotesTree, type CreateKind } from './NotesTree';
 import { Dialog, DialogActions } from '../shared/Dialog';
+import { useLibraryToolbar } from '../shared/use-library-toolbar';
 import { MoveEntry, WriteActivity } from './NotesDialogs';
 import { FindInNote } from './FindInNote';
 import { revealCallout } from './NoteBlockquote';
@@ -126,7 +127,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   const view = localView ?? normalizeView(snapshotView);
   const viewRequest = useRef(0);
   const mode: ViewMode = view.mode;
-  const outline = view.outline;
+  const [focusReading, setFocusReading] = useState(false);
+  const outline = view.outline && !focusReading;
   const outlineTab = view.outlineTab;
   const nav = view.sidebarOpen;
   const setNav = (next: boolean | ((prev: boolean) => boolean)) => {
@@ -188,6 +190,26 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   const canFind = format === 'markdown' || (format === 'html' && mode === 'source');
   const opened = draft?.note.path === activePath ? draft : null;
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const hosted = useLibraryToolbar(projectsOpen ? null : {
+    kind: 'notes', sidebar: nav && !focusReading, editable, outline: editable && outline, focus: focusReading,
+  }, action => {
+    if (projectsOpen) return;
+    if (action === 'focus') setFocusReading(previous => !previous);
+    if (action === 'sidebar') { setFocusReading(false); setNav(focusReading || !nav); }
+    if (action === 'outline' && editable) { setFocusReading(false); patchView({ outline: !outline }); }
+  });
+  useEffect(() => {
+    if (!focusReading) return;
+    if (!hosted) { setFocusReading(false); return; }
+    function exit(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented ||
+          document.querySelector('dialog[open], .note-find, [role="menu"], [role="listbox"], .link-editor')) return;
+      setFocusReading(false);
+    }
+    // The rich editor consumes Escape, so listen before it handles the key.
+    window.addEventListener('keydown', exit, true);
+    return () => window.removeEventListener('keydown', exit, true);
+  }, [focusReading, hosted]);
   const [linkFolder, setLinkFolder] = useState<string>();
   const [projectId, setProjectId] = useState('');
   const entryByPath = useMemo(() => indexEntries(tree.entries), [tree.entries]);
@@ -1227,8 +1249,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
       open={path => { setLinkFolder(undefined); setProjectsOpen(false); openEntryByPath(path); }}
       width={sidebarWidth} />}
     <main style={{ '--tree-width': sidebarWidth + 'px', display: projectsOpen ? 'none' : undefined } as React.CSSProperties}
-      className="notes-shell" data-nav={nav} data-outline={outline && editable}>
-    {nav && <>
+      className="notes-shell" data-nav={nav && !focusReading} data-focus={focusReading} data-outline={outline && editable}>
+    {nav && !focusReading && <>
       <button className="notes-nav-scrim" aria-label="关闭目录" type="button" onClick={() => setNav(false)} />
       <NotesTree tree={tree} sections={sections} selected={activePath} folder={folder}
         searchRef={searchRef} query={query} search={search?.term === query.trim() && search.library === library.id && search.offset === searchOffset ? search : null}
@@ -1255,7 +1277,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     </>}
     <section className="notes-content" aria-label="笔记阅读与编辑">
       <header className="notes-toolbar">
-        <IconButton label={nav ? '收起目录' : '展开目录'} aria-pressed={nav} onClick={() => setNav(!nav)}><PanelLeft size="calc(var(--icon-md) + 1px)" /></IconButton>
+        {!hosted && <IconButton className="pane-toggle" label={nav ? '收起目录' : '展开目录'} aria-pressed={nav} onClick={() => setNav(!nav)}><PanelLeft aria-hidden /></IconButton>}
         <TabBar
           tabs={openTabs}
           activePath={activePath}
@@ -1274,7 +1296,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           onCopyRelativePath={p => copyPlainText(p, '已复制相对路径')}
         />
         <div className="toolbar-actions">
-          {editable && <IconButton label="大纲与反向链接" aria-pressed={outline} onClick={() => patchView({ outline: !outline })}><ListTree size="calc(var(--icon-md) + 1px)" /></IconButton>}
+          {!hosted && editable && <IconButton label="大纲与反向链接" aria-pressed={outline} onClick={() => patchView({ outline: !outline })}><ListTree size="calc(var(--icon-md) + 1px)" /></IconButton>}
           <ThemeMenu selected={appearance.theme} onChange={theme => applyAppearance({ theme })} />
           <MoreMenu groups={documentGroups()} onSelect={onDocumentMenu}>
             <IconButton label="更多" aria-haspopup="menu"><MoreHorizontal size="var(--icon-md)" /></IconButton>

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ChevronRight, ChevronsDownUp, Folder, Images, Star, X } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, Folder, Images, PanelLeft, Star } from 'lucide-react';
 import { IconButton, Picture } from './Picture';
 import { keys, sections, tint, type Branch, type Category, type Scope } from './model';
 
@@ -71,7 +71,7 @@ export function Sidebar({ types, counts, scope, navigate, byPurpose, switchGroup
 
   return <nav className="sidebar" aria-label="素材导航">
     {children}
-    {close && <div className="drawer-heading">素材导航<IconButton label="收起侧栏" onClick={close}><X /></IconButton></div>}
+    {close && <div className="drawer-heading">素材导航<IconButton className="pane-toggle" label="收起侧栏" active onClick={close}><PanelLeft aria-hidden /></IconButton></div>}
     {keys(sections).map(key => {
       const Glyph = icons[key];
       return <button key={key} className="scope" aria-current={'section' in scope && scope.section === key}
