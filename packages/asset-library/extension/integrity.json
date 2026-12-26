@@ -9,8 +9,28 @@
     },
     {
       "path": "extension.mjs",
-      "sha256": "9507d9934ab70b5544e24a9f4a0a2c78acaa8b0cb39c3e0929da3238d76f9f19",
-      "size": 5630
+      "sha256": "2989c3a9e8735581733c9256d5e06c6c3b7df8f868f96e95fd7f298fc21138d2",
+      "size": 7701
+    },
+    {
+      "path": "generated.mjs",
+      "sha256": "4cf9bb67d1ba960c491e3a94e768eb42be33584c8b2948dc1e475167854b3957",
+      "size": 2836
+    },
+    {
+      "path": "image-info.mjs",
+      "sha256": "ebc5852c094969896bdc7333873cfc4a98d8899e666c7b0994618652e1f9400c",
+      "size": 1500
+    },
+    {
+      "path": "import-tools.mjs",
+      "sha256": "63fd97a4865ef0d7218d4ac517b3aff535163415c47d8c02c0847248a0efbaab",
+      "size": 4311
+    },
+    {
+      "path": "intake.mjs",
+      "sha256": "6b7233fef5004a450ff72101ae169dedb2091b56ea8d78aa2b9c549c8269effc",
+      "size": 5941
     },
     {
       "path": "local-metrics.mjs",
@@ -19,23 +39,28 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "d5c7236bceb59a7201dba2594c19fc0cf47513ebe9eb86bb50e2b96a7f0a7d26",
-      "size": 1409
+      "sha256": "3326b5f02bd4a1d7c92f3fef30a0b13299041736ad40170e5e650276a8526656",
+      "size": 1984
+    },
+    {
+      "path": "search.mjs",
+      "sha256": "1b1112d428b117869234751f855d51081838d1f631d2881639b3687bec97873b",
+      "size": 7850
     },
     {
       "path": "store.mjs",
-      "sha256": "724ef594dd3d8b2023d9c043c5241a97f0479708132ca3c54ec0a349d4fc1bb2",
-      "size": 7119
+      "sha256": "085f97beb922a63d0ab51791286b26eea4ed526678dae5a0cf6b4d10190bddcc",
+      "size": 16098
     },
     {
       "path": "ui/gallery.css",
-      "sha256": "7f6cadd0f7dbce8aae85dc6b335d68e5ed1e7bcfc9cd5bb79ee1b69bafc10452",
-      "size": 25267
+      "sha256": "b0e4cbe9a495f1a8ae29f0ed2859ec8b9d79a93dad2fe0bd55dbfdd97eafed07",
+      "size": 29163
     },
     {
       "path": "ui/gallery.js",
-      "sha256": "efab0eb7adadf703d229f346151e40c69ab2ce226c442eda2d0aa80f34013588",
-      "size": 188987
+      "sha256": "52d2d0dd714c126feb8b02b5cf84c8aa3895b35a62824fa8d25d38c9acbf66fa",
+      "size": 210785
     },
     {
       "path": "ui/index.html",
@@ -1856,6 +1881,86 @@
       "path": "ui/media/wizardhat.webp",
       "sha256": "0d75371040a608a514faa6a65a113563e1806286e89da90494fe0d3b77c661ba",
       "size": 17074
+    },
+    {
+      "path": "ui/thumbs/appearance-light.webp",
+      "sha256": "d55cdd9cfc3320185e647dc5ba9aa555852918b7636161957cb31cf6aa4a293b",
+      "size": 6274
+    },
+    {
+      "path": "ui/thumbs/bg-anime-scene.webp",
+      "sha256": "00fad1eca0c769e94bf2cb4223ea59e7e9cbf39b5b0dc4a62bdd7b459a6f5873",
+      "size": 12338
+    },
+    {
+      "path": "ui/thumbs/bg-anime.webp",
+      "sha256": "56ecd164d42408c94caca4a84793d9e0c1ba4be6bd544c6f6f6f8e56a1f5a08f",
+      "size": 18876
+    },
+    {
+      "path": "ui/thumbs/bg-editorial-study.webp",
+      "sha256": "18edd61247e301c01e2544f0f95ba9ce0b966dfb3fabecf31cc02a3b9516aba8",
+      "size": 21300
+    },
+    {
+      "path": "ui/thumbs/bg-enterprise.webp",
+      "sha256": "4ea8ddcf36dbacef260cf19d5017fae4e3d3076bb49e1a221021e247a7c6fca2",
+      "size": 5584
+    },
+    {
+      "path": "ui/thumbs/bg-forest-study.webp",
+      "sha256": "2bed00f66b0682cdfec425ca89b0a5aec8bb70b9ca3637b4befd3dfb5f855be4",
+      "size": 32040
+    },
+    {
+      "path": "ui/thumbs/bg-ink-study.webp",
+      "sha256": "899c9ff7aaa2f5b6b76f95724315c9c5c653d9ea9567e9f02503ae0ef5f35886",
+      "size": 6172
+    },
+    {
+      "path": "ui/thumbs/bg-night-study.webp",
+      "sha256": "b5d3206ca8225ffb74f953072526b20c38f90733e6d229d871e85f838e615deb",
+      "size": 10992
+    },
+    {
+      "path": "ui/thumbs/bg-sketch-journey.webp",
+      "sha256": "b6aa7c6e71c35aa0a39b28ceccec5b697659f2edf3ba198f20cb741f75d690de",
+      "size": 9842
+    },
+    {
+      "path": "ui/thumbs/bg-sketch-paper.webp",
+      "sha256": "e02c48556ed121de725615aac02b922da29e2157c334b996f85305b8396204af",
+      "size": 2480
+    },
+    {
+      "path": "ui/thumbs/bg-sketch.webp",
+      "sha256": "aca57dcebf20f8b933363f7c0caf6898d88be372864c67308be497a8b8ab0dfc",
+      "size": 13166
+    },
+    {
+      "path": "ui/thumbs/plugins-dark.webp",
+      "sha256": "538c1d39837db0c43f3d0837bbc8199a390ea8a6efad0b69e6816c8fafaad518",
+      "size": 9498
+    },
+    {
+      "path": "ui/thumbs/plugins-light.webp",
+      "sha256": "68852014b58b3032cc28712d71218c681729c5dac9c56e5bd82d481b1b87a4c5",
+      "size": 9108
+    },
+    {
+      "path": "ui/thumbs/projects-light.webp",
+      "sha256": "2ce474a0e44fd0af32083c66b7219a7220f9fd86685e10c068b682513f265723",
+      "size": 2890
+    },
+    {
+      "path": "ui/thumbs/roles-dark.webp",
+      "sha256": "85d4e606a052f87d9a522b5672142c17901c59bc12ea871ce3f5416bd98870d0",
+      "size": 6112
+    },
+    {
+      "path": "ui/thumbs/roles-light.webp",
+      "sha256": "ae0d1e1f670bbe8eb94cdac473811a9e8f2bc3eda2e983ae2d62c17d9edeac3c",
+      "size": 5948
     }
   ]
 }

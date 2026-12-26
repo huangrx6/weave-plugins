@@ -15,7 +15,8 @@ export async function withPanel(name, source, activate, check) {
   try {
     ext = await activate({ dataDirectory });
     const data = ext.dataSources[source];
-    const page = await browser.newPage();
+    // Leave space below the sandbox for pointer input near the bottom of a long panel.
+    const page = await browser.newPage({ viewport: { width: 1280, height: 910 } });
     page.setDefaultTimeout(6500);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

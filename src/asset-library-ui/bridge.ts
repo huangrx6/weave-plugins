@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { applyStudioTheme } from '../shared/view-theme.mjs';
 import type { Asset, Snapshot } from './model';
 
@@ -26,9 +26,22 @@ export function invoke<T>(method: string, params = {}): Promise<T> {
   });
 }
 
+type Catalog = { revision:string; rows:Asset[] };
+type Page = (Catalog & { next:number | null }) | { revision:string; changes:Array<{id:string;item:Asset|null}> };
+
+function merge(rows:Asset[], changes:Array<{id:string;item:Asset|null}>) {
+  const local = new Map(rows.filter(a => a.local).reverse().map(a => [a.id,a]));
+  for (const {id,item} of changes) {
+    if (item) local.set(id,item); else local.delete(id);
+  }
+  return [...rows.filter(a => !a.local), ...Array.from(local.values()).reverse()];
+}
+
 export function useLibrary() {
   const [state,setState] = useState<Snapshot>();
+  const last = useRef<Catalog | undefined>(undefined);
   const [assets,setAssets] = useState<Asset[]>();
+  const [indexing,setIndexing] = useState(false);
   const [error,setError] = useState('');
   const [retry,setRetry] = useState(0);
   useEffect(() => {
@@ -52,9 +65,34 @@ export function useLibrary() {
   useEffect(() => {
     if (!state?.revision) return;
     let live = true;
-    invoke<Asset[]>('catalog').then(rows => { if (live) setAssets(rows); })
-      .catch(reason => { if (live) setError(reason.message); });
-    return () => { live = false; };
+    async function sync() {
+      const current = last.current;
+      const first = await invoke<Page>('catalogPage',{since:current?.revision});
+      if (!live) return;
+      const { revision } = first;
+      const rows = 'changes' in first ? merge(current!.rows,first.changes) : first.rows;
+      let offset = 'next' in first ? first.next : null;
+      // Let the first screen render while the rest of a large index arrives.
+      // Deep links need the complete order, including late-page imports.
+      if (!current && offset !== null && !new URLSearchParams(location.hash.slice(1)).has('weave-item')) {
+        setIndexing(true);
+        setAssets(rows.slice());
+      }
+      while (offset !== null) {
+        const page = await invoke<Catalog & {next:number|null}>('catalogPage',{offset});
+        if (!live) return;
+        if (page.revision !== revision) { setRetry(n => n+1); return; }
+        rows.push(...page.rows);
+        offset = page.next;
+      }
+      last.current = {revision,rows};
+      setIndexing(false);
+      setAssets(rows);
+    }
+    const timeout = setTimeout(() => {
+      void sync().catch(reason => { if (live) setError(reason.message); });
+    },last.current ? 50 : 0);
+    return () => { live = false; clearTimeout(timeout); };
   }, [state?.revision, retry]);
 
   async function change(method: string, params = {}) {
@@ -62,6 +100,6 @@ export function useLibrary() {
     setState(result.state);
     return result;
   }
-  return { state, assets, change, error, reconnect() { setError(''); setRetry(n => n + 1); post('view:retry'); } };
+  return { state, assets, indexing, change, error, reconnect() { setError(''); setRetry(n => n + 1); post('view:retry'); } };
 }
 export type Change = ReturnType<typeof useLibrary>['change'];

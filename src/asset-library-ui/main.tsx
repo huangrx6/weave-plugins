@@ -1,30 +1,36 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Trash2 } from 'lucide-react';
+import { SearchField } from '../shared/SearchField';
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { useLibrary, type Change } from './bridge';
 import { Detail } from './Detail';
 import { Gallery } from './Gallery';
 import { ImportDialog, type Draft } from './ImportDialog';
-import { categorize, defaults, families, filterAssets, sections, type Asset, type Filters, type Preferences, type Scope, type Snapshot } from './model';
-import { Sidebar } from './Sidebar';
+import { categorize, defaults, families, filterAssets, scopeTitle, within, type Asset, type Filters, type Preferences, type Scope, type Snapshot } from './model';
+import { categoryKey, Sidebar } from './Sidebar';
 import { Toolbar } from './Toolbar';
 import './styles.css';
 
 type Cursor = { id: string; index: number; order: Asset[] };
 function App() {
-  const { state,assets,change,error,reconnect } = useLibrary();
+  const { state,assets,indexing,change,error,reconnect } = useLibrary();
   if (error) return <div className="empty" role="alert">{error}<button onClick={reconnect}>重新连接</button></div>;
-  if (!state || !assets) return <div className="empty" role="status">正在载入素材…</div>;
-  return <Library state={state} assets={assets} change={change} />;
+  if (!state || !assets) return <div className="starting" role="status" aria-label="正在载入素材">{Array.from({length:24},(_,i) =>
+    <div key={i} className="loading" />)}</div>;
+  return <Library state={state} assets={assets} indexing={indexing} change={change} />;
 }
 
-function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; change: Change }) {
+function Library({ state,assets,indexing,change }: { state: Snapshot; assets: Asset[]; indexing:boolean; change: Change }) {
   const [scope,setScope] = useState<Scope>({section:'all'});
-  const [query,search] = useState('');
+  const [byPurpose,groupByPurpose] = useState(false);
+  const [expanded,setExpanded] = useState(new Set<string>());
+  const [query,setQuery] = useState('');
+  const [beforeSearch,remember] = useState<Scope>();
+  const term = useDeferredValue(query.trim());
   const [filters,filter] = useState<Filters>({});
   const [draft,edit] = useState<Draft>();
-  const [confirm,ask] = useState<'remove'|'clearRecent'>();
+  const [confirm,ask] = useState<'remove'>();
   const [message,setMessage] = useState('');
   const [dragging,drag] = useState(false);
   const [narrow,setNarrow] = useState(window.innerWidth < 760);
@@ -33,8 +39,11 @@ function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; ch
   const prefs = { ...defaults, ...state.prefs };
   const byId = useMemo(() => new Map(assets.map(a => [a.id,a])),[assets]);
   const groups = useMemo(() => families(assets),[assets]);
-  const types = useMemo(() => categorize(assets),[assets]);
-  const favorites = new Set(state.favorites);
+  const results = useMemo(() => filterAssets(assets,term,{},'default'),[assets,term]);
+  const types = useMemo(() => categorize(results,byPurpose),[results,byPurpose]);
+  const favorites = useMemo(() => new Set(state.favorites),[state.favorites]);
+  const starred = useMemo(() => filterAssets(state.favorites.flatMap(id => byId.get(id) ?? []),term,{},'default'),
+    [state.favorites,byId,term]);
   const [cursor,setCursor] = useState<Cursor | null>(() => {
     const id = new URLSearchParams(location.hash.slice(1)).get('weave-item');
     return id && byId.has(id) ? {id,index:assets.findIndex(a => a.id === id),order:assets} : null;
@@ -54,14 +63,11 @@ function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; ch
     return () => clearTimeout(timeout);
   },[message]);
   const section = 'section' in scope ? scope.section : null;
-  const imported = assets.filter(a => a.local).reverse();
-  const lookup = (ids:string[]) => ids.flatMap(id => byId.get(id) ?? []);
-  const scoped = 'type' in scope ? (types.get(scope.type) ?? []).filter(a => !scope.topic || scope.topic === a.topic)
-    : section === 'starred' ? lookup(state.favorites) : section === 'recent' ? lookup(state.recent)
-    : section === 'imported' ? imported : assets;
-  const title = 'type' in scope ? [scope.type,scope.topic].filter(Boolean).join(' / ') : sections[scope.section];
-  const matches = filterAssets(scoped,query,filters,prefs.sort);
-  const empty = query || Object.keys(filters).length || !section || section === 'all' ? 'search' : section;
+  const scoped = useMemo(() => 'type' in scope ? within(types,scope,byPurpose) : section === 'starred' ? starred : results,
+    [scope,types,section,starred,results,byPurpose]);
+  const title = term && section === 'all' ? '搜索结果' : scopeTitle(scope,byPurpose);
+  const matches = useMemo(() => filterAssets(scoped,'',filters,prefs.sort),[scoped,filters,prefs.sort]);
+  const empty = !term && section === 'starred' && !Object.keys(filters).length ? 'starred' : 'search';
   const fail = (error: Error) => setMessage(error.message);
   const update = (next: Partial<Preferences>) => { void change('preferences',{ ...prefs,...next }).catch(fail); };
   const toggle = (asset: Asset) => { void change('favorite',{ id:asset.id, active:!favorites.has(asset.id) }).catch(fail); };
@@ -72,24 +78,59 @@ function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; ch
   },[selected?.id]);
   function navigate(next:Scope) {
     setScope(next);
-    search('');
+    remember(undefined);
     filter({});
     setDrawer(false);
   }
+  function search(text:string) {
+    if (text.trim() && !query.trim()) {
+      remember(scope);
+      setScope({section:'all'});
+    } else if (!text.trim() && beforeSearch) {
+      setScope(beforeSearch);
+      remember(undefined);
+    }
+    setQuery(text);
+  }
   useEffect(() => {
-    if ('type' in scope && !scoped.length) navigate({section:'all'});
-  },[assets]);
+    if (!term && 'type' in scope && !scoped.length) navigate({section:'all'});
+  },[assets,term]);
   function add(files?:File[]) {
     edit({ files,...('type' in scope ? scope : {}) });
   }
-  function done(text:string,added:boolean) {
+  function done(text:string,added:boolean,source='本地导入') {
     edit(undefined);
     setMessage(text);
-    if (added && !draft?.parent) navigate({ section:'imported' });
+    if (added && !draft?.parent) {
+      setQuery('');
+      navigate({section:'all'});
+      filter({source});
+    }
   }
-  const sidebar = <Sidebar types={types} scope={scope} counts={{
-    all:assets.length,starred:favorites.size,recent:state.recent.length,imported:imported.length,
-  }} navigate={navigate} collapse={() => narrow ? setDrawer(false) : update({collapsed:true})} />;
+  const searchbox = <div className="searchbox" onKeyDown={event => {
+    if (event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
+    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      event.preventDefault();
+      const pick = document.querySelector<HTMLButtonElement>('.pictures .pick');
+      if (event.key === 'Enter' && term === query.trim()) pick?.click();
+      else pick?.focus();
+    }
+  }}>
+    <SearchField label="搜索素材" placeholder="搜索全部素材" value={query} onChange={search} />
+    {!query && <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
+  </div>;
+  const sidebar = <Sidebar types={types} scope={scope} counts={{all:results.length,starred:starred.length}}
+    byPurpose={byPurpose} switchGrouping={value => {
+      groupByPurpose(value);
+      remember(undefined);
+      if ('type' in scope) {
+        setScope({type:scope.type});
+        setExpanded(new Set([categoryKey({type:scope.type})]));
+      } else setExpanded(new Set());
+    }}
+    navigate={navigate} expanded={expanded} setExpanded={setExpanded} close={narrow ? () => setDrawer(false) : undefined}>
+    {!narrow && searchbox}
+  </Sidebar>;
 
   return <div className="library"
     onDragOver={event => {
@@ -105,17 +146,17 @@ function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; ch
       onClick={event => { if (event.currentTarget === event.target) setDrawer(false); }}>{drawer && sidebar}</dialog>
       : !prefs.collapsed && sidebar}
     <main>
-      <Toolbar items={scoped} title={title} total={matches.length} reveal={narrow ? () => setDrawer(true)
-        : prefs.collapsed ? () => update({collapsed:false}) : undefined}
-        prefs={prefs} update={update} query={query} search={search} filters={filters} filter={filter} add={() => add()} />
-      <Gallery key={JSON.stringify([scope,query,filters,prefs.sort])} items={cursor?.order ?? matches}
+      <Toolbar pending={state.pending.length} items={scoped} title={title} total={matches.length}
+        toggleSidebar={() => narrow ? setDrawer(true) : update({collapsed:!prefs.collapsed})}
+        searchbox={narrow || prefs.collapsed ? searchbox : null}
+        prefs={prefs} update={update} filters={filters} filter={filter} add={() => add()} />
+      <Gallery searching={!!term} context={JSON.stringify([scope,term,filters,prefs.sort])} items={cursor?.order ?? matches}
         prefs={prefs} update={update} groups={groups} favorites={favorites} toggle={toggle}
         open={a => setCursor({id:a.id,index:matches.indexOf(a),order:matches})}
         empty={empty} reset={() => {
           if (empty === 'search') { search(''); filter({}); }
-          else if (empty === 'imported') add();
           else navigate({section:'all'});
-        }} clearRecent={section === 'recent' && scoped.length ? () => ask('clearRecent') : undefined} />
+        }} />
     </main>
     {cursor && selected && <Detail asset={selected} group={groups.get(selected.id) ?? []}
       saved={favorites.has(selected.id)} toggle={() => toggle(selected)} close={() => setCursor(null)}
@@ -127,17 +168,18 @@ function Library({ state,assets,change }: { state: Snapshot; assets: Asset[]; ch
       }}
       paper={prefs.paper} setPaper={paper => update({paper})}
       edit={edit} remove={() => ask('remove')} status={message} />}
-    {draft && <ImportDialog draft={draft} items={assets} change={change} close={() => edit(undefined)} done={done} />}
-    {confirm && <Dialog danger title={confirm === 'remove' ? '移除素材' : '清空浏览记录'} icon={Trash2} onClose={() => ask(undefined)}>
-      <div className="dialog-content"><p>{confirm === 'remove' ? '从素材库移除「'+selected?.name+'」的副本？原文件会保留。' : '清空所有最近浏览记录？收藏和原图会保留。'}</p></div>
-      <DialogActions confirm={confirm === 'remove' ? '移除' : '清空'} onClose={() => ask(undefined)} onConfirm={() => {
+    {draft && <ImportDialog pending={state.pending} draft={draft} items={assets} change={change} close={() => edit(undefined)} done={done} />}
+    {confirm && <Dialog danger title="移除素材" icon={Trash2} onClose={() => ask(undefined)}>
+      <div className="dialog-content"><p>从素材库移除「{selected?.name}」的副本？原文件会保留。</p></div>
+      <DialogActions confirm="移除" onClose={() => ask(undefined)} onConfirm={() => {
         void change(confirm,{id:selected?.id}).then(() => {
-          if (confirm === 'remove') setCursor(null);
-          setMessage(confirm === 'remove' ? '已移除素材' : '已清空浏览记录');
+          setCursor(null);
+          setMessage('已移除素材');
         }).catch(fail);
         ask(undefined);
       }} />
     </Dialog>}
+    {indexing && <div className="toast" role="status">正在载入更多素材…</div>}
     {dragging && <div className="drop">松开以导入图片</div>}
     {message && !selected && <div className="toast" role="status">{message}</div>}
   </div>;

@@ -1,21 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowDownWideNarrow, Check, Grid2X2, LayoutDashboard, List, PanelLeftOpen, Plus, SlidersHorizontal, X,
+  ArrowDownWideNarrow, Check, Grid2X2, LayoutDashboard, List, PanelLeftClose, PanelLeftOpen, Plus, SlidersHorizontal, X,
 } from 'lucide-react';
-import { SearchField } from '../shared/SearchField';
 import { IconButton } from './Picture';
 import { choices, keys, labels, sorts, views, type Asset, type Filters, type Preferences } from './model';
 
 const glyphs = { gallery: LayoutDashboard, grid: Grid2X2, list: List };
-export function Toolbar({ items, title, total, reveal, prefs, update, query, search, filters, filter, add }: {
-  items: Asset[]; title: string; total: number; reveal?: () => void;
+export function Toolbar({ items, title, total, pending, toggleSidebar, prefs, update, searchbox, filters, filter, add }: {
+  items: Asset[]; title: string; total: number; pending:number; toggleSidebar: () => void;
   prefs: Preferences; update: (p: Partial<Preferences>) => void;
-  query: string; search: (s: string) => void;
+  searchbox: ReactNode;
   filters: Filters; filter: (next: Filters) => void; add: () => void;
 }) {
   const [popup,setPopup] = useState<'filters' | 'sort'>();
+  const [more,setMore] = useState<string>();
   const anchor = useRef<HTMLDivElement>(null);
   const count = keys(filters).length;
+  const facets = useMemo(() => popup === 'filters' ? keys(labels).map(key => ({key,values:choices(items,key)})) : [],
+    [items,popup]);
   useEffect(() => {
     function outside(event: Event) {
       if (!anchor.current?.contains(event.target as Node)) setPopup(undefined);
@@ -25,9 +27,11 @@ export function Toolbar({ items, title, total, reveal, prefs, update, query, sea
         anchor.current?.querySelector<HTMLButtonElement>('[aria-expanded=true]')?.focus();
         setPopup(undefined);
       }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+      const shortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+      const slash = event.key === '/' && !(event.target instanceof HTMLInputElement);
+      if ((shortcut || slash) && !event.isComposing && !document.querySelector('dialog[open]')) {
         event.preventDefault();
-        document.querySelector<HTMLInputElement>('.toolbar input')?.select();
+        document.querySelector<HTMLInputElement>('.searchbox input')?.select();
       }
     }
     document.addEventListener('pointerdown', outside);
@@ -41,12 +45,11 @@ export function Toolbar({ items, title, total, reveal, prefs, update, query, sea
   },[popup]);
   return <>
     <header className="toolbar">
-      {reveal && <IconButton label="展开侧栏" onClick={reveal}><PanelLeftOpen /></IconButton>}
-      <div className="title"><h1 title={title}>{title}</h1><small>{total}</small></div>
-      <div className="searchbox">
-        <SearchField label="搜索素材" value={query} onChange={search} />
-        {!query && <kbd>{/Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>}
-      </div>
+      <IconButton label={searchbox ? '展开侧栏' : '收起侧栏'} onClick={toggleSidebar}>
+        {searchbox ? <PanelLeftOpen /> : <PanelLeftClose />}
+      </IconButton>
+      <div className="title"><h1 title={title}>{title}</h1><small aria-live="polite">{total}</small></div>
+      {searchbox}
       <div className="options" ref={anchor}>
         <button className="filter" aria-label="筛选" aria-expanded={popup === 'filters'} data-on={count > 0}
           onClick={() => setPopup(popup === 'filters' ? undefined : 'filters')}>
@@ -59,13 +62,22 @@ export function Toolbar({ items, title, total, reveal, prefs, update, query, sea
             <button disabled={!count} onClick={() => filter({})}>重置</button>
             <IconButton label="关闭筛选" onClick={() => setPopup(undefined)}><X /></IconButton>
           </header>
-          {keys(labels).map(key => <div className="facet" key={key}><span>{labels[key]}</span>
-            <div>{choices(items,key).map(value => <button key={value} aria-pressed={filters[key] === value} onClick={() => {
+          {facets.map(({key,values}) => {
+            const selected = filters[key];
+            const options = selected && !values.slice(0,5).includes(selected) ? [selected,...values.filter(v => v !== selected)] : values;
+            return <div className="facet" key={key}><span>{labels[key]}</span>
+            <div>{(options.length <= 6 || more === key ? options : options.slice(0,5)).map(value => <button key={value} aria-pressed={filters[key] === value} onClick={() => {
               const next = { ...filters };
               if (next[key] === value) delete next[key]; else next[key] = value;
               filter(next);
-            }}>{value}</button>)}</div></div>)}
-          <button className="primary" onClick={() => setPopup(undefined)}>查看 {total} 份素材</button>
+            }}>{value}</button>)}
+              {options.length > 6 && <button className="more" aria-expanded={more === key}
+                onClick={() => setMore(more === key ? undefined : key)}>
+                {more === key ? '收起' : '更多 ('+(options.length-5)+')'}
+              </button>}
+            </div></div>;
+          })}
+          <footer><button className="primary" onClick={() => setPopup(undefined)}>查看 {total} 份素材</button></footer>
         </section>}
         {popup === 'sort' && <div className="popover sorts" aria-label="排序方式">
           {keys(sorts).map(sort => <button key={sort} aria-pressed={prefs.sort === sort}
@@ -78,7 +90,8 @@ export function Toolbar({ items, title, total, reveal, prefs, update, query, sea
           return <IconButton key={view} label={views[view]} active={prefs.view === view} onClick={() => update({ view })}><Glyph /></IconButton>;
         })}
       </div>
-      <button className="primary import" aria-label="导入图片" onClick={add}><Plus /><span>导入</span></button>
+      <button className="primary import" aria-label="导入图片" onClick={add}
+        title={pending ? pending+' 张待处理' : '导入图片'}><Plus /><span>导入</span>{pending > 0 && <b>{pending}</b>}</button>
     </header>
     {!!count && <div className="chips">{keys(filters).map(key =>
       <button key={key} onClick={() => { const next = {...filters}; delete next[key]; filter(next); }}>

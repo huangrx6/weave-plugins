@@ -1,13 +1,35 @@
 import { createRequire } from 'node:module';
 import { writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { describe, matchesTerm, termsFor } from './search.mjs';
+import { imageInfo } from './image-info.mjs';
+import { importTools } from './import-tools.mjs';
 import { openLibrary } from './store.mjs';
 import { withLocalMetrics } from './local-metrics.mjs';
 
 const require = createRequire(import.meta.url);
 function desktop() {
-  const { BrowserWindow, dialog, clipboard, nativeImage } = require('electron');
+  const { BrowserWindow, dialog, clipboard, nativeImage, WebContentsView } = require('electron');
   return {
+    async inspect(original) {
+      // A detached, sandboxed decoder works even when the gallery is closed.
+      // Only the validated, re-encoded data URL and our own function enter it.
+      const view = new WebContentsView({webPreferences:{
+        sandbox:true, contextIsolation:true, nodeIntegration:false, partition:'asset-library-decoder',
+      }});
+      const wc = view.webContents;
+      const timer = setTimeout(() => { if (!wc.isDestroyed()) wc.close(); },20_000);
+      try {
+        const page = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src data:">';
+        await wc.loadURL('data:text/html,'+encodeURIComponent(page));
+        return await wc.executeJavaScript('fetch('+JSON.stringify(original)+').then(r=>r.blob()).then('+imageInfo.toString()+')');
+      } catch {
+        throw Error('无法生成预览，请检查图片格式和尺寸（最多 3200 万像素，最长边 16384）。');
+      } finally {
+        clearTimeout(timer);
+        if (!wc.isDestroyed()) wc.close();
+      }
+    },
     async save(item, bytes) {
       const parent = BrowserWindow.getFocusedWindow();
       const extension = item.format.toLowerCase();
@@ -32,11 +54,11 @@ function desktop() {
   };
 }
 
-function tools(store, save) {
+function tools(store, save, notify, native) {
   const output = value => ({ output: [{ type: 'text', text: JSON.stringify(value) }] });
   return [{
     name: 'asset_library_search',
-    description: 'Search reusable Weave images by ID or keywords (e.g. 火箭, 背景图, 微缩工坊). Returns metadata, never file paths or image bytes. Use the ID for export.',
+    description: 'Search reusable Weave images by ID or keywords (e.g. 数据库图标, SQL, 火箭, 背景图, 微缩工坊). Returns metadata, never file paths or image bytes. Use the ID for export.',
     replay: 'safe',
     parameters: {
       type: 'object', additionalProperties: false, required: [],
@@ -47,33 +69,43 @@ function tools(store, save) {
       },
     },
     async execute({ query = '', transparent, orientation, offset = 0 } = {}) {
-      const terms = query.trim().toLowerCase().split(/\s+/);
+      store.refreshExternal();
+      const terms = termsFor(query);
       const matches = store.catalog().filter(a => {
         const direction = a.w === a.h ? 'square' : a.w > a.h ? 'landscape' : 'portrait';
-        const text = [a.id,a.name,a.type,a.topic,a.style,a.format,a.source,a.file,a.family].join(' ').toLowerCase();
         return (transparent === undefined || a.alpha === transparent) && (!orientation || direction === orientation)
-          && terms.every(term => text.includes(term));
+          && terms.every(term => matchesTerm(a,term));
       });
       return output({ total: matches.length, nextOffset: matches.length > offset + 16 ? offset + 16 : null,
-        items: matches.slice(offset, offset + 16).map(({ id,name,type,topic,style,format,w,h,alpha }) =>
-          ({ id,name,type,topic,style,format,width:w,height:h,transparent:alpha })) });
+        items: matches.slice(offset, offset + 16).map(a => ({
+          id:a.id,name:a.name,type:a.type,types:describe(a).types,purposes:describe(a).purposes,
+          topic:a.topic,style:a.style,format:a.format,width:a.w,height:a.h,transparent:a.alpha,
+        })) });
     },
   }, {
     name: 'asset_library_export',
     description: 'Export one original by ID only at the user’s request. The user must select and confirm the destination in a native Save dialog. No destination path is accepted or returned.',
     parameters: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', maxLength: 128 } } },
     async execute({ id }) { return output({ id, saved: await save(id) }); },
-  }];
+  }, ...importTools(store,notify,original => native().inspect(original))];
 }
 
 export function activate({ dataDirectory }, native = desktop) {
   const store = openLibrary(dataDirectory);
   const listeners = new Set();
+  let timer;
+  function notify() {
+    for (const refresh of listeners) {
+      try { refresh(); } catch { /* The committed change survives a closed view. */ }
+    }
+  }
   const save = id => {
+    store.refreshExternal();
     const item = store.requireAsset(id);
     return native().save(item, store.bytes(item));
   };
   function read(context) {
+    store.refreshExternal();
     const state = store.state();
     if (context?.viewParams?.surface === 'control-center') {
       return { viewData: { heading: '最近浏览', items: state.recent.slice(0, 8).map(id => {
@@ -84,8 +116,11 @@ export function activate({ dataDirectory }, native = desktop) {
     return { viewData: state };
   }
   function invoke(_context, method, params = {}) {
+    if (store.refreshExternal()) notify();
     switch (method) {
+      case 'pendingPreview': return 'data:image/webp;base64,'+store.preview(params.ref,false);
       case 'catalog': return store.catalog();
+      case 'catalogPage': return store.catalogPage(params);
       case 'image': return store.image(params.id, params.thumb === true);
       case 'save': return save(params.id);
       case 'copy': {
@@ -101,11 +136,11 @@ export function activate({ dataDirectory }, native = desktop) {
         return true;
     }
     const result = method === 'import' ? store.importImage(params) : store.change(method, params);
-    for (const notify of listeners) notify();
+    notify();
     return { state: store.state(), ...result };
   }
   return withLocalMetrics(dataDirectory, {
-    durableExtension: { name: 'studio.asset-library', tools: tools(store, save) },
+    durableExtension: { name: 'studio.asset-library', tools: tools(store, save, notify, native) },
     dataSources: { 'asset-data': {
       read, invoke,
       invokeTimeoutMs: method => method === 'save' ? 180_000 : undefined,
@@ -113,9 +148,18 @@ export function activate({ dataDirectory }, native = desktop) {
         const refresh = () => { if (!context.signal?.aborted) publish(read(context)); };
         listeners.add(refresh);
         refresh();
-        return () => listeners.delete(refresh);
+        if (!timer) {
+          timer = setInterval(() => {
+            try { if (store.refreshExternal() || store.expire()) notify(); } catch { /* Retry a transient lock. */ }
+          },1500);
+          timer.unref?.();
+        }
+        return () => {
+          listeners.delete(refresh);
+          if (!listeners.size) { clearInterval(timer); timer = undefined; }
+        };
       },
     } },
-    cleanup() { listeners.clear(); store.close(); },
+    cleanup() { clearInterval(timer); listeners.clear(); store.close(); },
   });
 }

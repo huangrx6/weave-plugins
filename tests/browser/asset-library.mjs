@@ -60,10 +60,18 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     await click('关闭详情');
     assert.equal(await panel.locator('.favorite[aria-pressed=true]').count(),1);
 
-    await panel.locator('.category .scope').filter({hasText:'图标'}).click();
+    const choose = label => panel.locator('.category .scope').filter({hasText:label}).first().click();
+    assert.doesNotMatch(await panel.locator('.sidebar').innerText(),/最近浏览|本地导入|素材库/);
+    await click('展开插画');
+    await click('展开图标');
+    assert.equal(await title.innerText(),'全部素材');
+    assert.equal(await panel.locator('.chevron[aria-expanded=true]').count(),2);
+    await click('收起插画');
+    await choose('图标');
     assert.equal(await title.innerText(),'图标');
-    await panel.locator('.topics .scope').filter({hasText:'定时计划'}).click();
-    assert.equal(await title.innerText(),'图标 / 定时计划');
+    await choose('彩绘手记');
+    await choose('定时计划');
+    assert.equal(await title.innerText(),'图标 / 彩绘手记 / 定时计划');
     await tile.nth(5).waitFor();
     assert.equal(await tile.count(),6);
     await click('筛选');
@@ -71,17 +79,38 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     await click('查看 6 份素材');
     await click('列表');
     await input.fill('趋势');
+    await button('趋势分析 · WEBP').waitFor();
+    await panel.locator('h1').getByText('搜索结果').waitFor();
     assert.equal(await tile.count(),1);
     await input.fill('找不到的关键字');
     await click('清除搜索和筛选');
+    await tile.nth(5).waitFor();
     assert.equal(await tile.count(),6);
     await click('网格');
     await click('收起侧栏');
+    await panel.locator('.toolbar input').waitFor();
     await click('展开侧栏');
-    await click('搜索分类');
-    await panel.getByRole('searchbox',{name:'搜索分类或子类'}).fill('袖珍');
-    await panel.locator('.topics .scope').filter({hasText:'袖珍世界'}).click();
-    assert.equal(await title.innerText(),'插画 / 袖珍世界');
+    await button('收起彩绘手记').waitFor();
+    await choose('数据与存储');
+    await button('数据库 · WEBP').waitFor();
+    await click('按用途');
+    await choose('数据与存储');
+    assert.equal(await title.innerText(),'图标 / 数据与存储');
+    await button('数据库 · WEBP').waitFor();
+    await click('全部收起');
+    assert.equal(await panel.locator('.chevron[aria-expanded=true]').count(),0);
+    await choose('背景图');
+    await page.keyboard.press('Control+k');
+    assert.ok(await input.evaluate(el => el === document.activeElement));
+    await input.fill('数据库图标');
+    await button('数据库 · WEBP').waitFor();
+    assert.equal(await tile.count(),1);
+    await input.press('Enter');
+    await dialog.getByText('数据库',{exact:true}).waitFor();
+    assert.match(await dialog.innerText(),/数据与存储/);
+    await click('关闭详情');
+    await input.press('Escape');
+    await panel.locator('h1').getByText('背景图').waitFor();
     await click('画廊');
     await page.locator('iframe').evaluate(e => { e.width='390'; e.height='610'; });
     await click('展开侧栏');
@@ -115,7 +144,15 @@ test('file import copies the original, detects transparency, skips duplicates, p
         name:'海报.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64'),
       });
       await panel.getByLabel('分类',{exact:true}).fill('海报');
-      await panel.getByLabel('子类',{exact:true}).fill('旅行');
+      await panel.getByLabel('系列',{exact:true}).fill('旅行');
+      await panel.getByLabel('风格',{exact:true}).fill('摄影');
+      await panel.getByLabel('用途',{exact:true}).fill('宣传、展览');
+      await panel.getByLabel('关键词',{exact:true}).fill('旅游、风光');
+      const confirmation = panel.getByRole('checkbox',{name:/确认新增/});
+      if (await confirmation.count()) {
+        assert.ok(await button('导入').isDisabled());
+        await confirmation.check();
+      }
       await click('导入');
     };
     await upload();
@@ -123,6 +160,8 @@ test('file import copies the original, detects transparency, skips duplicates, p
     const row = invoke('catalog').at(-1);
     assert.deepEqual([row.w,row.h,row.alpha,row.type,row.topic],[30,50,true,'海报','旅行']);
     assert.equal(invoke('image',{id:row.id}),png);
+    assert.equal(row.purpose,'宣传、展览');
+    assert.equal(row.keywords,'旅游、风光');
     await upload();
     await panel.getByText(/跳过 1 份重复图片/).waitFor();
     assert.equal(invoke('catalog').length,364);
@@ -136,7 +175,7 @@ test('file import copies the original, detects transparency, skips duplicates, p
     assert.equal(invoke('catalog').length,364);
     await click('移除素材');
     await click('移除');
-    await panel.getByText('还没有导入图片').waitFor();
+    await panel.getByText('没有匹配的素材').waitFor();
     assert.equal(invoke('catalog').length,363);
   });
 });
@@ -164,5 +203,199 @@ test('catalog geometry and transparency match the pixels shipped in the package'
       return errors;
     },invoke('catalog'));
     assert.deepEqual(mismatches,[]);
+  });
+});
+
+test('10,000 metadata entries use paged reads, bounded thumbnail concurrency and reuse across pages', async () => {
+  let peak = 0, active = 0;
+  let resume;
+  const hold = new Promise(resolve => { resume = resolve; });
+  const runtime = options => {
+    const extension = activate(options, () => ({}));
+    const data = extension.dataSources['asset-data'];
+    const invoke = data.invoke.bind(data);
+    const url = invoke({},'image',{id:'rocket'});
+    const rows = Array.from({length:10000},(_,i) => ({
+      id:'asset-'+i,name:'样本'+i,type:'图标',style:'微缩工坊',topic:'测试',source:'本地导入',
+      local:true,alpha:true,w:318,h:299,file:i+'.webp',size:20554,format:'WEBP',
+      keywords:i === 9999 ? '数据库 db' : '',
+    }));
+    data.invoke = async (context,method,params) => {
+      if (method === 'catalogPage') {
+        const offset = params.offset || 0;
+        if (offset === 500) await hold;
+        return {rows:rows.slice(offset,offset+500),revision:'sample',next:offset+500 < rows.length ? offset+500 : null};
+      }
+      if (method === 'image') {
+        active++;
+        peak = Math.max(peak,active);
+        await new Promise(resolve => setTimeout(resolve,40));
+        active--;
+        return url;
+      }
+      return invoke(context,method,params);
+    };
+    return extension;
+  };
+  await withPanel('asset-library','asset-data',runtime,async ({panel,start,calls}) => {
+    await start();
+    const tile = panel.locator('.tile');
+    const button = name => panel.getByRole('button',{name,exact:true}).first();
+    const reads = () => calls.filter(c => c.method === 'image');
+    await panel.getByText('正在载入更多素材…').waitFor();
+    await panel.locator('.tile img[data-ready=true]').first().waitFor();
+    resume();
+    await panel.locator('.title small').getByText('10000',{exact:true}).waitFor();
+    await panel.locator('.tile .loading').first().waitFor({state:'detached'});
+    const count = await tile.count();
+    assert.ok(count > 4 && count <= 96);
+    assert.equal(calls.filter(c => c.method === 'catalogPage').length,20);
+    assert.equal(reads().length,count);
+    assert.equal(peak,4);
+    await button('下一页').click();
+    await panel.locator('.tile .loading').first().waitFor({state:'detached'});
+    await button('上一页').click();
+    await panel.locator('.tile .loading').first().waitFor({state:'detached'});
+    assert.equal(reads().length,count*2);
+    assert.ok(reads().every(c => c.params.thumb));
+    await panel.getByRole('searchbox').fill('数据库图标');
+    await button('样本9999 · WEBP').waitFor();
+    assert.equal(await tile.count(),1);
+  });
+});
+
+test('gallery reads a lightweight preview, then loads the original in the detail dialog', async () => {
+  await withPanel('asset-library','asset-data',activate,async ({panel,start,page}) => {
+    const paths = [];
+    page.on('request',request => paths.push(new URL(request.url()).pathname));
+    await start();
+    const image = panel.locator('.tile [data-asset="bg-anime"] img[data-ready=true]');
+    await image.waitFor();
+    assert.equal(await image.evaluate(img => img.naturalWidth),480);
+    assert.ok(paths.includes('/thumbs/bg-anime.webp'));
+    assert.ok(!paths.includes('/media/bg-anime.jpg'));
+    await image.click();
+    const preview = panel.locator('.preview img[data-ready=true]');
+    await preview.waitFor();
+    assert.equal(await preview.evaluate(img => img.naturalWidth),1672);
+    assert.ok(paths.includes('/media/bg-anime.jpg'));
+  });
+});
+
+test('batch upload blocks machine names, supports per-file names, and checks new vocabulary once', async () => {
+  await withPanel('asset-library','asset-data',activate,async ({page,panel,start,invoke}) => {
+    await start();
+    await panel.getByRole('button',{name:'导入图片'}).click();
+    const dialog = panel.locator('dialog.intake,dialog:has(form.intake)');
+    await dialog.locator('input[type=file]').setInputFiles(await images(page));
+    assert.equal(await dialog.getByLabel('第1张名称').inputValue(),'');
+    assert.equal(await dialog.getByLabel('第2张名称').inputValue(),'数据库');
+    await dialog.getByLabel('风格',{exact:true}).fill('像素风');
+    await dialog.getByLabel('用途',{exact:true}).fill('数据库、数据存储');
+    const save = dialog.getByRole('button',{name:'导入',exact:true});
+    assert.ok(await save.isDisabled());
+    await dialog.getByLabel('第1张名称').fill('数据库备份');
+    await dialog.getByLabel('系列',{exact:true}).fill('数据工具');
+    await dialog.getByRole('checkbox',{name:/确认新增系列/}).check();
+    await dialog.getByLabel('系列',{exact:true}).fill('数据库工具');
+    assert.ok(await save.isDisabled());
+    await dialog.getByRole('checkbox',{name:/确认新增系列/}).check();
+    await save.click();
+    await panel.getByText('已导入 2 份素材').waitFor();
+    const imported=invoke('catalog').filter(a=>a.local);
+    assert.deepEqual(imported.map(a=>a.name),['数据库','数据库备份']);
+    assert.ok(imported.every(a=>a.style==='像素乐园' && a.purpose==='数据与存储'));
+  });
+});
+
+async function images(page) {
+  const pngs = await page.evaluate(() => [15,28].map(size => {
+    const c=document.createElement('canvas');
+    c.width=size; c.height=size;
+    c.getContext('2d').fillRect(0,0,size,size-1);
+    return c.toDataURL('image/png');
+  }));
+  return pngs.map((src,i) => ({
+    name:i ? '数据库_v2.png':'IMG_20260202.png', mimeType:'image/png', buffer:Buffer.from(src.split(',')[1],'base64'),
+  }));
+}
+
+test('agent may file authorized images, a new style requires a visible human confirmation', async () => {
+  let ext;
+  const runtime = options => (ext=activate(options,()=>({})));
+  await withPanel('asset-library','asset-data',runtime,async ({page,panel,start,refresh,invoke}) => {
+    await start();
+    const click = name => panel.getByRole('button',{name,exact:true}).first().click();
+    const agent = async (action,params) => JSON.parse((await ext.durableExtension.tools.find(t=>t.name==='asset_library_'+action)
+      .execute(params)).output[0].text);
+    await click('导入图片');
+    await click('交给 AI');
+    const view = panel.locator('form.intake');
+    const checkbox = view.getByRole('checkbox');
+    assert.ok(!await checkbox.isChecked());
+    await view.locator('input[type=file]').setInputFiles(await images(page));
+    await click('授权所选图片');
+    await view.waitFor({state:'detached'});
+    const {images:grants}=await agent('authorized');
+    assert.equal(grants.length,2);
+    const fields={name:'数据库',type:'图标',style:'彩绘手记',purpose:'数据与存储'};
+    assert.equal((await agent('import',{...fields,ref:grants[0].ref})).status,'imported');
+    assert.equal((await agent('import',{...fields,ref:grants[1].ref,style:'版画'})).status,'needs_confirmation');
+    await refresh();
+    await click('导入图片');
+    await view.locator('.pending-picture img').waitFor();
+    assert.equal(await view.getByLabel('风格',{exact:true}).inputValue(),'版画');
+    const confirm = view.getByRole('button',{name:'确认入库'});
+    assert.ok(await confirm.isDisabled());
+    await view.getByRole('checkbox',{name:/确认新增风格「版画」/}).check();
+    await confirm.click();
+    await view.waitFor({state:'detached'});
+    assert.equal((await agent('authorized')).images.length,0);
+    assert.equal(invoke('catalog').filter(a=>a.local).length,2);
+  });
+});
+
+test('generated images only need review of new vocabulary, with no file selection',async ()=>{
+  let ext,thumb;
+  const runtime=options=>(ext=activate(options,()=>({inspect:()=>({w:15,h:15,alpha:true,thumb})})));
+  await withPanel('asset-library','asset-data',runtime,async ({page,panel,start,refresh,invoke})=>{
+    await start();
+    thumb=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/webp'));
+    const [file]=await images(page);
+    const message={role:'toolResult',toolName:'imagegen',isError:false,content:[
+      {type:'image',mimeType:file.mimeType,data:file.buffer.toString('base64')},
+    ]};
+    const api={conversationId:6,commit:fn=>fn({scanEntries:()=>({items:[
+      {conversationId:6,id:9,kind:'pi.tool-result',model:[message]},
+    ]})})};
+    const agent=async (name,params)=>JSON.parse((await ext.durableExtension.tools.find(t=>t.name==='asset_library_'+name)
+      .execute(params,api)).output[0].text);
+    const [{ref}]=(await agent('generated',{})).images;
+    const input={name:'数据库',type:'图标',style:'木刻版画',purpose:'数据与存储',ref};
+    const view=panel.locator('form.intake');
+    for (const discard of [true,false]) {
+      assert.equal((await agent('import',input)).status,'needs_confirmation');
+      await refresh();
+      await panel.getByRole('button',{name:'导入图片',exact:true}).first().click();
+      await view.locator('.pending-picture img').waitFor();
+      assert.match(await view.locator('.pending-picture').innerText(),/AI 生成/);
+      assert.equal(await view.locator('input[type=file]').count(),0);
+      assert.equal(await view.getByRole('button',{name:'撤销授权'}).count(),0);
+      if (discard) {
+        await view.getByRole('button',{name:'放弃入库'}).click();
+        await view.getByText(/暂无待处理图片/).waitFor();
+        await page.keyboard.press('Escape');
+        await view.waitFor({state:'detached'});
+        assert.equal(invoke('catalog').filter(a=>a.local).length,0);
+      }
+    }
+    const confirm=view.getByRole('button',{name:'确认入库'});
+    assert.ok(await confirm.isDisabled());
+    await view.getByRole('checkbox',{name:/确认新增风格「木刻版画」/}).check();
+    await confirm.click();
+    await view.waitFor({state:'detached'});
+    await panel.getByRole('button',{name:'数据库 · PNG',exact:true}).click();
+    assert.match(await panel.locator('dialog.detail').innerText(),/AI 生成/);
+    assert.equal(invoke('catalog').filter(a=>a.local).length,1);
   });
 });

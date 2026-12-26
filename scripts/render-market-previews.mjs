@@ -40,10 +40,10 @@ function assets(detail) {
   const gallery = picture('bg-anime',0,0,198,113)+picture('bg-forest-study',206,0,103,214)+
     picture('panda',0,121,95,93)+picture('arcade',103,121,95,93)+picture('rocket',317,0,104,214);
   if (!detail) return lift(at(110,73,'<g transform="rotate(-5 210 107)">'+rect(-12,-12,445,238,18)+gallery+'</g>'));
-  return lift(rect(30,31,580,298,18))+line('M159 32V328','line',1)+text(50,68,'素材库',18,'ink',600)+
-    rect(40,85,109,32,6,'tint','none')+['全部素材','我的收藏','插画','图标','背景图','头像'].map((name,i) =>
+  return lift(rect(30,31,580,298,18))+line('M159 32V328','line',1)+icon(Search,49,52,16,'muted')+text(72,66,'搜索素材',14,'muted')+
+    rect(40,85,109,32,6,'tint','none')+['全部素材','我的收藏','按风格   按用途','插画','图标','背景图'].map((name,i) =>
       text(52,107+i*37,name,15,i?'muted':'accent')).join('')+text(175,68,'全部素材',18,'ink',600)+
-    icon(Search,515,52,18,'muted')+text(552,67,'导入',15)+at(175,87,gallery);
+    text(500,67,'筛选',15,'muted')+text(552,67,'导入',15)+at(175,87,gallery);
 }
 const scenes = { 'asset-library': assets };
 function artwork(key,detail,theme) {

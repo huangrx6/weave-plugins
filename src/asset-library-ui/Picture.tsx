@@ -1,26 +1,37 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ImageOff, Star } from 'lucide-react';
+import { needsPreview } from '../../packages/asset-library/extension/search.mjs';
+import { thumbnail } from './thumbnails';
 import type { Asset } from './model';
 import { invoke } from './bridge';
 
 export function Picture({ asset, original = false }: { asset: Asset; original?: boolean }) {
-  const [local,setLocal] = useState<{ key: string; url: string }>();
-  const [broken,setBroken] = useState('');
-  const key = asset.id + (original ? '-full' : '-thumb');
+  return <Image key={asset.id + (original ? '-full' : '-thumb')} asset={asset} original={original} />;
+}
+
+function Image({ asset, original }: { asset:Asset; original:boolean }) {
+  const [local,setLocal] = useState('');
+  const [loaded,setLoaded] = useState(false);
+  const [broken,setBroken] = useState(false);
+  const [preview,setPreview] = useState(!original && needsPreview(asset));
   useEffect(() => {
     if (!asset.local) return;
+    if (!original) return thumbnail(asset.id,url => url ? setLocal(url) : setBroken(true));
     let live = true;
-    invoke<string>('image',{ id: asset.id, thumb: !original })
-      .then(url => { if (live) setLocal({ key, url }); })
-      .catch(() => { if (live) setBroken(key); });
+    void invoke<string>('image',{id:asset.id}).then(url => { if (live) setLocal(url); },
+      () => { if (live) setBroken(true); });
     return () => { live = false; };
-  }, [asset.local,asset.id,key,original]);
-  const src = asset.local ? (local?.key === key ? local.url : undefined)
-    : './media/' + asset.id + '.' + asset.format.toLowerCase();
-  if (broken === key) return <span className="broken" role="img" aria-label="图片加载失败"><ImageOff /></span>;
+  },[asset.local,asset.id,original]);
+  const src = asset.local ? local : preview ? './thumbs/'+asset.id+'.webp'
+    : './media/'+asset.id+'.'+asset.format.toLowerCase();
+  if (broken) return <span className="broken" role="img" aria-label="图片加载失败"><ImageOff /></span>;
   const cutout = asset.alpha && asset.type !== '界面截图' && asset.type !== '背景图';
-  return src ? <img key={key} src={src} alt="" draggable={false} decoding="async" data-cutout={cutout}
-    onError={() => setBroken(key)} /> : <span className="loading" />;
+  return <>
+    {!loaded && <span className="loading" aria-hidden />}
+    {src && <img src={src} alt="" draggable={false} decoding="async" data-cutout={cutout}
+      data-ready={loaded} onLoad={() => setLoaded(true)}
+      onError={() => preview ? setPreview(false) : setBroken(true)} />}
+  </>;
 }
 
 export function IconButton({ label, onClick, children, active, disabled, className = '' }: {

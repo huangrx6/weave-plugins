@@ -2,7 +2,7 @@
   "format": 1,
   "id": "studio.asset-library",
   "name": "素材库",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Weave",
   "publisher": "Weave",
   "license": "MIT",
@@ -13,6 +13,10 @@
   "contributes": {
     "tools": [
       { "name": "asset_library_search", "description": "按关键词、方向或透明度搜索已有素材，返回编号和图片属性，不读取图像内容。" },
+      { "name": "asset_library_rules", "description": "获取当前素材命名规范、词表和示例。" },
+      { "name": "asset_library_generated", "description": "列出当前对话生成的图片编号，供 AI 直接入库，无需你再次选图授权。" },
+      { "name": "asset_library_authorized", "description": "列出授权整理的图片，仅在你允许时读取指定缩略图。" },
+      { "name": "asset_library_import", "description": "按生成图片编号或本地授权编号入库。使用新分类词时，等待你在素材库中确认。" },
       { "name": "asset_library_export", "description": "按素材编号导出原图，必须由用户在系统保存窗口确认位置。" }
     ],
     "panels": [{

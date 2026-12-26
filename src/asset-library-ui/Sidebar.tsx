@@ -1,25 +1,77 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronRight, Clock3, Images, Layers, PanelLeftClose, Search, Star, Upload } from 'lucide-react';
-import { SearchField } from '../shared/SearchField';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { ChevronRight, ChevronsDownUp, Folder, Images, Star, X } from 'lucide-react';
 import { IconButton, Picture } from './Picture';
-import { keys, sections, tint, unique, type Asset, type Scope } from './model';
+import { keys, sections, tint, type Branch, type Category, type Scope } from './model';
 
-const icons = { all: Images, starred: Star, recent: Clock3, imported: Upload };
-export function Sidebar({ types, counts, scope, navigate, collapse }: {
-  types: Map<string,Asset[]>; counts: Record<keyof typeof sections, number>;
-  scope: Scope; navigate: (s: Scope) => void; collapse: () => void;
+const icons = { all: Images, starred: Star };
+export const categoryKey = (s:Category) => JSON.stringify([s.type,s.style,s.purpose]);
+
+export function Sidebar({ types, counts, scope, navigate, byPurpose, switchGrouping, expanded, setExpanded, children, close }: {
+  types: Map<string,Branch>; counts: Record<keyof typeof sections, number>;
+  scope: Scope; navigate: (s: Scope) => void; expanded:Set<string>; setExpanded:(next:Set<string>) => void;
+  byPurpose:boolean; switchGrouping:(value:boolean) => void;
+  children?:ReactNode; close?:() => void;
 }) {
-  const [expanded,setExpanded] = useState('type' in scope ? scope.type : '');
-  const [search,showSearch] = useState(false);
-  const [query,setQuery] = useState('');
-  const term = query.trim().toLowerCase();
-  const groups = Array.from(types).filter(([type,assets]) => type.toLowerCase().includes(term) ||
-    assets.some(a => a.topic.toLowerCase().includes(term)));
+  function toggle(key:string,open:boolean,button:HTMLButtonElement) {
+    const next = new Set(expanded);
+    if (open) next.add(key); else next.delete(key);
+    setExpanded(next);
+    if (open) requestAnimationFrame(() => {
+      // Reveal the first child even when the parent is the bottom visible row.
+      button.closest('.category')?.nextElementSibling?.querySelector('.scope')?.scrollIntoView({block:'nearest'});
+    });
+  }
+  function keyboard(event:KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLButtonElement;
+    if (!target.matches('.scope') || !event.key.startsWith('Arrow')) return;
+    const row = target.parentElement!;
+    const arrow = row.querySelector<HTMLButtonElement>('.chevron');
+    const open = arrow?.getAttribute('aria-expanded') === 'true';
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.scope'));
+    event.preventDefault();
+    if (event.key === 'ArrowRight') {
+      if (open) row.nextElementSibling?.querySelector<HTMLButtonElement>('.scope')?.focus();
+      else arrow?.click();
+    } else if (event.key === 'ArrowLeft') {
+      if (open) arrow?.click();
+      else row.closest('.topics')?.previousElementSibling?.querySelector<HTMLButtonElement>('.scope')?.focus();
+    } else items[items.indexOf(target)+(event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  }
+
+  function tree(branches:Map<string,Branch>,parent?:Category):ReactNode {
+    const rows = Array.from(branches);
+    if (parent) rows.sort((a,b) => b[1].items.length-a[1].items.length || a[0].localeCompare(b[0],'zh-CN'));
+    return rows.map(([label,branch]) => {
+      const field = byPurpose ? (parent?.purpose ? 'style' : 'purpose') : (parent?.style ? 'purpose' : 'style');
+      const child:Category = parent ? {...parent,[field]:label} : {type:label};
+      const key = categoryKey(child);
+      const open = expanded.has(key);
+      const selected = 'type' in scope && categoryKey(scope) === key;
+      const contains = 'type' in scope && child.type === scope.type && (!child.style || child.style === scope.style) &&
+        (!child.purpose || child.purpose === scope.purpose);
+      const hasChildren = !!branch.children.size;
+      const covers = !parent && !branch.items[0].local ? branch.items.slice(0,2).reverse() : [];
+      return <div key={key}>
+        <div className="category" data-selected={selected} data-contains={contains && !open && hasChildren}>
+          {hasChildren && <button className="chevron" aria-label={(open ? '收起' : '展开')+label} aria-expanded={open}
+            onClick={event => toggle(key,!open,event.currentTarget)}><ChevronRight /></button>}
+          <button className="scope" aria-current={selected} onClick={event => {
+            if (hasChildren) toggle(key,!selected || !open,event.currentTarget);
+            navigate(child);
+          }}>
+            {!parent && (covers.length ? <span className="stack">{covers.map(a =>
+              <span data-tint={tint(a)} key={a.id}><Picture asset={a} /></span>)}</span> : <Folder />)}
+            <span title={label}>{label}</span><small>{branch.items.length}</small>
+          </button>
+        </div>
+        {hasChildren && open && <div className="topics">{tree(branch.children,child)}</div>}
+      </div>;
+    });
+  }
 
   return <nav className="sidebar" aria-label="素材导航">
-    <div className="brand"><Layers /><strong>素材库</strong>
-      <IconButton label="收起侧栏" onClick={collapse}><PanelLeftClose /></IconButton>
-    </div>
+    {children}
+    {close && <div className="drawer-heading">素材导航<IconButton label="收起侧栏" onClick={close}><X /></IconButton></div>}
     {keys(sections).map(key => {
       const Glyph = icons[key];
       return <button key={key} className="scope" aria-current={'section' in scope && scope.section === key}
@@ -27,37 +79,16 @@ export function Sidebar({ types, counts, scope, navigate, collapse }: {
         <Glyph /><span>{sections[key]}</span><small>{counts[key]}</small>
       </button>;
     })}
-    <div className="subhead"><span>素材分类</span>
-      <IconButton label="搜索分类" active={search} onClick={() => { showSearch(!search); setQuery(''); }}><Search /></IconButton>
+    <div className="subhead">
+      <div className="group-by" role="group" aria-label="分类方式">
+        <button aria-pressed={!byPurpose} onClick={() => byPurpose && switchGrouping(false)}>按风格</button>
+        <button aria-pressed={byPurpose} onClick={() => !byPurpose && switchGrouping(true)}>按用途</button>
+      </div>
+      <IconButton label="全部收起" disabled={!expanded.size} onClick={() => setExpanded(new Set())}><ChevronsDownUp /></IconButton>
     </div>
-    {search && <SearchField label="搜索分类或子类" autoFocus value={query} onChange={setQuery} />}
-    <div className="categories">
-      {groups.map(([type,items]) => {
-        const selected = 'type' in scope && scope.type === type;
-        const open = !!term || expanded === type;
-        const topics = unique(items.map(a => a.topic)).filter(t => type.toLowerCase().includes(term) || t.toLowerCase().includes(term));
-        return <div key={type}>
-          <div className="category" data-selected={selected && !scope.topic}>
-            <button className="scope" aria-current={selected && !scope.topic} onClick={() => {
-              setExpanded(type); navigate({ type });
-            }}>
-              <span className="stack">{items.slice(0,2).reverse().map(a =>
-                <span data-tint={tint(a)} key={a.id}><Picture asset={a} /></span>)}</span>
-              <span title={type}>{type}</span><small>{items.length}</small>
-            </button>
-            <button className="chevron" aria-label={(open ? '收起' : '展开')+type+'子类'} aria-expanded={open}
-              onClick={() => { setQuery(''); setExpanded(open ? '' : type); }}>
-              {open ? <ChevronDown /> : <ChevronRight />}
-            </button>
-          </div>
-          {open && <div className="topics">{topics.map(topic =>
-            <button key={topic} className="scope" aria-current={selected && scope.topic === topic}
-              onClick={() => navigate({ type, topic })}>
-              <span title={topic}>{topic}</span><small>{items.filter(a => a.topic === topic).length}</small>
-            </button>)}</div>}
-        </div>;
-      })}
-      {!groups.length && <div className="nothing">没有匹配的分类</div>}
+    <div className="categories" onKeyDown={keyboard}>
+      {tree(types)}
+      {!types.size && <div className="nothing">没有匹配的分类</div>}
     </div>
   </nav>;
 }

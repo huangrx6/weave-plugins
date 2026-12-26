@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "Weave 官方插件",
-  "updatedAt": "2026-12-26T06:30:55.595Z",
+  "updatedAt": "2026-12-26T08:08:27.109Z",
   "plugins": [
     {
       "id": "studio.excalidraw",
@@ -375,8 +375,8 @@
       "id": "studio.asset-library",
       "name": "素材库",
       "publisher": "Weave",
-      "summary": "按风格、比例和透明度找到已有图片，跨项目复用。",
-      "description": "内置 363 份插画、图标、背景图、头像、封面与界面截图。按两级分类浏览，组合筛选并比较同一主题的不同画法。支持本地导入、收藏、复制图片、导出原图与对话检索。",
+      "summary": "按用途、风格或关键词查找图片，跨项目复用。",
+      "description": "内置 363 份插画、图标、背景图、头像、封面与界面截图。按风格或用途展开分类，可用中英文关键词检索，组合筛选并比较不同画法。可直接保存 AI 在当前对话生成的图片。本地文件可手动导入或授权 AI 整理，新增分类由你确认。支持收藏、复制图片、导出原图与对话检索。",
       "category": "productivity",
       "repository": "https://github.com/huangrx6/weave-plugins",
       "keywords": [
@@ -401,6 +401,16 @@
         "example": "帮我找一张透明背景的火箭插画。"
       },
       "provides": {
+        "skills": [
+          "asset-library-intake"
+        ],
+        "skillDetails": [
+          {
+            "path": "skills/asset-library-intake",
+            "name": "asset-library-intake",
+            "description": "用户要求在 Weave 素材库中查找、复用或整理图片，直接保存当前对话中 AI 生成的图片，给已授权的本地图片命名、分类、设置关键词、归为变体或入库时使用。"
+          }
+        ],
         "extension": true,
         "extensionDetails": {
           "path": "extension",
@@ -409,12 +419,32 @@
           "description": "从本地素材库查找、收藏和复用图片。",
           "tools": [
             "asset_library_search",
+            "asset_library_rules",
+            "asset_library_generated",
+            "asset_library_authorized",
+            "asset_library_import",
             "asset_library_export"
           ],
           "toolDetails": [
             {
               "name": "asset_library_search",
               "description": "按关键词、方向或透明度搜索已有素材，返回编号和图片属性，不读取图像内容。"
+            },
+            {
+              "name": "asset_library_rules",
+              "description": "获取当前素材命名规范、词表和示例。"
+            },
+            {
+              "name": "asset_library_generated",
+              "description": "列出当前对话生成的图片编号，供 AI 直接入库，无需你再次选图授权。"
+            },
+            {
+              "name": "asset_library_authorized",
+              "description": "列出授权整理的图片，仅在你允许时读取指定缩略图。"
+            },
+            {
+              "name": "asset_library_import",
+              "description": "按生成图片编号或本地授权编号入库。使用新分类词时，等待你在素材库中确认。"
             },
             {
               "name": "asset_library_export",
@@ -441,9 +471,9 @@
         }
       },
       "access": {
-        "files": "在插件数据目录保存导入图片的副本、分类、收藏、浏览记录及显示偏好。导出时由你选择保存位置。",
-        "network": "本地浏览与检索无需联网。对话中调用搜索时，匹配的素材名称和属性可能进入对话。",
-        "system": "点击复制时写入系统剪贴板。导出原图需要在系统保存窗口确认。",
+        "files": "在插件数据目录保存导入副本、分类、收藏、浏览记录及显示偏好。本地授权图片和待确认的生成图片在本机暂存最多 24 小时，可在待处理中撤销或放弃。导出时由你选择保存位置。",
+        "network": "本地浏览与检索无需联网。素材名称、分类、授权图片的文件名和属性可能进入对话。单独允许后，AI 可获取授权图片的缩略图。",
+        "system": "AI 可读取当前对话中的生图结果并直接入库。其他本地图片需先授权，新增分类词需你确认。点击复制时写入系统剪贴板。导出原图需要在系统保存窗口确认。",
         "host": [
           "agent.tools",
           "ui.panels",
@@ -455,10 +485,10 @@
       "icon": "assets/icon.png",
       "versions": [
         {
-          "version": "1.0.0",
+          "version": "1.1.0",
           "packagePath": "packages/asset-library",
-          "sha256": "cc8830007772be167c3d0bc47c2257a6757ab188bd94335ea382981f67b74bcb",
-          "publishedAt": "2026-12-26T06:02:59.317Z"
+          "sha256": "9780af58cd74c11e0c0666ea27ee5d964221abc956f197f2fdb5fcf28f529efc",
+          "publishedAt": "2026-12-26T08:08:17.968Z"
         }
       ]
     },

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Hash, Maximize2, Minimize2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { describe } from '../../packages/asset-library/extension/search.mjs';
 import { invoke } from './bridge';
 import { copyImage } from './imports';
 import type { Draft } from './ImportDialog';
@@ -31,9 +32,11 @@ export function Detail({ asset, group, saved, toggle, index, length, move, selec
     } catch (reason) { notify((reason as Error).message); }
     finally { setBusy(false); }
   }
+  const { types,purposes } = describe(asset);
   const metrics = [
+    ['用途',purposes.join('、')], ...(asset.keywords ? [['关键词',asset.keywords]] : []),
     ['尺寸',dims(asset)], ['比例', [orientation(asset),ratio(asset)].filter(v => v !== '其他比例').join(' · ')],
-    ['格式',asset.format+' · '+bytes(asset)], ['背景',background(asset)], ['风格',asset.style], ['来源',asset.source],
+    ['格式',asset.format+' · '+bytes(asset)], ['背景',background(asset)], ['风格',asset.style], ['来源',asset.source], ...(asset.intake ? [['入库方式',asset.intake]] : []),
   ];
   return <dialog className="detail" ref={dialog} aria-labelledby="asset-name" data-full={full}
     onClick={event => { if (event.target === event.currentTarget) close(); }}
@@ -71,7 +74,7 @@ export function Detail({ asset, group, saved, toggle, index, length, move, selec
                 <IconButton label="移除素材" onClick={remove}><Trash2 /></IconButton>
               </>}
             </div>
-            <p>{asset.type} <span>/</span> {asset.topic}</p>
+            <p>{types.join('、')} <span>/</span> {asset.topic}</p>
             <dl>{metrics.map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             <div className="asset-title">
               <strong>{group.length > 1 ? '同款变体 · '+group.length : '同款变体'}</strong>
