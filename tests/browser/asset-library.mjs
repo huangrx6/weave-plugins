@@ -30,12 +30,11 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     assert.equal(await panel.locator('.art').first().evaluate(e => getComputedStyle(e).borderRadius),'18px');
     assert.deepEqual(await panel.locator('.library > .sidebar, .library > main').evaluateAll(nodes =>
       nodes.map(el => [el.offsetHeight, getComputedStyle(el).borderRadius])), [[672,'16px'],[672,'16px']]);
-    await page.evaluate(() => window.send({type:'host:toolbar',attached:true,action:'filters'}));
+    await click('筛选');
     await panel.locator('.popover.filters').waitFor();
-    assert.equal(await button('导入图片').count(),0);
+    assert.equal(await button('导入图片').count(),1);
     await page.keyboard.press('Escape');
     await panel.locator('.popover.filters').waitFor({ state:'hidden' });
-    await page.evaluate(() => window.send({type:'host:toolbar',attached:false}));
     await button('导入图片').waitFor();
     await click('下一页');
     await tile.first().locator('.pick').click();
@@ -96,14 +95,43 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     await tile.nth(5).waitFor();
     assert.equal(await tile.count(),6);
     await click('网格');
-    const toggle = panel.locator('.toolbar .pane-toggle');
-    assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-    const toggleShape = await toggle.locator('svg').innerHTML();
+    const toggle = panel.locator('.library > .pane-toggle');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.ok(await toggle.evaluate(el => {
+      const sidebar = document.querySelector('.sidebar').getBoundingClientRect();
+      const main = document.querySelector('main').getBoundingClientRect();
+      const handle = el.getBoundingClientRect();
+      return Math.abs(handle.left + handle.right - sidebar.right - main.left) < 2 &&
+        Math.abs(handle.top + handle.bottom - main.top - main.bottom) < 2;
+    }), 'The sidebar handle should be centered between both panes');
+    const grip = () => toggle.evaluate(async el => {
+      const stroke = getComputedStyle(el, '::before');
+      await Promise.allSettled(el.getAnimations({subtree:true}).map(a => a.finished));
+      const rect = el.getBoundingClientRect();
+      const edge = document.querySelector('main').getBoundingClientRect().left;
+      return {
+        target: rect.width >= 24 && rect.height >= 44,
+        onEdge: parseFloat(stroke.width) <= 2 && rect.left + parseFloat(stroke.left) + parseFloat(stroke.width)/2 === edge,
+        length: parseFloat(stroke.height) * new DOMMatrix(stroke.transform).d,
+        opacity: Number(stroke.opacity),
+      };
+    });
+    const rest = await grip();
+    assert.ok(rest.target && rest.onEdge && rest.opacity < 1);
+    await toggle.hover();
+    const hover = await grip();
+    assert.ok(hover.onEdge && hover.length > rest.length && hover.opacity > rest.opacity);
     await click('收起侧栏');
     await panel.locator('.toolbar input').waitFor();
-    assert.equal(await toggle.getAttribute('aria-pressed'),'false');
-    assert.equal(await toggle.locator('svg').innerHTML(),toggleShape);
-    await click('展开侧栏');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await toggle.evaluate(el => el.getBoundingClientRect().left),0);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await toggle.hover();
+    assert.ok((await grip()).onEdge);
+    assert.equal(await toggle.evaluate(el => getComputedStyle(el, '::before').transitionDuration), '0s');
+    await page.mouse.move(0,0);
+    await toggle.press('Space');
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await button('收起彩绘手记').waitFor();
     await choose('数据与存储');
     await button('数据库 · WEBP').waitFor();
@@ -126,7 +154,19 @@ test('packaged gallery uses only sidebar categories, follows theme and restores 
     await input.press('Escape');
     await panel.locator('h1').getByText('背景图').waitFor();
     await click('画廊');
+    for (const width of [760, 650, 390]) {
+      await page.locator('iframe').evaluate((el, value) => { el.width = String(value); }, width);
+      await click('筛选');
+      assert.ok(await panel.locator('.popover.filters').evaluate(el => {
+        const menu = el.getBoundingClientRect();
+        const body = el.closest('main').getBoundingClientRect();
+        return menu.left >= body.left && menu.right <= body.right && menu.bottom <= body.bottom;
+      }), 'The gallery must not clip filters at width ' + width);
+      await page.keyboard.press('Escape');
+    }
     await page.locator('iframe').evaluate(e => { e.width='390'; e.height='610'; });
+    await click('展开侧栏');
+    await panel.locator('.drawer .pane-toggle').click();
     await click('展开侧栏');
     await panel.locator('.drawer .scope').filter({hasText:'我的收藏'}).click();
     await button('火箭 · WEBP').waitFor();

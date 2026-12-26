@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { createRoot } from 'react-dom/client';
 import { Trash2 } from 'lucide-react';
 import { SearchField } from '../shared/SearchField';
+import { PaneToggle } from '../shared/PaneToggle';
 import { Dialog, DialogActions } from '../shared/Dialog';
 import { useLibrary, type Change } from './bridge';
 import { Detail } from './Detail';
@@ -128,7 +129,7 @@ function Library({ state,assets,indexing,change }: { state: Snapshot; assets: As
         setExpanded(new Set([categoryKey({type:scope.type})]));
       } else setExpanded(new Set());
     }}
-    navigate={navigate} expanded={expanded} setExpanded={setExpanded} close={narrow ? () => setDrawer(false) : undefined}>
+    navigate={navigate} expanded={expanded} setExpanded={setExpanded}>
     {!narrow && searchbox}
   </Sidebar>;
 
@@ -143,11 +144,14 @@ function Library({ state,assets,indexing,change }: { state: Snapshot; assets: As
       if (!draft && !cursor && !confirm && event.dataTransfer.files.length) add(Array.from(event.dataTransfer.files));
     }}>
     {narrow ? <dialog className="drawer" ref={nav} aria-label="素材分类" onClose={() => setDrawer(false)}
-      onClick={event => { if (event.currentTarget === event.target) setDrawer(false); }}>{drawer && sidebar}</dialog>
+      onClick={event => { if (event.currentTarget === event.target) setDrawer(false); }}>
+      {drawer && <>{sidebar}<PaneToggle expanded onToggle={() => setDrawer(false)} /></>}
+    </dialog>
       : !prefs.collapsed && sidebar}
+    <PaneToggle expanded={narrow ? drawer : !prefs.collapsed}
+      onToggle={() => narrow ? setDrawer(true) : update({collapsed:!prefs.collapsed})} />
     <main>
       <Toolbar pending={state.pending.length} items={scoped} title={title} total={matches.length}
-        toggleSidebar={() => narrow ? setDrawer(true) : update({collapsed:!prefs.collapsed})}
         searchbox={narrow || prefs.collapsed ? searchbox : null}
         prefs={prefs} update={update} filters={filters} filter={filter} add={() => add()} />
       <Gallery searching={!!term} context={JSON.stringify([scope,term,filters,prefs.sort])} items={cursor?.order ?? matches}

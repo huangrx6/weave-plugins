@@ -1,16 +1,16 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { ChevronRight, ChevronsDownUp, Folder, Images, PanelLeft, Star } from 'lucide-react';
+import { ChevronRight, ChevronsDownUp, Folder, Images, Star } from 'lucide-react';
 import { IconButton, Picture } from './Picture';
 import { keys, sections, tint, type Branch, type Category, type Scope } from './model';
 
 const icons = { all: Images, starred: Star };
 export const categoryKey = (s:Category) => JSON.stringify([s.type,s.style,s.purpose]);
 
-export function Sidebar({ types, counts, scope, navigate, byPurpose, switchGrouping, expanded, setExpanded, children, close }: {
+export function Sidebar({ types, counts, scope, navigate, byPurpose, switchGrouping, expanded, setExpanded, children }: {
   types: Map<string,Branch>; counts: Record<keyof typeof sections, number>;
   scope: Scope; navigate: (s: Scope) => void; expanded:Set<string>; setExpanded:(next:Set<string>) => void;
   byPurpose:boolean; switchGrouping:(value:boolean) => void;
-  children?:ReactNode; close?:() => void;
+  children?:ReactNode;
 }) {
   function toggle(key:string,open:boolean,button:HTMLButtonElement) {
     const next = new Set(expanded);
@@ -71,7 +71,6 @@ export function Sidebar({ types, counts, scope, navigate, byPurpose, switchGroup
 
   return <nav className="sidebar" aria-label="素材导航">
     {children}
-    {close && <div className="drawer-heading">素材导航<IconButton className="pane-toggle" label="收起侧栏" active onClick={close}><PanelLeft aria-hidden /></IconButton></div>}
     {keys(sections).map(key => {
       const Glyph = icons[key];
       return <button key={key} className="scope" aria-current={'section' in scope && scope.section === key}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowUpRight, Check, ChevronsDownUp, ClipboardCopy, ClipboardPaste, Code2, Copy, CopyPlus, Download, ExternalLink, Eye, FileDown, FilePlus2,
-  FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderSearch, History, Link2, ListTree, MoreHorizontal, PanelLeft, Pencil, Plus, RefreshCw, Scissors,
+  FileText, Folder, FolderInput, FolderOpen, FolderPlus, FolderSearch, History, Link2, ListTree, Maximize2, Minimize2, MoreHorizontal, Pencil, Plus, RefreshCw, Scissors,
   Search, Settings2, Sparkles, SquarePlus, Trash2, X,
 } from 'lucide-react';
 import libraryArt from '../../packages/notes-library/assets/artwork.webp';
@@ -16,7 +16,7 @@ import { buildExportHtml } from './export-markdown';
 import { MoreMenu, TreeContextMenu, type MenuGroups, type MenuLeaf } from './Menus';
 import { NotesTree, type CreateKind } from './NotesTree';
 import { Dialog, DialogActions } from '../shared/Dialog';
-import { useLibraryToolbar } from '../shared/use-library-toolbar';
+import { PaneToggle } from '../shared/PaneToggle';
 import { MoveEntry, WriteActivity } from './NotesDialogs';
 import { FindInNote } from './FindInNote';
 import { revealCallout } from './NoteBlockquote';
@@ -190,17 +190,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
   const canFind = format === 'markdown' || (format === 'html' && mode === 'source');
   const opened = draft?.note.path === activePath ? draft : null;
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const hosted = useLibraryToolbar(projectsOpen ? null : {
-    kind: 'notes', sidebar: nav && !focusReading, editable, outline: editable && outline, focus: focusReading,
-  }, action => {
-    if (projectsOpen) return;
-    if (action === 'focus') setFocusReading(previous => !previous);
-    if (action === 'sidebar') { setFocusReading(false); setNav(focusReading || !nav); }
-    if (action === 'outline' && editable) { setFocusReading(false); patchView({ outline: !outline }); }
-  });
   useEffect(() => {
     if (!focusReading) return;
-    if (!hosted) { setFocusReading(false); return; }
     function exit(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented ||
           document.querySelector('dialog[open], .note-find, [role="menu"], [role="listbox"], .link-editor')) return;
@@ -209,7 +200,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     // The rich editor consumes Escape, so listen before it handles the key.
     window.addEventListener('keydown', exit, true);
     return () => window.removeEventListener('keydown', exit, true);
-  }, [focusReading, hosted]);
+  }, [focusReading]);
   const [linkFolder, setLinkFolder] = useState<string>();
   const [projectId, setProjectId] = useState('');
   const entryByPath = useMemo(() => indexEntries(tree.entries), [tree.entries]);
@@ -1170,6 +1161,7 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     closeActiveTab: () => {},
     nextTab: () => {},
     prevTab: () => {},
+    showNav: () => {},
     toggleNav: () => {},
   });
   shortcuts.current = {
@@ -1189,7 +1181,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
     closeActiveTab: () => { if (activePath) closeTab(activePath); },
     nextTab: () => cycleTab(1),
     prevTab: () => cycleTab(-1),
-    toggleNav: () => setNav(v => !v),
+    showNav: () => setNav(true),
+    toggleNav: () => { setFocusReading(false); setNav(focusReading || !nav); },
   };
   useEffect(() => {
     if (projectsOpen) return;
@@ -1204,7 +1197,8 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           break;
         case 'k':
           event.preventDefault();
-          setNav(true);
+          setFocusReading(false);
+          shortcuts.current.showNav();
           requestAnimationFrame(() => searchRef.current?.focus());
           break;
         case 's':
@@ -1275,9 +1269,9 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
         onNew={newEntry} footer={projectsOpen ? null : libraryFooter}
         width={sidebarWidth} onResize={width => patchView({ sidebarWidth: width })} />
     </>}
+    {!focusReading && <PaneToggle expanded={nav} name="目录" onToggle={() => setNav(!nav)} />}
     <section className="notes-content" aria-label="笔记阅读与编辑">
       <header className="notes-toolbar">
-        {!hosted && <IconButton className="pane-toggle" label={nav ? '收起目录' : '展开目录'} aria-pressed={nav} onClick={() => setNav(!nav)}><PanelLeft aria-hidden /></IconButton>}
         <TabBar
           tabs={openTabs}
           activePath={activePath}
@@ -1296,7 +1290,11 @@ function NotesWorkspace({ library, sections, revision, choose, choosing, rootErr
           onCopyRelativePath={p => copyPlainText(p, '已复制相对路径')}
         />
         <div className="toolbar-actions">
-          {!hosted && editable && <IconButton label="大纲与反向链接" aria-pressed={outline} onClick={() => patchView({ outline: !outline })}><ListTree size="calc(var(--icon-md) + 1px)" /></IconButton>}
+          {editable && <IconButton label="大纲与反向链接" aria-pressed={outline} onClick={() => patchView({ outline: !outline })}><ListTree aria-hidden="true" size="calc(var(--icon-md) + 1px)" /></IconButton>}
+          <IconButton className="focus-toggle" label={focusReading ? '退出专注阅读' : '专注阅读'}
+            aria-pressed={focusReading} onClick={() => setFocusReading(!focusReading)}>
+            {focusReading ? <Minimize2 size="var(--icon-md)" aria-hidden /> : <Maximize2 size="var(--icon-md)" aria-hidden />}
+          </IconButton>
           <ThemeMenu selected={appearance.theme} onChange={theme => applyAppearance({ theme })} />
           <MoreMenu groups={documentGroups()} onSelect={onDocumentMenu}>
             <IconButton label="更多" aria-haspopup="menu"><MoreHorizontal size="var(--icon-md)" /></IconButton>

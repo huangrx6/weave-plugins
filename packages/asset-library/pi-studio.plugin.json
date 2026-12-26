@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "studio.asset-library",
   "name": "素材库",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publisher": "Weave",
   "description": "跨项目浏览、收藏和复用插画、图标、背景与截图。按用途、风格、关键词、比例和透明度查找素材，比较不同画法。AI 生成的图片可直接入库，本地文件可手动导入或授权 AI 整理。新增分类由你确认。",
   "category": "productivity",

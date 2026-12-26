@@ -4,8 +4,8 @@
   --pane-frame: var(--application-frame, light-dark(#e9ebee, #141517));
   --pane-gap: 8px;
   --pane-radius: var(--radius-panel, 12px);
-  --pane-edge: light-dark(#23304818, #ffffff12);
-  --pane-shadow: 0 1px 3px light-dark(#2330480b, #0002);
+  --pane-edge: light-dark(#2330481c, #ffffff16);
+  --pane-shadow: 0 1px 2px light-dark(#2330480d, #0003), 0 3px 7px light-dark(#23304807, #0002);
   --pane-inset: 10px;
   --pane-header-height: 48px;
   --pane-row-height: 31px;
@@ -18,13 +18,23 @@
   --pane-hover: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
-.knowledge-app[data-theme-custom] { --pane-surface: var(--surface); }
+.knowledge-app[data-theme-custom] { --pane-surface: color-mix(in srgb, var(--surface) 92%, var(--text)); }
+.library, .knowledge-app .notes-shell {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.library:has(> .sidebar), .notes-shell[data-nav=true] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
 .library, .knowledge-app .notes-shell, .knowledge-app .ps-shell {
   background: var(--pane-frame);
   column-gap: var(--pane-gap);
   padding: 0 var(--pane-gap) var(--pane-gap);
 }
 .library > :is(.sidebar, main), .notes-shell > :is(.notes-sidebar, .notes-content),
+.knowledge-app > :is(.notes-welcome, .library-setup),
 .ps-shell > .ps-body {
   border: 1px solid var(--pane-edge);
   border-radius: var(--pane-radius);
@@ -36,22 +46,73 @@
   overflow: hidden;
 }
 .notes-sidebar > .library-footer { border-radius: 0 0 var(--pane-radius) var(--pane-radius); }
+.knowledge-app:has(> :is(.notes-welcome, .library-setup)) {
+  padding: 0 var(--pane-gap) var(--pane-gap);
+  background: var(--pane-frame);
+}
 @media (max-width: 759px) {
   .library, .knowledge-app { --pane-gap: 5px; }
 }
 
+/* Keep a generous click target in the gap. Only the panel edge changes on hover. */
 button.pane-toggle {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-control, 7px);
+  --grip-edge: calc(50% + var(--pane-gap) / 2);
+  position: absolute;
+  grid-area: 1 / -2 / 2 / -1;
+  z-index: 3;
+  top: 50%;
+  inset-inline-start: calc(-12px - var(--pane-gap) / 2);
+  transform: translateY(-50%);
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  touch-action: manipulation;
+  border-radius: var(--radius-control, 6px);
 }
-button.pane-toggle svg {
-  width: calc(var(--icon-md) + 1px);
-  height: calc(var(--icon-md) + 1px);
-  stroke-width: 2;
+button.pane-toggle[aria-expanded=false] {
+  inset-inline-start: calc(-1 * var(--pane-gap));
+  --grip-edge: var(--pane-gap);
 }
-button.pane-toggle[aria-pressed="true"] {
-  color: var(--pane-active-text);
-  background: transparent;
+.drawer > button.pane-toggle { --grip-edge: 50%; }
+button.pane-toggle::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(var(--grip-edge) - 1px);
+  top: 4px;
+  width: 2px;
+  height: 36px;
+  border-radius: var(--radius-round, 999px);
+  background: var(--studio-muted, var(--muted));
+  opacity: .2;
+  transform: scaleY(.5);
 }
-button.pane-toggle[aria-pressed="true"]:hover { background: var(--pane-active); }
+button.pane-toggle[aria-expanded=false]::before {
+  opacity: .42;
+  transform: scaleY(.7);
+}
+button.pane-toggle:enabled:hover { background: transparent; }
+button.pane-toggle:enabled:is(:hover, :focus-visible)::before {
+  opacity: .8;
+  transform: scaleY(1);
+}
+button.pane-toggle:enabled:active::before { opacity: 1; transform: scaleY(.8); }
+button.pane-toggle:focus-visible { outline: 2px solid var(--focus-color); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  button.pane-toggle::before {
+    transition: opacity 140ms ease, transform 180ms cubic-bezier(.2,.75,.3,1);
+  }
+}
+@media (hover: none) {
+  button.pane-toggle[aria-expanded]::before { opacity: .6; transform: scaleY(.8); }
+}
+@media (forced-colors: active) {
+  button.pane-toggle[aria-expanded]::before { background: ButtonText; opacity: 1; }
+}
+@media (max-width: 460px) {
+  .notes-shell[data-nav=true] > .pane-toggle {
+    --grip-edge: 50%;
+    grid-area: auto;
+    z-index: 51;
+    inset-inline-start: calc(var(--pane-gap) + min(278px, 100% - 38px) - 12px);
+  }
+}

@@ -75,19 +75,29 @@ try {
   const tab = name => frame.locator('.notes-tab-label', { hasText: name });
   const query = frame.getByLabel('搜索标题和正文');
   await tab('A').waitFor();
-  const toolbar = (attached, action) => page.evaluate(({attached,action}) =>
-    document.querySelector('iframe').contentWindow.postMessage({
-      protocol:'pi-studio:ext-view:v1', type:'host:toolbar', attached, action,
-    }, '*'), {attached,action});
+  const control = name => frame.getByRole('button', { name, exact: true });
   await frame.locator('.typora-prosemirror').waitFor();
-  await toolbar(true, 'focus');
+  assert.ok(await frame.locator('.notes-shell > .pane-toggle').evaluate(el => {
+    const tree = document.querySelector('.notes-sidebar').getBoundingClientRect();
+    const body = document.querySelector('.notes-content').getBoundingClientRect();
+    const handle = el.getBoundingClientRect();
+    return tree.top === body.top && tree.bottom === body.bottom && tree.right < body.left &&
+      Math.abs(handle.left + handle.right - tree.right - body.left) < 2 &&
+      Math.abs(handle.top + handle.bottom - tree.top - tree.bottom) < 2;
+  }), 'The notes sidebar and reader should float side by side with a centered handle');
+  await control('收起目录').click();
+  await control('展开目录').click();
+  await control('知识库主题').click();
+  assert.equal(await control('跟随 Weave').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Escape');
+  await control('专注阅读').click();
   await frame.locator('.notes-shell[data-focus=true]').waitFor();
   assert.equal(await frame.locator('.notes-sidebar').count(),0);
+  await control('退出专注阅读').click();
+  await frame.locator('.notes-sidebar').waitFor();
+  await control('专注阅读').click();
   await frame.locator('.typora-prosemirror').press('Escape');
   await frame.locator('.notes-sidebar').waitFor();
-  assert.equal(await frame.locator('.notes-toolbar .pane-toggle').count(),0);
-  await toolbar(false);
-  await frame.locator('.notes-toolbar .pane-toggle').waitFor();
   assert.equal(await frame.locator('.typora-prosemirror').innerText(), 'A.md');
   await frame.getByRole('button', { name: '更多', exact: true }).click();
   await frame.getByText('AI 写入记录', { exact: true }).click();
@@ -123,8 +133,15 @@ try {
   // An unmodified file ending in a heading must remain byte-for-byte intact.
   const content = await frame.locator('.typora-prosemirror').evaluate(el => el.editor.getJSON());
   assert.equal(content.content.at(-1).type, 'heading');
-  await frame.locator('.notes-toolbar [aria-label="收起目录"]').click();
+  await frame.locator('.notes-shell > [aria-label="收起目录"]').click();
   await page.locator('iframe').evaluate(el => { el.width = '375'; });
+  await control('展开目录').click();
+  assert.ok(await control('收起目录').evaluate(el => {
+    const tree = document.querySelector('.notes-sidebar').getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    return Math.abs(tree.right - (rect.left + rect.right)/2) < 1;
+  }));
+  await control('收起目录').click();
   const layout = await frame.locator('.note-find').evaluate(el => [el.clientWidth, el.scrollWidth, el.clientHeight]);
   assert.ok(layout[1] <= layout[0] + 1 && layout[2] <= 32);
   await page.locator('iframe').evaluate(el => { el.width = '1200'; });

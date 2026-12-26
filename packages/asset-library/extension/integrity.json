@@ -39,7 +39,7 @@
     },
     {
       "path": "pi-studio.extension.json",
-      "sha256": "c7e17822d8734316b27f9114af854cb9cd45cec32feca287dd443e51a5927674",
+      "sha256": "de5ec970eebc89bf8f520c20879502d9de870333f7798415f37e0b88281e0533",
       "size": 1984
     },
     {
@@ -54,13 +54,13 @@
     },
     {
       "path": "ui/gallery.css",
-      "sha256": "12e813d46d8edf8ffc359420abcb5cf32950f9f42c7215d46ba06c215087ce3d",
-      "size": 32281
+      "sha256": "8aec12e847ed7c93769ad11dd2bcce1c129565dc06ff136c7736dea98b1c8359",
+      "size": 34021
     },
     {
       "path": "ui/gallery.js",
-      "sha256": "fa6ddda8e90a3376d6627969fcafa95724fe882591ecf88ad1f2790d624d81a7",
-      "size": 211669
+      "sha256": "a99384e40456273554839a3cbc4a09d2d71c882ddb17f24927d269dc3b4620d0",
+      "size": 210282
     },
     {
       "path": "ui/index.html",
