@@ -198,7 +198,10 @@ await withPanel('notes-library', 'library-data', async context => {
   await button('源码').click();
   assert.match(await panel.locator('.ps-preview pre').innerText(), /### 每次变更都要核对文档/);
   await button('阅读').click();
-  await checkLayout();
+  for (const width of [375, 360, 390, 412]) {
+    await resize(width);
+    await checkLayout();
+  }
   await resize(1200);
   await file(home).click();
   await checkLayout();

@@ -307,12 +307,22 @@
 .ps-notice svg { margin-top: 2px; }
 .ps-preview pre { line-height: 1.8; background: transparent; padding: 0; }
 .ps-paper > :first-child { margin-top: 0; }
+.ps-preview .ps-paper :not(pre) > code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  vertical-align: baseline;
+  padding: 0 4px;
+}
 .ps-paper button { color: var(--reading-link); text-align: start; padding: 0; border-bottom: 1px solid color-mix(in srgb, var(--reading-link) 32%, transparent); }
 .ps-paper button:hover { border-bottom-color: var(--reading-link); }
 .ps-paper li > span:has(> button) { display: grid; grid-template-columns: minmax(155px, 30%) 1fr; align-items: baseline; }
 .ps-paper li button { justify-self: start; }
 .ps-paper li button + span { font-size: .94em; color: var(--muted); text-indent: -1em; }
 @container (max-width: 585px) {
+  .ps-preview .ps-paper { line-break: strict; }
+  .ps-preview .ps-paper :is(p, li) { overflow-wrap: anywhere; }
   .ps-review .ps-review-bar { display: grid; grid-template-columns: auto 1fr auto; height: auto; padding: 7px 12px; gap: 6px; }
   .ps-review-bar small { grid-row: 2; grid-column: 1 / -1; margin: 0; text-align: start; }
   .ps-paper li > span:has(> button) { grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
