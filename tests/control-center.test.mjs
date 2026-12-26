@@ -16,7 +16,7 @@ async function setup(t, name, native) {
 }
 
 test('all official plugin views specify their global control center surface', () => {
-  for (const name of ['keep-awake', 'task-board', 'notes-library', 'excalidraw', 'ppt-studio']) {
+  for (const name of ['keep-awake', 'task-board', 'notes-library', 'asset-library', 'excalidraw', 'ppt-studio']) {
     const manifest = JSON.parse(fs.readFileSync(new URL('../packages/' + name + '/extension/pi-studio.extension.json', import.meta.url)));
     const { view, slot } = manifest.contributes.panels.find(p => p.view);
     assert.equal(view.scope, 'global');

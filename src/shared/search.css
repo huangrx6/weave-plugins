@@ -7,7 +7,7 @@ div.plugin-search {
   padding: 0 6px 0 10px;
   background: var(--surface-raised, var(--surface));
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-field, 6px);
   color: var(--muted);
   transition: border-color .12s, box-shadow .12s;
 }
@@ -26,7 +26,7 @@ div.plugin-search > input[type=search] {
   border: 0;
   outline: none;
   box-shadow: none;
-  font: 13px/1.4 var(--font,system-ui);
+  font: var(--text-label, 13px)/1.4 var(--font,system-ui);
 }
 .plugin-search input::-webkit-search-cancel-button { display: none; }
 div.plugin-search > button {
@@ -36,7 +36,7 @@ div.plugin-search > button {
   width: 22px;
   height: 22px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-inner, 4px);
   color: var(--muted);
 }
 div.plugin-search > button svg { width: 14px; height: 14px; }

@@ -1,18 +1,18 @@
 dialog.plugin-dialog {
-  --action: var(--button-bg, var(--accent, #3664cd));
-  --action-hover: var(--button-hover, #2d57b8);
-  --action-text: var(--on-button, white);
-  --dialog-accent: var(--accent, #4978d8);
+  --action: var(--button-bg, var(--accent, light-dark(#303030, #e1e1e1)));
+  --action-hover: var(--button-hover, light-dark(#444, #ccc));
+  --action-text: var(--on-button, light-dark(white, #171717));
+  --dialog-accent: var(--accent, light-dark(#303030, #e1e1e1));
   width: min(384px, calc(100vw - 28px));
   max-width: none;
   max-height: calc(100dvh - 28px);
   margin: auto;
   padding: 0;
   border: 1px solid var(--border, #8884);
-  border-radius: 15px;
+  border-radius: var(--radius-dialog, 12px);
   color: var(--text, CanvasText);
   background: var(--dialog-surface, var(--surface-floating, Canvas));
-  box-shadow: 0 4px 12px #0001, 0 18px 60px #0003;
+  box-shadow: var(--shadow-dialog, 0 4px 12px #0001, 0 18px 60px #0003);
   font: 13px/1.6 var(--font, system-ui);
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
@@ -24,8 +24,7 @@ dialog.plugin-dialog[data-danger] {
   --action-text: white;
   --dialog-accent: var(--error, #cf4242);
 }
-.plugin-dialog::backdrop { background: rgb(12 14 22 / 32%); backdrop-filter: blur(3px); }
-:root[data-theme=dark] .plugin-dialog::backdrop { background: rgb(0 0 0 / 47%); }
+.plugin-dialog::backdrop { background: var(--scrim, light-dark(rgb(0 0 0 / 32%), rgb(0 0 0 / 47%))); backdrop-filter: blur(3px); }
 .plugin-dialog > header {
   display: flex;
   gap: 9px;
@@ -51,7 +50,7 @@ dialog.plugin-dialog[data-danger] {
   padding: 0;
   border: 0;
   color: var(--muted);
-  border-radius: 7px;
+  border-radius: var(--radius-control, 6px);
   background: transparent;
 }
 .plugin-dialog button.dialog-close svg { width: 16px; height: 16px; }
@@ -67,9 +66,9 @@ dialog.plugin-dialog[data-danger] {
   box-sizing: border-box;
   min-width: 0;
   width: 100%;
-  height: 36px;
+  height: 34px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-field, 6px);
   border: 1px solid var(--border-strong);
   background: var(--surface-canvas, var(--bg));
   color: var(--text);
@@ -99,7 +98,7 @@ dialog.plugin-dialog[data-danger] {
   padding: 5px 14px;
   font: 500 12px/1.5 var(--font, system-ui);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: var(--radius-button, 6px);
   background: transparent;
   border: 1px solid var(--border-strong);
   transition: background-color .12s;

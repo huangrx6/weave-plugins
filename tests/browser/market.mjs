@@ -9,7 +9,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('https://**/*', route => route.abort());
   await page.goto(new URL('../../site/index.html', import.meta.url).href);
-  for (const name of ['task-board', 'notes-library', 'excalidraw', 'keep-awake']) {
+  for (const name of ['task-board', 'notes-library', 'asset-library', 'excalidraw', 'keep-awake']) {
     const tab = page.locator('.tk-tab').filter({ has: page.locator('[data-open-plugin="studio.' + name + '"]') });
     await tab.locator('.tk-tab-head').click();
     await tab.locator('.plugin-access summary').click();

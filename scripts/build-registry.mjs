@@ -23,7 +23,7 @@ const PREVIEWS_SITE_DIR = path.join(SITE_DIR, 'previews');
 const WEBSITE_SRC_DIR = path.join(ROOT, 'website');
 
 const METRICS_EXTENSIONS = new Set([
-  'studio.task-board', 'studio.notes-library', 'studio.excalidraw', 'studio.keep-awake',
+  'studio.task-board', 'studio.notes-library', 'studio.asset-library', 'studio.excalidraw', 'studio.keep-awake',
 ]);
 
 const ZIP_LOCAL_FILE = 0x04034b50;

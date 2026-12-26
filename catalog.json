@@ -60,6 +60,25 @@
         "example": "在知识库中查找关于推理模型的笔记。"
       }
     },
+    "studio.asset-library": {
+      "packageDir": "packages/asset-library",
+      "summary": "按风格、比例和透明度找到已有图片，跨项目复用。",
+      "description": "内置 363 份插画、图标、背景图、头像、封面与界面截图。按两级分类浏览，组合筛选并比较同一主题的不同画法。支持本地导入、收藏、复制图片、导出原图与对话检索。",
+      "keywords": ["素材", "图标", "插画", "背景图", "图片", "图库", "assets"],
+      "publishedAt": "2026-12-26T06:02:59.317Z",
+      "media": {
+        "cover": {
+          "dark": "previews/asset-library-cover-dark.webp",
+          "light": "previews/asset-library-cover-light.webp"
+        },
+        "preview": {
+          "dark": "previews/asset-library-preview-dark.webp",
+          "light": "previews/asset-library-preview-light.webp"
+        },
+        "alt": "左侧按类别浏览素材，右侧画廊展示横向背景、竖向照片和透明插画。",
+        "example": "帮我找一张透明背景的火箭插画。"
+      }
+    },
     "studio.ppt-studio": {
       "packageDir": "packages/ppt-studio",
       "summary": "按业务内容选择设计资产，自动布局复杂架构、闭环和漏斗，比较方案评分，导出可编辑的 PPTX。",

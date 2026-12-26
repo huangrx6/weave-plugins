@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "kind": "plugin",
+  "id": "studio.asset-library",
+  "name": "素材库",
+  "version": "1.0.0",
+  "publisher": "Weave",
+  "description": "跨项目浏览、收藏和复用插画、图标、背景与截图。按分类、比例、透明度和风格查找素材，比较不同画法，复制图片或导出原件。",
+  "category": "productivity",
+  "icon": "assets/icon.png",
+  "provides": { "extension": { "path": "extension" } }
+}

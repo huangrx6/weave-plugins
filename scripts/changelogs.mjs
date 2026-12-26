@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const plugins = ['task-board', 'notes-library', 'excalidraw', 'keep-awake'];
+const plugins = ['task-board', 'notes-library', 'asset-library', 'excalidraw', 'keep-awake'];
 
 // Keep reviewed entries intact. Stop at the first recorded release so a shallow
 // checkout cannot silently replace existing notes with a partial history.

@@ -19,6 +19,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 | --- | --- | --- |
 | <img src="packages/task-board/assets/artwork.webp" width="54" alt=""> [任务看板](packages/task-board/) | 快速添加与批量更新任务，查看今日进度、归档与工作报告 | `studio.task-board` |
 | <img src="packages/notes-library/assets/artwork.webp" width="54" alt=""> [知识库](packages/notes-library/) | 管理本地笔记与项目资料，关联多个仓库，预览项目主页和 AGENTS.md | `studio.notes-library` |
+| <img src="packages/asset-library/assets/artwork.webp" width="54" alt=""> [素材库](packages/asset-library/) | 按分类、比例和透明度查找已有图片，导入、比较变体并跨项目复用 | `studio.asset-library` |
 | <img src="packages/excalidraw/assets/artwork.webp" width="54" alt=""> [Excalidraw](packages/excalidraw/) | 搜索收藏本地画板，引用到聊天继续绘图，恢复历史并导出 | `studio.excalidraw` |
 | <img src="packages/ppt-studio/assets/artwork.webp" width="54" alt=""> [PPT 工坊](packages/ppt-studio/) | 选择模板，直接编辑幻灯片、对比 AI 修改并导出 | `studio.ppt-studio` |
 | <img src="packages/keep-awake/assets/artwork.webp" width="54" alt=""> [防止电脑休眠](packages/keep-awake/) | 全局开关、定时唤醒和电源保护 | `studio.keep-awake` |
@@ -27,7 +28,7 @@ https://huangrx6.github.io/weave-plugins/registry.json
 
 ## 控制中心与插件配图
 
-防止电脑休眠可在控制中心直接操作。任务看板、知识库、Excalidraw 和 PPT 工坊在右侧展示近期内容，打开条目后进入悬浮窗。
+防止电脑休眠可在控制中心直接操作。任务看板、知识库、素材库、Excalidraw 和 PPT 工坊在右侧展示近期内容，打开条目后进入悬浮窗。
 
 - 知识库、任务看板、Excalidraw 和 PPT 工坊的空状态复用各自的高清插画。知识库可直接打开本地文件夹，关闭全部标签后可从空白页快速打开或新建笔记。
 - 插件可在包内提供 `assets/artwork.webp`（最大 256 KiB）。构建时会将配图写入安装包，并为在线目录生成带版本号的 `artwork` 地址，供插件目录、详情和网站使用。
@@ -56,15 +57,15 @@ npm test
 ```
 
 - 构建后打开 `site/index.html` 预览。根目录的 `registry.json` 指向本地插件，`site/registry.json` 指向待部署的 ZIP。目录由构建脚本生成，请在源文件里修改描述和版本。
-- 修改界面时先执行 `npm ci`，用 `npm run typecheck` 检查源码，看板脚本在 [src/task-board-ui](src/task-board-ui) 维护，用 `npm run build:task-ui` 生成并一同提交 `extension/ui/*.js`。其他界面按需运行 `npm run build:notes-ui`、`npm run build:ppt-ui` 或 `npm run build:excalidraw-ui`。
-- 用 `npm run test:browser` 回归市场下载区、画板、任务看板、防休眠和知识库面板。测试加载已构建的界面，使用临时数据和模拟宿主，不会改变电脑的休眠设置。安装依赖后运行 `npx playwright-core install --only-shell chromium`，也可用 `CHROMIUM_PATH` 指定本地 Chromium。
+- 修改界面时先执行 `npm ci`，用 `npm run typecheck` 检查源码，看板脚本在 [src/task-board-ui](src/task-board-ui) 维护，用 `npm run build:task-ui` 生成并一同提交 `extension/ui/*.js`。其他界面按需运行 `npm run build:notes-ui`、`npm run build:assets-ui`、`npm run build:ppt-ui` 或 `npm run build:excalidraw-ui`。
+- 用 `npm run test:browser` 回归市场下载区、画板、任务看板、防休眠、素材库和知识库面板。测试加载已构建的界面，使用临时数据和模拟宿主，不会改变电脑的休眠设置。安装依赖后运行 `npx playwright-core install --only-shell chromium`，也可用 `CHROMIUM_PATH` 指定本地 Chromium。
 - 用 `npm run benchmark:notes` 在临时目录生成一万篇测试笔记，检查目录覆盖、正文命中，并统计 20 次查询的 P50 和 P95。测试结束后移除临时数据。
 - 修改画图技能或工具后，用 Python 3.10+ 环境执行 `node --test tests/diagram-authoring/boards.test.mjs`，验证七类图的创建、检索与读取。
 - 修改插件包时同步更新插件及扩展清单版本，重新构建并核对完整性清单。仅修改市场文案时，核对插件版本和 ZIP 摘要保持不变。
 
 ## 可选的本机使用统计
 
-任务看板、知识库、Excalidraw 和防休眠默认不收集统计。需要排查问题时，可在仓库根目录按插件开启。以任务看板为例，其他插件将 `task-board` 换成 `notes-library`、`excalidraw` 或 `keep-awake`。
+任务看板、知识库、素材库、Excalidraw 和防休眠默认不收集统计。需要排查问题时，可在仓库根目录按插件开启。以任务看板为例，其他插件将 `task-board` 换成 `notes-library`、`asset-library`、`excalidraw` 或 `keep-awake`。
 
 ```sh
 npm run metrics -- task-board enable
@@ -79,7 +80,7 @@ npm run metrics -- task-board clear
 
 ## 发布签名和权限说明
 
-四个插件在各自的 `access.json` 描述文件、网络和系统操作。构建时会合并扩展清单中的宿主权限，写入注册表并展示在市场下载区。声明供用户审阅，实际访问控制由宿主与操作系统负责。
+提供访问声明的插件在各自的 `access.json` 描述文件、网络和系统操作。构建时会合并扩展清单中的宿主权限，写入注册表并展示在市场下载区。声明供用户审阅，实际访问控制由宿主与操作系统负责。
 
 签名使用 Ed25519，覆盖 `site/registry.json` 的原始字节，包括每个 ZIP 的路径、大小、SHA-256 和权限说明。分离签名文件为 `site/registry.json.sig`。首次启用时，将发布者认可的 PEM 公钥保存为仓库根目录的 `registry-public.pem`，将对应的 PKCS#8 PEM 私钥配置为 GitHub Actions 的 `WEAVE_REGISTRY_SIGNING_KEY`。私钥仅在主分支的签名步骤中传入。仓库不保存私钥。
 

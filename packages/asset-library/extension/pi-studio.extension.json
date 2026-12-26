@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "id": "studio.asset-library",
+  "name": "素材库",
+  "version": "1.0.0",
+  "author": "Weave",
+  "publisher": "Weave",
+  "license": "MIT",
+  "engines": { "piStudio": ">=0.0.13" },
+  "description": "从本地素材库查找、收藏和复用图片。",
+  "permissions": ["agent.tools", "ui.panels", "ui.data", "ui.commands"],
+  "runtime": { "durableEntry": "extension.mjs" },
+  "contributes": {
+    "tools": [
+      { "name": "asset_library_search", "description": "按关键词、方向或透明度搜索已有素材，返回编号和图片属性，不读取图像内容。" },
+      { "name": "asset_library_export", "description": "按素材编号导出原图，必须由用户在系统保存窗口确认位置。" }
+    ],
+    "panels": [{
+      "id": "gallery",
+      "title": "素材库",
+      "description": "浏览插画、图标和背景图，导入或收藏常用素材。",
+      "icon": "images",
+      "slot": "tool.view",
+      "view": { "entry": "ui/index.html", "sourceId": "asset-data", "controlCenter": "app", "scope": "global" }
+    }],
+    "dataSources": [{ "id": "asset-data", "title": "全局素材库" }],
+    "commands": [{
+      "id": "assets",
+      "title": "打开素材库",
+      "description": "在全局素材库中查找、导入和复用图片。",
+      "placement": "composer",
+      "action": { "kind": "openPanel", "panelId": "gallery" }
+    }]
+  }
+}
